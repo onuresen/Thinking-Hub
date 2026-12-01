@@ -1260,7 +1260,9 @@
           .forEach(({ it, days }) => {
             const key = 'learn:' + it.id + ':' + days;
             if (_resurfaceDismissed(key)) return;
-            const insight = (it.keyInsight || '').trim() || (it.highlights && it.highlights[0] && it.highlights[0].text) || it.title || '';
+            // Each milestone brings back a different line: key insight first, then the highlights in turn.
+            const lines = [(it.keyInsight || '').trim()].concat((it.highlights || []).map(h => (h && h.text || '').trim())).filter(Boolean);
+            const insight = lines.length ? lines[milestones.indexOf(days) % lines.length] : (it.title || '');
             out.push({
               key, tool: 'learning-hub', id: it.id, icon: '◑',
               dot: 'var(--accent-like)',
