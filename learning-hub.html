@@ -361,6 +361,10 @@
       <button class="btn btn-ghost" onclick="openAddModal(null)" style="flex:1;font-size:12px">+ Add item</button>
       <button class="btn btn-ghost" id="show-archived-btn" onclick="toggleShowArchived()" style="font-size:11px;padding:4px 8px" title="Show archived">📦 Archived (0)</button>
     </div>
+    <div class="sidebar-add-btn" style="padding-top:0">
+      <button class="btn btn-ghost" onclick="document.getElementById('progress-file').click()" style="width:100%;font-size:11px" title="Set progress from a reading-progress file">Import reading progress</button>
+      <input type="file" id="progress-file" accept=".json,application/json" hidden onchange="importReadingProgress(this)">
+    </div>
   </aside>
 
   <!-- Detail -->
@@ -411,6 +415,13 @@
       <div>
         <div class="field-label">URL (optional)</div>
         <input class="field-input" id="am-url" placeholder="https://…" type="url" />
+      </div>
+      <div>
+        <div class="field-label">Abridged copy <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></div>
+        <div style="display:flex;gap:6px">
+          <input class="field-input" id="am-abr-url" placeholder="Link to the abridged copy" type="url" style="flex:1" />
+          <input class="field-input" id="am-abr-key" placeholder="Shelf code" title="The book's code in the reading-progress file, e.g. hu" style="width:96px" />
+        </div>
       </div>
       <label style="display:flex;align-items:center;gap:9px;font-size:13px;cursor:pointer;color:var(--text2)">
         <input type="checkbox" id="am-owned" style="accent-color:var(--accent);width:14px;height:14px">
@@ -569,7 +580,7 @@
     ).join('');
 
     const highlights = (item.highlights || []).map(h => `<div class="highlight-item" id="hl-${h.id}">
-      <div class="highlight-text">${_esc(h.text)}</div>
+      <div class="highlight-text">${_esc(h.text)}${h.ref ? `<div style="font-size:10px;color:var(--text3);font-family:var(--font-mono);margin-top:3px">${_esc(h.ref)}</div>` : ''}</div>
       <div class="highlight-actions">
         <button class="hl-btn send" onclick="sendToSwiper('${h.id}')" title="Send to Idea Swiper">→ Swiper</button>
         <button class="hl-btn del" onclick="removeHighlight('${h.id}')" title="Delete">✕</button>
@@ -591,6 +602,7 @@
             </select>
             <span class="owned-badge ${item.owned ? 'owned' : 'wishlist'}" onclick="toggleOwned()" title="Click to toggle">${item.owned ? '📚 Owned' : '📌 Wishlist'}</span>
             ${item.url ? `<a class="url-link" href="${_esc(item.url)}" target="_blank" rel="noopener">↗ Open</a>` : ''}
+            ${abridgedUrl(item) ? `<a class="url-link" href="${_esc(abridgedUrl(item))}" target="_blank" rel="noopener" title="Open the abridged copy">▤ Abridged</a>` : ''}
           </div>
           <div class="detail-meta-row" style="margin-top:5px">
             <div class="progress-row" style="width:100%">
@@ -756,6 +768,56 @@
     }
   }
 
+  // ── Abridged copy + reading progress ─────────────────────────────────────────
+  // item.abridged = { url, key, chapters } — all optional. `key` matches a book in a
+  // reading-progress file ({ shelf: "reading-shelf", progress: { key: { read: [ids] } },
+  // chapters: { key: n } }). Only the link, code and chapter count live here, never book text.
+
+  function abridgedUrl(item) {
+    const u = item && item.abridged && item.abridged.url;
+    return u && /^https?:\/\//i.test(u) ? u : '';
+  }
+
+  function setAbridged(item) {
+    const url = document.getElementById('am-abr-url').value.trim();
+    const key = document.getElementById('am-abr-key').value.trim();
+    if (!url && !key) { delete item.abridged; return; }
+    item.abridged = Object.assign({}, item.abridged || {}, { url, key });
+  }
+
+  function importReadingProgress(input) {
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    file.text().then(txt => {
+      let j;
+      try { j = JSON.parse(txt); } catch { j = null; }
+      if (!j || j.shelf !== 'reading-shelf' || !j.progress || typeof j.progress !== 'object') {
+        showToast('Not a reading-progress file', 'error'); return;
+      }
+      const totals = (j.chapters && typeof j.chapters === 'object') ? j.chapters : {};
+      let raised = 0, matched = 0;
+      data.items.forEach(it => {
+        const key = it.abridged && it.abridged.key;
+        const p = key && j.progress[key];
+        if (!p || !Array.isArray(p.read)) return;
+        const total = parseInt(totals[key]) || parseInt(it.abridged.chapters) || 0;
+        if (!total) return;
+        matched++;
+        if (totals[key]) it.abridged.chapters = parseInt(totals[key]);
+        const pct = Math.max(0, Math.min(100, Math.round(new Set(p.read).size / total * 100)));
+        if (pct <= (it.progress || 0)) return;   // import only moves progress forward
+        it.progress = pct;
+        if (pct === 100 && it.status !== 'done') { it.status = 'done'; it.completedAt = new Date().toISOString(); }
+        else if (pct < 100 && it.status === 'to-read') it.status = 'reading';
+        HubUtils.stampUpdate(it);
+        raised++;
+      });
+      save(); renderList(); renderDetail();
+      showToast(matched ? `Progress updated on ${raised} of ${matched} matched item${matched === 1 ? '' : 's'}` : 'No items match the books in this file');
+    });
+  }
+
   // ── Add/Edit modal ───────────────────────────────────────────────────────────
 
   function openAddModal(id) {
@@ -769,6 +831,8 @@
     document.getElementById('am-platform').value = item ? (item.platform||'') : '';
     document.getElementById('am-url').value = item ? (item.url||'') : '';
     document.getElementById('am-owned').checked = item ? !!item.owned : false;
+    document.getElementById('am-abr-url').value = item && item.abridged ? (item.abridged.url || '') : '';
+    document.getElementById('am-abr-key').value = item && item.abridged ? (item.abridged.key || '') : '';
     document.getElementById('am-delete-btn').style.display = item ? '' : 'none';
     const archBtn = document.getElementById('am-archive-btn');
     if (archBtn) { archBtn.style.display = item ? '' : 'none'; archBtn.textContent = item && item.archived ? '↩ Restore' : '📦 Archive'; }
@@ -794,6 +858,7 @@
         item.platform = document.getElementById('am-platform').value.trim();
         item.url      = document.getElementById('am-url').value.trim();
         item.owned    = document.getElementById('am-owned').checked;
+        setAbridged(item);
         if (item.status !== status) {
           item.status = status;
           if (status === 'done') { item.completedAt = new Date().toISOString(); item.progress = 100; }
@@ -814,6 +879,7 @@
         tags: [], highlights: [], notes: '', keyInsight: '', archivedAt: '',
         createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
       };
+      setAbridged(newItem);
       data.items.unshift(newItem);
       activeId = newItem.id;
     }

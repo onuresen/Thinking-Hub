@@ -23,7 +23,7 @@ Sidebar tools (20, must match `APPS` in `index.html` and `HUB_PAGES` in `town-hu
 | `stakeholder-hub.html` | Organizations roster (default) + Power/Interest grid |
 | `tool-portfolio.html` | Tool directory: radar ring, Freshness × Mastery matrix, own icon upload |
 | `town-hub.html` | Machi — pixel city from hub data. Fun, not insight (see below) |
-| `learning-hub.html` | Reading & learning log |
+| `learning-hub.html` | Reading & learning log. Optional abridged-copy link and reading-progress file import (forward only); highlights may carry a chapter `ref` (P199) |
 | `cabinet-hub.html` | Memory House: Cabinet captures curious fragments without processing pressure (P191); Echoes returns existing Cabinet, Journal and Decision material; Museum remembers completed projects/milestones; Unfinished Symphony presents resting and long-quiet work without debt (P193); Inner Atlas compares dated language and suggests optional, reversible Personal Mythology motifs (P196) |
 | `idea-swiper.html` | Swipe triage of ideas |
 | `canvas-hub.html` | Canvas — boards, live cards, frames, layers, color key. See "Canvas" below |

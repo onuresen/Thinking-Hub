@@ -4,6 +4,19 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### ~~Priority 199 — Learning: abridged copies, reading-progress import, highlights that come back~~ ✓ Done `[group: learning]`
+A Learning item can carry an abridged copy (`abridged = {url, key, chapters}`), set in the edit dialog and shown as a "▤ Abridged" link. "Import reading progress" reads a reading-progress file (`{shelf: "reading-shelf", progress: {key: {read: [chapter ids]}}, chapters: {key: n}}`) and sets progress from chapters read. Highlights may carry a `ref` (chapter), shown under the text. The Today Resurface card now rotates through key insight and highlights at 30/90/180/365 days instead of always showing the first.
+
+**Key decisions**
+- **Decision:** import only moves progress forward. **Why:** an item finished outside the shelf (e.g. read on paper) must not drop back to 0 when an old or partial file is imported. **Alternative:** mirror the file exactly — rejected, it would undo manual progress. **Confidence:** high.
+- **Decision:** the hub stores only the link, shelf code and chapter count, never book text. **Why:** the copies are private study files that live outside the app; the hub stays small and nothing leaves the device. **Confidence:** high.
+- **Decision:** import is a manual file pick, no folder link or sync. **Why:** the shelf keeps its ticks in its own browser storage; a file is the only local, zero-egress bridge (P84, P93). **Confidence:** high.
+- **Decision:** extend the existing highlights list and Resurface card rather than a new review surface. **Why:** lean rule (P152–P157); every one of 49 items had empty highlights, so filling them makes the existing resurface loop pay off. **Revisit when:** spaced review is wanted. **Confidence:** med.
+
+**Verified:** smoke, flows and vault-bridge suites pass. A browser check with real Learning data after both change files: link opens the copy, highlights show chapter refs, a sample progress file set 30% / 5% and left a finished item at 100%, the edit dialog keeps the fields, no console errors.
+
+**Files:** `learning-hub.html`, `index.html`, `sw.js` (cache v66), `docs/HISTORY.md`, `CHANGELOG.md`, `CLAUDE.md`
+
 ### ~~Priority 198 — Current-data backup and Copilot exchange proof~~ ✓ Done `[group: data]`
 Full Backup's byte-identical round trip now carries explicit fixtures for every attention-oriented Project state, all five Schedule meanings, Journal Tiny Rituals, rich Signals readings and citations, and confirmed Cabinet mythology. The esen-vault Copilot contract and slice tests carry the same Project and Schedule vocabulary, including legacy `event` compatibility and the rule that passed goal lines create reflection rather than overdue debt.
 
