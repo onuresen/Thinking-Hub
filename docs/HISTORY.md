@@ -12,9 +12,9 @@ Onur gave the order: Projects, Schedule, Meetings, Tools, Learning, Canvas, Jour
 
 **Key decisions**
 - **Decision:** group by what you do with a tool, not by data type. **Why:** Onur's order runs daily work → thinking → looking at the whole → direction → people → settings; the old "People & Network" held Tools, Machi and the graph. **Alternative:** keep the old five groups and only reorder; rejected, the order cut across them. **Confidence:** med.
-- **Decision:** keep "Dependency Graph" as the label. **Why:** Onur did not mark it for renaming, and "Graph" alone says less. **Confidence:** med.
+- **Decision:** Dependency Graph → **Graphs** (Onur's pick, same day). **Why:** it was the longest label and did not match the others. **Alternative:** Links; rejected, easy to confuse with website links and bookmarks. Map clashes with Machi and Constellation. **Confidence:** high.
 
-**Verified:** smoke (APPS = HUB_PAGES), flows and vault-bridge pass.
+**Verified:** smoke (APPS = HUB_PAGES), flows and vault-bridge pass (also after the Graphs rename, cache v71).
 
 **Files:** `index.html`, `town-hub.html`, `help-hub.html`, `tool-portfolio.html`, `idea-swiper.html`, `risk-hub.html`, `graph-hub.html`, `hub-links.js`, `canvas-hub.html`, `capture-hub.html`, `hub-changes.js`, `machi-fun.js`, `learning-hub.html`, `achievements-hub.html`, `sw.js` (cache v70), docs
 
