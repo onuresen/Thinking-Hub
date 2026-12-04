@@ -24,7 +24,7 @@ Sidebar tools (20, must match `APPS` in `index.html` and `HUB_PAGES` in `town-hu
 | `tool-portfolio.html` | Tool directory: radar ring, Freshness × Mastery matrix, own icon upload. Insights tab links tools to active projects, Signals readings and Learning; it never changes status, ring or mastery (P200) |
 | `town-hub.html` | Machi — pixel city from hub data. Fun, not insight (see below) |
 | `learning-hub.html` | Reading & learning log. Optional abridged-copy link and reading-progress file import (forward only); highlights may carry a chapter `ref` (P199) |
-| `cabinet-hub.html` | Memory House: Cabinet captures curious fragments without processing pressure (P191); Echoes returns existing Cabinet, Journal and Decision material; Museum remembers completed projects/milestones; Unfinished Symphony presents resting and long-quiet work without debt (P193); Inner Atlas compares dated language and suggests optional, reversible Personal Mythology motifs (P196) |
+| `cabinet-hub.html` | Cabinet, five rooms (P191–P196, made plain in P201): Notes (fragments that are not tasks), Then & now (past Notes, Journal and Decisions that name an active project or a recent Signals name, each with its reason; empty when nothing links), Done (completed projects, milestones), Paused (on hold, planning, no change for 45 days), Words (new / steady / fading words; themes from Notes and Journal only, never project words) |
 | `idea-swiper.html` | Swipe triage of ideas |
 | `canvas-hub.html` | Canvas — boards, live cards, frames, layers, color key. See "Canvas" below |
 | `decision-hub.html` | Decision log + Assumptions tab (`assumptions-hub-v1`) + Calibration |

@@ -1234,8 +1234,9 @@ function startServer() {
     const page = await ctx.newPage();
     await page.addInitScript(() => {
       localStorage.setItem('cabinet-v1', JSON.stringify({ items: [{ id: 'c-old', text: 'A Systems constellation from long ago', source: '', createdAt: '2025-01-01T00:00:00.000Z', updatedAt: '2025-01-01T00:00:00.000Z' }] }));
-      localStorage.setItem('log-hub-v1', JSON.stringify({ entries: { '2025-02-03': { text: 'Noticed a recurring threshold in the work.', learning: 'Leave more room.' } } }));
-      localStorage.setItem('decision-hub-v1', JSON.stringify([{ id: 'd-old', title: 'Keep the quieter shape', summary: 'Fewer controls made the work clearer.', createdAt: '2025-03-01T00:00:00.000Z' }]));
+      localStorage.setItem('log-hub-v1', JSON.stringify({ entries: { '2025-02-03': { text: 'Asked Revizto about rule skills.', learning: 'Leave more room.' } } }));
+      localStorage.setItem('decision-hub-v1', JSON.stringify([{ id: 'd-old', title: 'Keep Quiet Systems small', summary: 'Fewer controls made the work clearer.', createdAt: '2025-03-01T00:00:00.000Z' }]));
+      localStorage.setItem('signals-hub-v1', JSON.stringify({ readings: [{ v: 3, requestId: 'r1', projects: {}, docs: {}, insights: [{ headline: 'Skills carry the method' }], companies: [{ name: 'Revizto' }] }] }));
       const old = '2025-01-05T00:00:00.000Z';
       localStorage.setItem('project-hub-v1', JSON.stringify({ members: [], concepts: [], projects: [
         { id: 'done', name: 'Finished Atlas', status: 'done', updatedAt: '2025-06-01T00:00:00.000Z', desc: 'A map that found its final form.', color: 'var(--accent)', tags: [], members: [], tasks: [], milestones: [{ id: 'm1', name: 'First exhibition', done: true, completedAt: '2025-05-20T00:00:00.000Z' }] },
@@ -1267,9 +1268,10 @@ function startServer() {
       };
       return { echoes, museum, symphony, movements, unchanged: JSON.stringify(before) === JSON.stringify(after), room: activeRoom };
     });
-    check('flow25: Echoes returns Cabinet, Journal and Decision memories with contextual resonance',
-      r.echoes.length === 3 && r.echoes.some(text => /Curiosity/.test(text) && /Touches Quiet Systems/.test(text))
-      && r.echoes.some(text => /Journal/.test(text)) && r.echoes.some(text => /Decision/.test(text)), JSON.stringify(r.echoes));
+    check('flow25: Then & now shows only past records that name an active project or a recent Signals name, with the reason',
+      r.echoes.length === 2 && r.echoes.some(text => /Decision/.test(text) && /Names Quiet Systems, an active project/.test(text))
+      && r.echoes.some(text => /Journal/.test(text) && /Names Revizto, in recent Signals readings/.test(text))
+      && !r.echoes.some(text => /constellation from long ago/.test(text)), JSON.stringify(r.echoes));
     check('flow25: Museum remembers completed projects and reached milestones',
       /Finished Atlas/.test(r.museum) && /First exhibition/.test(r.museum) && !/Resting Garden/.test(r.museum), r.museum);
     check('flow25: Symphony includes resting and known long-quiet work, never unknown-age work or debt language',
@@ -1345,7 +1347,10 @@ function startServer() {
         { id: 'old-d', title: 'Choose the path across the bridge', createdAt: '2025-03-01T00:00:00.000Z' },
         { id: 'new-d', title: 'Keep the lantern light near the stars', createdAt: '2026-10-25T00:00:00.000Z' },
       ]));
-      localStorage.setItem('project-hub-v1', JSON.stringify({ members: [], concepts: [], projects: [{ id: 'p', name: 'Starlight Garden', status: 'active', tags: ['stars', 'light'], desc: 'A lantern for new growth', tasks: [], milestones: [], members: [] }] }));
+      localStorage.setItem('project-hub-v1', JSON.stringify({ members: [], concepts: [], projects: [{ id: 'p', name: 'Fire Door Check', status: 'active', tags: [], desc: 'Check each door against the rules', tasks: [], milestones: [], members: [] }] }));
+      const log = JSON.parse(localStorage.getItem('log-hub-v1'));
+      log.entries['2026-11-02'] = { text: 'Fixed the door rule again for the next door type.' };
+      localStorage.setItem('log-hub-v1', JSON.stringify(log));
     });
     await page.goto(`${BASE}/cabinet-hub.html`, { waitUntil: 'load' });
     const r = await page.evaluate(() => {
@@ -1362,13 +1367,14 @@ function startServer() {
       return { reading, suggestions, unchangedOnView: before === afterView, kept, keptText, removed, room: activeRoom };
     });
     check('flow27: What changed in me compares two evidenced seasons and finds recent language',
-      r.reading.enough && r.reading.recent === 3 && r.reading.older === 3
-      && r.reading.emerging.includes('lantern') && r.reading.emerging.includes('stars') && r.reading.earlier.includes('bridge'), JSON.stringify(r.reading));
-    check('flow27: Personal Mythology requires recurrence and shows transparent multi-source evidence',
-      r.suggestions.some(motif => motif.id === 'light' && motif.count >= 3 && motif.sources.length >= 3), JSON.stringify(r.suggestions));
+      r.reading.enough && r.reading.recent === 4 && r.reading.older === 3
+      && r.reading.emerging.includes('stars') && r.reading.earlier.includes('bridge'), JSON.stringify(r.reading));
+    check('flow27: themes read only Notes and Journal, show examples, and skip project words',
+      r.suggestions.some(motif => motif.id === 'light' && motif.count >= 2 && motif.examples.length && motif.sources.every(k => k === 'Note' || k === 'Journal'))
+      && !r.suggestions.some(motif => motif.id === 'thresholds' && motif.count > 1), JSON.stringify(r.suggestions));
     check('flow27: opening Inner Atlas writes nothing; truth confirmation is optional and reversible',
       r.unchangedOnView && r.room === 'atlas' && r.kept.length === 1 && r.kept[0].createdAt
-      && /Part of your mythology|Let it drift/.test(r.keptText) && r.removed.length === 0, JSON.stringify(r));
+      && /Kept by you|Remove theme/.test(r.keptText) && r.removed.length === 0, JSON.stringify(r));
     await page.close();
 
     const sparse = await ctx.newPage();

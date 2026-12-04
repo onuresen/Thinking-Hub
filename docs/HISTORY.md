@@ -4,6 +4,22 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### ~~Priority 201 — Cabinet made clear: plain rooms, Then & now with reasons, Words without work words~~ ✓ Done `[group: learning]`
+Onur opened Cabinet (P191–P196) and did not understand what each room is for, or whether it is useful. His 12-04 backup had no `cabinet-v1`: it was never used. Kept every room (his choice), but each one now says what it does in plain English, and the two rooms that "read" data now give real reasons.
+- **Room names:** Notes (was Cabinet), Then & now (Echoes), Done (Museum), Paused (Unfinished Symphony), Words (Inner Atlas). Tool name stays Cabinet. Storage, ids and `data-room` values are unchanged.
+- **Then & now:** shows only Notes, Journal entries and Decisions older than a week that name an active project (also its short form in brackets, e.g. "IC") or a name from the last 3 Signals readings (their companies and solutions, and Tools those readings mention). Each card lists why it is there. No random pick, no "a quiet return" filler; empty when nothing links.
+- **Words:** plain labels (New / Steady / Fading) and a longer stop list. Themes (was Personal mythology) read only Notes and Journal, skip any word used in project records, and show two example lines. On Onur's data the old version called his CDI fire-door work "Doors and thresholds: beginnings, crossings"; now it shows no theme.
+- **Done / Paused:** plain text and buttons ("Open project"); "Long pause" now says "No change for N days".
+
+**Key decisions**
+- **Decision:** keep all five rooms and fix what they give. **Why:** Onur chose it (Default: the tools are labs; simplify the understanding, not the features). **Alternative:** keep only Echoes on Home and retire the rest — offered, not chosen. **Confidence:** med.
+- **Decision:** Then & now shows nothing rather than a random memory. **Why:** a card without a reason was the "what is this?" problem. **Confidence:** high.
+- **Decision:** themes ignore project words and Decisions. **Why:** work records use words literally (a door, a bridge in OneBridge); reading them as personal images was wrong on real data. **Revisit when:** Notes and Journal hold enough personal writing to show themes at all. **Confidence:** med.
+
+**Verified:** smoke, flows (flow23/25/27 updated; flow25 now checks the reasons, flow27 checks that project words do not count) and vault-bridge pass. Browser run on the 12-04 backup: Then & now shows five records, each with its reason (e.g. a 09-15 decision "names Revit, in recent Signals readings"); Words shows no theme; no console errors.
+
+**Files:** `cabinet-hub.html`, `index.html` (tool description), `tests/flows.js`, `sw.js` (cache v68), `docs/HISTORY.md`, `CHANGELOG.md`, `CLAUDE.md`
+
 ### ~~Priority 200 — Tool Portfolio Insights: tools linked to projects, Signals and Learning~~ ✓ Done `[group: tools]`
 A new **💡 Insights** tab in Tool Portfolio. It reads links the hub already keeps and shows five groups: tools Signals keeps naming while mastery is low (with the Learning item, if any); tools Signals keeps naming while every linked project is paused; companies and solutions named in 2+ readings that match no tool (with **+ Add to Tools**); active projects that rest on low-mastery tools; and quiet tools (no active project, no Signals mention, no use in 90 days). Viewing writes nothing. Also fixed: Signals Library crashed when readings saved before v3 (no `projects` map) sat next to new ones.
 
