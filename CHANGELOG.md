@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Cabinet rooms have plain names and text: Notes, Then & now, Done, Paused, Words. Then & now shows only past records that name an active project or something recent Signals readings name, with the reason. Themes in Words read only your own notes and skip project words.
+- Tool Portfolio has an Insights tab: tools Signals keeps naming while mastery is low or the work is paused, names Signals mentions that are not in Tools yet, active projects resting on rarely used tools, and quiet tools.
+- Fixed: Signals Library no longer fails when older readings sit next to new ones.
 - Learning items can link an abridged copy, import chapter progress from a reading-progress file, and show a chapter reference on highlights; Resurface rotates through an item's highlights over time.
 - Made Signals loading device-honest, read-first, and explicit about the latest imported reading and Full Backup transfer path.
 - Added explicit Full Backup round-trip coverage for current Project states, Schedule meanings, rituals, rich Signals data, and Cabinet mythology.

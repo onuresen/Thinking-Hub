@@ -26,6 +26,9 @@
     .room-btn.active { color: var(--text); background: var(--surface3); font-weight: 700; }
     main { width: min(1120px, calc(100% - 32px)); margin: 0 auto; padding: 34px 0 60px; }
     .room[hidden] { display: none; }
+    .echo-why { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 3px; }
+    .echo-why li { font-size: 12px; line-height: 1.35; color: var(--accent); }
+    .echo-why li::before { content: '→ '; color: var(--text3); }
     .hero { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(280px, .8fr); gap: 18px; align-items: stretch; }
     .capture, .return { border: 1px solid var(--border); border-radius: calc(var(--r) + 4px); background: var(--surface); padding: 22px; }
     .eyebrow { color: var(--accent); font: 700 10px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; }
@@ -126,13 +129,13 @@
   <header class="topbar">
     <div class="mark" aria-hidden="true">✦</div>
     <div class="title">Cabinet</div>
-    <div class="subtitle">a home for things that do not need to become projects</div>
-    <nav class="room-nav" aria-label="Memory House rooms">
-      <button class="room-btn active" type="button" data-room="cabinet">Cabinet</button>
-      <button class="room-btn" type="button" data-room="echoes">Echoes</button>
-      <button class="room-btn" type="button" data-room="museum">Museum</button>
-      <button class="room-btn" type="button" data-room="symphony">Unfinished Symphony</button>
-      <button class="room-btn" type="button" data-room="atlas">Inner Atlas</button>
+    <div class="subtitle">notes you keep, and your past next to today's work</div>
+    <nav class="room-nav" aria-label="Cabinet rooms">
+      <button class="room-btn active" type="button" data-room="cabinet">Notes</button>
+      <button class="room-btn" type="button" data-room="echoes">Then &amp; now</button>
+      <button class="room-btn" type="button" data-room="museum">Done</button>
+      <button class="room-btn" type="button" data-room="symphony">Paused</button>
+      <button class="room-btn" type="button" data-room="atlas">Words</button>
     </nav>
   </header>
 
@@ -140,23 +143,23 @@
     <section class="room" id="room-cabinet">
     <section class="hero">
       <form class="capture" id="capture-form">
-        <div class="eyebrow">Leave something here</div>
-        <h1>Keep the spark.<br>Skip the filing.</h1>
-        <p class="intro">A sentence, question, strange reference, image link or half-formed thought. It can stay exactly as it is.</p>
-        <textarea id="fragment-text" maxlength="4000" required aria-label="Fragment" placeholder="Something curious…"></textarea>
+        <div class="eyebrow">Notes</div>
+        <h1>Keep a note that is not a task.</h1>
+        <p class="intro">A quote, a question, a link or a loose thought. It needs no project or next step. "Then &amp; now" brings it back when it touches your active work or Signals.</p>
+        <textarea id="fragment-text" maxlength="4000" required aria-label="Fragment" placeholder="Write a note…"></textarea>
         <details id="source-details">
-          <summary>Optional source link</summary>
+          <summary>Add a link</summary>
           <input class="source-input" id="fragment-source" type="url" maxlength="1000" placeholder="https://…" aria-label="Optional source link">
         </details>
         <div class="capture-actions">
-          <span class="hint">No category or next action required.</span>
-          <button class="btn btn-primary" type="submit">Place in cabinet</button>
+          <span class="hint">No category needed.</span>
+          <button class="btn btn-primary" type="submit">Save note</button>
         </div>
       </form>
 
       <aside class="return" aria-live="polite">
-        <div class="eyebrow">A quiet return</div>
-        <h2>Wander into something</h2>
+        <div class="eyebrow">Random note</div>
+        <h2>One of your notes</h2>
         <div class="return-body" id="return-body"></div>
         <div class="return-foot">
           <span class="date" id="return-date"></span>
@@ -166,51 +169,51 @@
     </section>
 
     <div class="shelf-head">
-      <div><h2>The shelves</h2><div class="shelf-note">Newest arrivals first. Nothing waits to be processed.</div></div>
+      <div><h2>All notes</h2><div class="shelf-note">Newest first.</div></div>
     </div>
     <section class="shelf" id="shelf" aria-live="polite"></section>
     </section>
 
     <section class="room" id="room-echoes" hidden>
       <div class="memory-hero">
-        <div class="eyebrow">Echoes</div>
-        <h1>The present sometimes brushes against the past.</h1>
-        <p class="intro">A few quiet returns from your curiosities, journal and decisions. They change with the day and ask for no response.</p>
+        <div class="eyebrow">Then &amp; now</div>
+        <h1>Past notes that touch today's work.</h1>
+        <p class="intro">Notes, Journal entries and Decisions older than a week that name an active project or something recent Signals readings name. Each card says why it is here.</p>
       </div>
       <div class="memory-grid" id="echo-grid"></div>
     </section>
 
     <section class="room" id="room-museum" hidden>
       <div class="memory-hero">
-        <div class="eyebrow">Museum mode</div>
-        <h1>Past work deserves context, not just a checkmark.</h1>
-        <p class="intro">Completed projects and reached milestones remain visible as part of your landscape. Nothing here is a performance score.</p>
+        <div class="eyebrow">Done</div>
+        <h1>What you finished.</h1>
+        <p class="intro">Completed projects and reached milestones, newest first.</p>
       </div>
-      <div class="gallery-label">Completed works</div>
+      <div class="gallery-label">Completed projects</div>
       <div class="memory-grid" id="museum-projects"></div>
-      <div class="gallery-label">Reached moments</div>
+      <div class="gallery-label">Reached milestones</div>
       <div class="milestone-wall" id="museum-milestones"></div>
     </section>
 
     <section class="room" id="room-symphony" hidden>
       <div class="memory-hero">
-        <div class="eyebrow">The Unfinished Symphony</div>
-        <h1>Some movements pause. Some remain beautifully open.</h1>
-        <p class="intro">Resting, incubating and long-quiet projects appear here without becoming obligations. Revisit only when a motif calls you back.</p>
+        <div class="eyebrow">Paused</div>
+        <h1>Work that is waiting.</h1>
+        <p class="intro">Projects on hold or in planning, and active projects with no change for 45 days. None of them is marked late.</p>
       </div>
       <div class="memory-grid" id="symphony-grid"></div>
     </section>
 
     <section class="room" id="room-atlas" hidden>
       <div class="memory-hero">
-        <div class="eyebrow">The Inner Atlas</div>
-        <h1>What changed in me?</h1>
-        <p class="intro">A local comparison of language from two seasons of your own writing. These are patterns to consider, never conclusions about who you are.</p>
-        <div class="atlas-caveat">Only dated Cabinet fragments, Journal entries and Decisions count. The recent season is the last 120 days; missing history produces no claim.</div>
+        <div class="eyebrow">Words</div>
+        <h1>How your words changed.</h1>
+        <p class="intro">Compares the words in your Notes, Journal and Decisions: the last 120 days against everything before.</p>
+        <div class="atlas-caveat">A word counts when it appears in two or more records. Records without a date are left out.</div>
       </div>
       <div id="change-reading"></div>
       <section class="myth-section">
-        <div class="myth-section-head"><div><h2>Personal mythology</h2><p>Possible motifs recurring across your work and reflections. You decide what is personally true.</p></div></div>
+        <div class="myth-section-head"><div><h2>Themes in your own notes</h2><p>Images that repeat in your Notes and Journal. Words used in your projects (like a door you design) do not count. Keep a theme only if it means something to you.</p></div></div>
         <div class="myth-grid" id="myth-grid"></div>
       </section>
     </section>
@@ -218,12 +221,12 @@
 
   <div class="edit-overlay" id="edit-overlay" role="dialog" aria-modal="true" aria-labelledby="edit-title">
     <form class="edit-modal" id="edit-form">
-      <h2 id="edit-title">Tend this curiosity</h2>
+      <h2 id="edit-title">Edit note</h2>
       <textarea id="edit-text" maxlength="4000" required aria-label="Fragment text"></textarea>
       <input class="source-input" id="edit-source" type="url" maxlength="1000" placeholder="Optional source link" aria-label="Optional source link">
       <div class="edit-actions">
         <button class="btn btn-ghost" type="button" id="edit-cancel">Cancel</button>
-        <button class="btn btn-primary" type="submit">Keep changes</button>
+        <button class="btn btn-primary" type="submit">Save</button>
       </div>
     </form>
   </div>
@@ -287,7 +290,7 @@
       return (hash >>> 0) / 4294967295;
     }
 
-    const ATLAS_STOP = new Set(['the','and','that','this','with','from','have','into','your','what','when','where','were','been','being','will','would','could','should','about','there','their','them','then','than','also','just','more','some','only','work','project','today','keep','made','does','need','still','over','under','after','before']);
+    const ATLAS_STOP = new Set(['the','and','that','this','with','from','have','into','your','what','when','where','were','been','being','will','would','could','should','about','there','their','them','then','than','also','just','more','some','only','work','project','today','keep','made','does','need','still','over','under','after','before','use','used','can','not','its','own','one','all','any','our','new','get','set','via','way','yes','now','etc','but','for','are','was','has','had','how','who','why','which','each','very','much','many','make','like','here','there','they','she','his','her','him','you','did','done','next','first','same','other']);
     function atlasWords(text) {
       return (String(text || '').toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}-]{2,}/gu) || []).filter(word => !ATLAS_STOP.has(word));
     }
@@ -327,16 +330,26 @@
       { id: 'seasons', icon: '◐', label: 'Weather and seasons', words: ['weather','season','seasons','rain','snow','wind','mist','climate','storm'], text: 'Change understood as conditions, not judgment.' },
     ];
 
+    // Themes read only the user's own writing (Notes, Journal). Project and
+    // Decision records use work words literally (a fire door is not a threshold).
     function mythologyDocuments() {
-      const docs = memoryArchive().map(item => ({ text: item.text, kind: item.kind }));
-      projectState().forEach(project => docs.push({ text: [project.name, project.desc, project.group, ...(project.tags || [])].filter(Boolean).join(' '), kind: 'Project' }));
-      return docs.filter(document => document.text.trim());
+      return memoryArchive().filter(item => item.kind === 'Note' || item.kind === 'Journal')
+        .map(item => ({ text: item.text, kind: item.kind, date: item.date })).filter(document => document.text.trim());
+    }
+    // Words used in project records (names, descriptions, tasks) are work words
+    // there, so they never count toward a theme.
+    function projectWords() {
+      const words = new Set();
+      projectState().forEach(project => atlasWords([project.name, project.desc, ...(project.tags || []), ...(project.tasks || []).map(task => task.title), ...(project.milestones || []).map(m => m.name)].filter(Boolean).join(' ')).forEach(word => words.add(word)));
+      return words;
     }
     function mythologySuggestions() {
       const docs = mythologyDocuments();
+      const work = projectWords();
       return MYTH_MOTIFS.map(motif => {
-        const hits = docs.filter(document => motif.words.some(word => atlasWords(document.text).includes(word)));
-        return { ...motif, count: hits.length, sources: [...new Set(hits.map(hit => hit.kind))] };
+        const words = motif.words.filter(word => !work.has(word));
+        const hits = docs.filter(document => words.some(word => atlasWords(document.text).includes(word)));
+        return { ...motif, count: hits.length, sources: [...new Set(hits.map(hit => hit.kind))], examples: hits.slice(0, 2).map(hit => compactText(hit.text, 90)) };
       }).filter(motif => motif.count >= 2).sort((a, b) => b.sources.length - a.sources.length || b.count - a.count || a.label.localeCompare(b.label)).slice(0, 6);
     }
     function keptMythology() { return Array.isArray(state.mythology) ? state.mythology : []; }
@@ -345,15 +358,15 @@
       const reading = changeReading();
       const target = document.getElementById('change-reading');
       if (!reading.enough) {
-        target.innerHTML = `<div class="empty" style="margin-top:18px">Not enough dated material in both seasons yet.<br>${reading.older} older · ${reading.recent} recent. Nothing is inferred.</div>`;
+        target.innerHTML = `<div class="empty" style="margin-top:18px">Not enough dated records to compare yet.<br>${reading.older} before · ${reading.recent} in the last 120 days. Nothing is inferred.</div>`;
         return;
       }
       const cards = [
-        { eyebrow: 'More present now', title: 'Newly recurring language', words: reading.emerging, text: 'Words appearing across recent records but not the older season.' },
-        { eyebrow: 'Through both seasons', title: 'Enduring language', words: reading.enduring, text: 'Words that continue to return across time.' },
-        { eyebrow: 'More present before', title: 'Earlier language', words: reading.earlier, text: 'Words recurring in the older season but not recently. They are not lost.' },
+        { eyebrow: 'New', title: 'New in the last 120 days', words: reading.emerging, text: 'Words in recent records that did not appear before.' },
+        { eyebrow: 'Steady', title: 'In both periods', words: reading.enduring, text: 'Words you used before and still use.' },
+        { eyebrow: 'Fading', title: 'Only before', words: reading.earlier, text: 'Words from before that you have not used in the last 120 days.' },
       ];
-      target.innerHTML = `<div class="change-grid">${cards.map(card => `<article class="change-card"><div class="eyebrow">${card.eyebrow}</div><h2>${card.title}</h2><p>${card.text}</p><div class="word-cloud">${card.words.length ? card.words.map(word => `<span class="word">${escapeHtml(word)}</span>`).join('') : '<span class="word">No strong signal</span>'}</div></article>`).join('')}</div>`;
+      target.innerHTML = `<div class="change-grid">${cards.map(card => `<article class="change-card"><div class="eyebrow">${card.eyebrow}</div><h2>${card.title}</h2><p>${card.text}</p><div class="word-cloud">${card.words.length ? card.words.map(word => `<span class="word">${escapeHtml(word)}</span>`).join('') : '<span class="word">None</span>'}</div></article>`).join('')}</div>`;
     }
 
     function renderMythology() {
@@ -364,7 +377,7 @@
       const visible = [];
       kept.forEach(record => { const base = byId.get(record.id); if (base) visible.push({ ...base, kept: true, count: 0, sources: [] }); });
       suggestions.forEach(suggestion => { if (!visible.some(item => item.id === suggestion.id)) visible.push({ ...suggestion, kept: false }); else Object.assign(visible.find(item => item.id === suggestion.id), suggestion, { kept: true }); });
-      grid.innerHTML = visible.length ? visible.map(motif => `<article class="myth-card${motif.kept ? ' kept' : ''}"><div class="myth-symbol">${motif.icon}</div><h3>${escapeHtml(motif.label)}</h3><p>${escapeHtml(motif.text)}</p>${motif.count ? `<div class="myth-evidence">Seen in ${motif.count} records · ${escapeHtml(motif.sources.join(', '))}</div>` : '<div class="myth-evidence">Part of your mythology</div>'}<button class="myth-action" type="button" onclick="toggleMyth('${motif.id}')">${motif.kept ? 'Let it drift' : 'This feels true'}</button></article>`).join('') : '<div class="empty memory-empty">No motif repeats strongly enough yet. This room will grow from what already exists.</div>';
+      grid.innerHTML = visible.length ? visible.map(motif => `<article class="myth-card${motif.kept ? ' kept' : ''}"><div class="myth-symbol">${motif.icon}</div><h3>${escapeHtml(motif.label)}</h3><p>${escapeHtml(motif.text)}</p>${motif.count ? `<div class="myth-evidence">In ${motif.count} records · ${escapeHtml(motif.sources.join(', '))}${(motif.examples || []).map(example => `<br>“${escapeHtml(example)}”`).join('')}</div>` : '<div class="myth-evidence">Kept by you</div>'}<button class="myth-action" type="button" onclick="toggleMyth('${motif.id}')">${motif.kept ? 'Remove theme' : 'Keep theme'}</button></article>`).join('') : '<div class="empty memory-empty">No image repeats in two or more of your Notes or Journal entries, outside your project words.</div>';
     }
 
     function toggleMyth(id) {
@@ -380,7 +393,7 @@
     function renderAtlas() { renderChangeReading(); renderMythology(); }
 
     function memoryArchive() {
-      const archive = state.items.map(item => ({ id: item.id, kind: 'Curiosity', text: item.text, date: memoryDate(item.createdAt), tool: 'cabinet-hub' }));
+      const archive = state.items.map(item => ({ id: item.id, kind: 'Note', text: item.text, date: memoryDate(item.createdAt), tool: 'cabinet-hub' }));
       const log = HubStorage.get('log-hub-v1') || {};
       Object.entries(log.entries || {}).forEach(([date, entry]) => {
         const text = compactText([entry.text, entry.learning].filter(Boolean).join('\n'));
@@ -394,39 +407,54 @@
       return archive;
     }
 
-    function activeProjectTerms() {
+    // Names to look for: active projects (and a short form in brackets, e.g. "IC"),
+    // and names recent Signals readings use (companies, solutions, and Tools
+    // that appear in those readings).
+    function nameRegex(term) {
+      const safe = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp('(^|[^\\p{L}\\p{N}])' + safe + '(?![\\p{L}\\p{N}])', term.length <= 3 ? 'u' : 'iu');
+    }
+    function echoTerms() {
       const terms = [];
-      projectState().filter(project => ['active', 'maintenance'].includes(project.status)).forEach(project => {
-        [project.name, project.group, ...(project.tags || [])].filter(Boolean).forEach(term => {
-          const clean = String(term).trim();
-          if (clean.length >= 3) terms.push({ project: project.name, term: clean.toLowerCase() });
-        });
+      projectState().filter(project => project.status === 'active' && !project.archived).forEach(project => {
+        const name = String(project.name || '').trim();
+        const forms = new Set([name, name.replace(/\s*\(.*?\)\s*/g, ' ').trim()]);
+        const short = name.match(/\(([^)]{2,12})\)/);
+        if (short) forms.add(short[1].trim());
+        forms.forEach(form => { if (form.length >= 2) terms.push({ re: nameRegex(form), reason: `Names ${name}, an active project`, key: 'p:' + project.id }); });
       });
+      const readings = ((HubStorage.get('signals-hub-v1') || {}).readings || []).slice(0, 3);
+      if (readings.length) {
+        const text = readings.map(r => JSON.stringify({ ...r, docs: undefined })).join(' ');
+        const names = new Set();
+        readings.forEach(r => [...(r.companies || []), ...(r.solutions || [])].forEach(x => { const n = String((x && x.name) || '').trim(); if (n.length >= 3 && n.length <= 30) names.add(n); }));
+        const tools = HubStorage.get('tool-portfolio-v1');
+        (Array.isArray(tools) ? tools : []).forEach(t => { const n = String(t.name || '').trim(); if (n.length >= 3 && nameRegex(n).test(text)) names.add(n); });
+        names.forEach(n => terms.push({ re: nameRegex(n), reason: `Names ${n}, in recent Signals readings`, key: 's:' + n.toLowerCase() }));
+      }
       return terms;
     }
 
     function dailyEchoes() {
-      const terms = activeProjectTerms();
-      const today = HubUtils.todayLocal();
-      const archive = memoryArchive();
-      const older = archive.filter(item => { const age = daysAgo(item.date); return age === null || age >= 7; });
-      const pool = older.length ? older : archive;
-      return pool.map(item => {
-        const lower = item.text.toLowerCase();
-        const match = terms.find(entry => lower.includes(entry.term));
-        const age = Math.max(0, daysAgo(item.date) || 0);
-        return { ...item, resonance: match ? `Touches ${match.project}` : 'A quiet return', score: (match ? 20 : 0) + Math.min(age / 30, 8) + seededNumber(today + item.id) * 5 };
-      }).sort((a, b) => b.score - a.score).slice(0, 3);
+      const terms = echoTerms();
+      return memoryArchive().filter(item => { const age = daysAgo(item.date); return age === null || age >= 7; })
+        .map(item => {
+          const seen = new Set();
+          const reasons = terms.filter(term => !seen.has(term.key) && term.re.test(item.text) && seen.add(term.key)).map(term => term.reason);
+          return { ...item, reasons, score: reasons.length * 10 + Math.min((daysAgo(item.date) || 0) / 60, 5) };
+        })
+        .filter(item => item.reasons.length)
+        .sort((a, b) => b.score - a.score || String(b.date).localeCompare(String(a.date))).slice(0, 5);
     }
 
     function renderEchoes() {
       const grid = document.getElementById('echo-grid');
       const echoes = dailyEchoes();
       grid.innerHTML = echoes.length ? echoes.map(item => `<article class="memory-card echo-card">
-        <div class="eyebrow">${escapeHtml(item.resonance)}</div><h2>${escapeHtml(item.kind)}</h2><p>${escapeHtml(item.text)}</p>
+        <ul class="echo-why">${item.reasons.map(reason => `<li>${escapeHtml(reason)}</li>`).join('')}</ul><h2>${escapeHtml(item.kind)}</h2><p>${escapeHtml(item.text)}</p>
         <div class="memory-meta"><span class="memory-origin">${escapeHtml(item.kind)}</span><span>${escapeHtml(item.date || 'date unknown')}</span></div>
-        <button class="memory-open" type="button" onclick="openMemory('${escapeHtml(item.tool)}','${escapeHtml(item.id)}')">Open the source →</button>
-      </article>`).join('') : '<div class="empty memory-empty">Echoes will appear after the Cabinet, Journal or Decisions hold something to return to.</div>';
+        <button class="memory-open" type="button" onclick="openMemory('${escapeHtml(item.tool)}','${escapeHtml(item.id)}')">Open →</button>
+      </article>`).join('') : '<div class="empty memory-empty">No note, Journal entry or Decision older than a week names an active project or a name from recent Signals readings.</div>';
     }
 
     function projectMemoryDate(project) {
@@ -442,14 +470,14 @@
       const projectGrid = document.getElementById('museum-projects');
       projectGrid.innerHTML = completed.length ? completed.sort((a, b) => projectMemoryDate(b).localeCompare(projectMemoryDate(a))).map(project => `<article class="memory-card museum-card" style="--memory-color:${project.color || 'var(--accent)'}">
         <div class="museum-mark">◇</div><h2>${escapeHtml(project.name || 'Untitled project')}</h2>
-        <p>${escapeHtml(project.desc || 'The work is complete; its shape remains part of the story.')}</p>
+        <p>${escapeHtml(project.desc || 'No description.')}</p>
         <div class="memory-meta"><span>Completed work</span><span>${escapeHtml(dateLabel(projectMemoryDate(project)))}</span></div>
-        <button class="memory-open" type="button" onclick="navigateTo('project-hub','${escapeHtml(project.id)}')">Visit the project →</button>
-      </article>`).join('') : '<div class="empty memory-empty">Completed projects will gather here without disappearing from your history.</div>';
+        <button class="memory-open" type="button" onclick="navigateTo('project-hub','${escapeHtml(project.id)}')">Open project →</button>
+      </article>`).join('') : '<div class="empty memory-empty">No completed projects yet.</div>';
 
       const milestones = projects.flatMap(project => (project.milestones || []).filter(milestone => milestone.done).map(milestone => ({ ...milestone, projectId: project.id, projectName: project.name })));
       const wall = document.getElementById('museum-milestones');
-      wall.innerHTML = milestones.length ? milestones.sort((a, b) => String(b.completedAt || b.date || '').localeCompare(String(a.completedAt || a.date || ''))).map(milestone => `<button class="milestone-piece" type="button" onclick="navigateTo('project-hub','${escapeHtml(milestone.projectId)}')"><strong>${escapeHtml(milestone.name || 'Reached milestone')}</strong><small>${escapeHtml(milestone.projectName || 'Project')} · ${escapeHtml(dateLabel(milestone.completedAt || milestone.date))}</small></button>`).join('') : '<div class="empty memory-empty">Reached milestones will form a wall of moments here.</div>';
+      wall.innerHTML = milestones.length ? milestones.sort((a, b) => String(b.completedAt || b.date || '').localeCompare(String(a.completedAt || a.date || ''))).map(milestone => `<button class="milestone-piece" type="button" onclick="navigateTo('project-hub','${escapeHtml(milestone.projectId)}')"><strong>${escapeHtml(milestone.name || 'Reached milestone')}</strong><small>${escapeHtml(milestone.projectName || 'Project')} · ${escapeHtml(dateLabel(milestone.completedAt || milestone.date))}</small></button>`).join('') : '<div class="empty memory-empty">No reached milestones yet.</div>';
     }
 
     function symphonyProjects() {
@@ -460,7 +488,7 @@
         return project.status === 'active' && age !== null && age >= 45;
       }).map(project => {
         const age = daysAgo(project.updatedAt);
-        const movement = project.status === 'onhold' ? 'Resting movement' : project.status === 'planning' ? 'Opening movement' : 'Long pause';
+        const movement = project.status === 'onhold' ? 'On hold' : project.status === 'planning' ? 'Planning' : `No change for ${age} days`;
         const motifs = (project.tasks || []).filter(task => !task.done && !task.archived).slice(0, 3).map(task => task.title).filter(Boolean);
         return { project, movement, age, motifs };
       });
@@ -471,10 +499,10 @@
       const movements = symphonyProjects();
       grid.innerHTML = movements.length ? movements.map(({ project, movement, motifs }, index) => `<article class="memory-card movement">
         <div><div class="movement-no">${String(index + 1).padStart(2, '0')}</div><div class="movement-state">${escapeHtml(movement)}</div></div>
-        <div><h2>${escapeHtml(project.name || 'Untitled project')}</h2><p>${escapeHtml(project.desc || 'Its next shape has not been decided, and does not need to be.')}</p>
-        ${motifs.length ? `<div class="motifs"><span class="eyebrow">Motifs still audible</span>${motifs.map(motif => `<span>· ${escapeHtml(motif)}</span>`).join('')}</div>` : ''}
-        <button class="memory-open" type="button" onclick="navigateTo('project-hub','${escapeHtml(project.id)}')">Listen more closely →</button></div>
-      </article>`).join('') : '<div class="empty memory-empty">No movements are resting or long-quiet right now. This room is allowed to stay empty.</div>';
+        <div><h2>${escapeHtml(project.name || 'Untitled project')}</h2><p>${escapeHtml(project.desc || 'No description.')}</p>
+        ${motifs.length ? `<div class="motifs"><span class="eyebrow">Open tasks</span>${motifs.map(motif => `<span>· ${escapeHtml(motif)}</span>`).join('')}</div>` : ''}
+        <button class="memory-open" type="button" onclick="navigateTo('project-hub','${escapeHtml(project.id)}')">Open project →</button></div>
+      </article>`).join('') : '<div class="empty memory-empty">No paused projects.</div>';
     }
 
     function openMemory(tool, id) {
@@ -496,7 +524,7 @@
     function renderShelf() {
       const shelf = document.getElementById('shelf');
       if (!state.items.length) {
-        shelf.innerHTML = '<div class="empty">The cabinet is empty.<br>Leave the first thing that makes you pause.</div>';
+        shelf.innerHTML = '<div class="empty">No notes yet.</div>';
         return;
       }
       shelf.innerHTML = state.items.map(item => `
@@ -506,8 +534,8 @@
           <div class="curio-foot">
             <span class="date">${escapeHtml(dateLabel(item.createdAt))}</span>
             <span class="curio-actions">
-              <button class="icon-btn edit" type="button" data-action="edit" aria-label="Edit curiosity">Edit</button>
-              <button class="icon-btn delete" type="button" data-action="delete" aria-label="Remove curiosity">Remove</button>
+              <button class="icon-btn edit" type="button" data-action="edit" aria-label="Edit note">Edit</button>
+              <button class="icon-btn delete" type="button" data-action="delete" aria-label="Remove note">Remove</button>
             </span>
           </div>
         </article>`).join('');
@@ -527,7 +555,7 @@
       const date = document.getElementById('return-date');
       const button = document.getElementById('wander-btn');
       if (!item) {
-        body.innerHTML = '<div class="return-empty">Once the cabinet holds something, this window will gently bring one fragment back.</div>';
+        body.innerHTML = '<div class="return-empty">Your notes come back here one at a time.</div>';
         date.textContent = '';
         button.disabled = true;
         return;
@@ -551,7 +579,7 @@
 
     function removeItem(id) {
       const item = state.items.find(entry => entry.id === id);
-      if (!item || !confirm('Remove this curiosity from the cabinet?')) return;
+      if (!item || !confirm('Remove this note?')) return;
       state.items = state.items.filter(entry => entry.id !== id);
       saveState();
       if (returnId === id) chooseReturn(); else renderReturn();
@@ -579,7 +607,7 @@
       source.value = '';
       document.getElementById('source-details').open = false;
       text.focus();
-      if (window.HubToast) HubToast.show('Placed in the cabinet');
+      if (window.HubToast) HubToast.show('Note saved');
     });
     document.getElementById('wander-btn').addEventListener('click', () => chooseReturn(returnId));
     document.getElementById('shelf').addEventListener('click', event => {

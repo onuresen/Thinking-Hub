@@ -4,6 +4,37 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### ~~Priority 201 — Cabinet made clear: plain rooms, Then & now with reasons, Words without work words~~ ✓ Done `[group: learning]`
+Onur opened Cabinet (P191–P196) and did not understand what each room is for, or whether it is useful. His 12-04 backup had no `cabinet-v1`: it was never used. Kept every room (his choice), but each one now says what it does in plain English, and the two rooms that "read" data now give real reasons.
+- **Room names:** Notes (was Cabinet), Then & now (Echoes), Done (Museum), Paused (Unfinished Symphony), Words (Inner Atlas). Tool name stays Cabinet. Storage, ids and `data-room` values are unchanged.
+- **Then & now:** shows only Notes, Journal entries and Decisions older than a week that name an active project (also its short form in brackets, e.g. "IC") or a name from the last 3 Signals readings (their companies and solutions, and Tools those readings mention). Each card lists why it is there. No random pick, no "a quiet return" filler; empty when nothing links.
+- **Words:** plain labels (New / Steady / Fading) and a longer stop list. Themes (was Personal mythology) read only Notes and Journal, skip any word used in project records, and show two example lines. On Onur's data the old version called his CDI fire-door work "Doors and thresholds: beginnings, crossings"; now it shows no theme.
+- **Done / Paused:** plain text and buttons ("Open project"); "Long pause" now says "No change for N days".
+
+**Key decisions**
+- **Decision:** keep all five rooms and fix what they give. **Why:** Onur chose it (Default: the tools are labs; simplify the understanding, not the features). **Alternative:** keep only Echoes on Home and retire the rest — offered, not chosen. **Confidence:** med.
+- **Decision:** Then & now shows nothing rather than a random memory. **Why:** a card without a reason was the "what is this?" problem. **Confidence:** high.
+- **Decision:** themes ignore project words and Decisions. **Why:** work records use words literally (a door, a bridge in OneBridge); reading them as personal images was wrong on real data. **Revisit when:** Notes and Journal hold enough personal writing to show themes at all. **Confidence:** med.
+
+**Verified:** smoke, flows (flow23/25/27 updated; flow25 now checks the reasons, flow27 checks that project words do not count) and vault-bridge pass. Browser run on the 12-04 backup: Then & now shows five records, each with its reason (e.g. a 09-15 decision "names Revit, in recent Signals readings"); Words shows no theme; no console errors.
+
+**Files:** `cabinet-hub.html`, `index.html` (tool description), `tests/flows.js`, `sw.js` (cache v68), `docs/HISTORY.md`, `CHANGELOG.md`, `CLAUDE.md`
+
+### ~~Priority 200 — Tool Portfolio Insights: tools linked to projects, Signals and Learning~~ ✓ Done `[group: tools]`
+A new **💡 Insights** tab in Tool Portfolio. It reads links the hub already keeps and shows five groups: tools Signals keeps naming while mastery is low (with the Learning item, if any); tools Signals keeps naming while every linked project is paused; companies and solutions named in 2+ readings that match no tool (with **+ Add to Tools**); active projects that rest on low-mastery tools; and quiet tools (no active project, no Signals mention, no use in 90 days). Viewing writes nothing. Also fixed: Signals Library crashed when readings saved before v3 (no `projects` map) sat next to new ones.
+
+Origin: Copilot's 12-03 review proposed new labels (`dormant`, a `scope` field, a Company / Mine switch). Onur: a label is not a goal; it must enable an insight. A one-off cross-check on the 12-04 backup (esen-vault `projects/thinking-hub/Tool-Portfolio-Cross-Check-2026-12-04`) showed the insight comes from links alone. Onur chose this view over the labels.
+
+**Key decisions**
+- **Decision:** insight from existing links, no new fields. **Why:** Onur's call that labels must enable a decision; the cross-check found real moves (paused Revit work, blind spots, learning gaps) with no new data. **Alternative:** Copilot's scope / dormant / Company-Mine model — deferred, add only if the view shows it needs them. **Confidence:** med.
+- **Decision:** do not use `lastUsedAt` as a main signal; it only keeps a tool out of Quiet. **Why:** only 9 of 29 tools have ever logged a use; age-based views stay empty (and Onur skips age info). **Confidence:** high.
+- **Decision:** blind spots come from the names a reading lists as companies and solutions, not from free-text term mining. **Why:** the reading already names them; mining would need a vocabulary to maintain. A maker named in a tool's URL (autodesk.com → Autodesk) and name variants ("Qonic AI" → "Qonic") are folded. **Revisit when:** a term that matters (MCP, IFC) keeps missing because it is never a company or solution. **Confidence:** med.
+- **Decision:** the view never changes status, ring or mastery; the only write is a user-pressed Add to Tools (status exploring). **Why:** ring is the company stance and status is Onur's; Copilot changed them on its own reading before. **Confidence:** high.
+
+**Verified:** smoke, flows (new flow28 for Insights, flow29 for the Signals fix, which failed before the fix) and vault-bridge pass. Browser run on the real 12-04 backup with the 8 latest readings imported through Signals: Revit flagged as strong-but-paused, Grasshopper as strong-but-low-mastery, Qonic / Revizto / Mott MacDonald named as missing, no console errors.
+
+**Files:** `tool-portfolio.html`, `signals-hub.html`, `tests/flows.js`, `sw.js` (cache v67), `docs/HISTORY.md`, `CHANGELOG.md`, `CLAUDE.md`
+
 ### ~~Priority 199 — Learning: abridged copies, reading-progress import, highlights that come back~~ ✓ Done `[group: learning]`
 A Learning item can carry an abridged copy (`abridged = {url, key, chapters}`), set in the edit dialog and shown as a "▤ Abridged" link. "Import reading progress" reads a reading-progress file (`{shelf: "reading-shelf", progress: {key: {read: [chapter ids]}}, chapters: {key: n}}`) and sets progress from chapters read. Highlights may carry a `ref` (chapter), shown under the text. The Today Resurface card now rotates through key insight and highlights at 30/90/180/365 days instead of always showing the first.
 
