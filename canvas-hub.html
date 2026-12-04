@@ -1281,7 +1281,7 @@
     <button class="qm-item" onmousedown="event.stopPropagation(); closeBoardMenu(); duplicateBoard()"><span>⧉</span><span>Duplicate board</span></button>
     <button class="qm-item" id="bm-shelve" onmousedown="event.stopPropagation(); closeBoardMenu(); toggleShelveBoard()"><span>⇩</span><span id="bm-shelve-label">Shelve board</span></button>
     <div class="qm-sep"></div>
-    <button class="qm-item" onmousedown="event.stopPropagation(); closeBoardMenu(); syncBoardWithGraph()"><span>⛓</span><span>Sync lines with Dependency Graph</span></button>
+    <button class="qm-item" onmousedown="event.stopPropagation(); closeBoardMenu(); syncBoardWithGraph()"><span>⛓</span><span>Sync lines with Graph</span></button>
     <div class="qm-sep"></div>
     <button class="qm-item" onmousedown="event.stopPropagation(); closeBoardMenu(); openColorKeyModal()"><span>●</span><span>Color key…</span></button>
     <button class="qm-item" onmousedown="event.stopPropagation(); closeBoardMenu(); saveBoardAsTemplate()"><span>▦</span><span>Save board as template…</span></button>
@@ -1619,10 +1619,10 @@
     const LINKED = {
       project: { tool: 'project-hub', hub: 'Projects', title: 'Project', noun: 'projects', read: liveProjectItems },
       goal: { tool: 'goals-hub', hub: 'Goals', title: 'Goal', noun: 'goals', read: liveGoalItems },
-      tool: { tool: 'tool-portfolio', hub: 'Tool Portfolio', title: 'Tool', noun: 'tools', read: liveToolItems },
+      tool: { tool: 'tool-portfolio', hub: 'Tools', title: 'Tool', noun: 'tools', read: liveToolItems },
       task: { tool: 'project-hub', hub: 'Projects', title: 'Task', noun: 'tasks', read: liveTaskItems },
       decision: { tool: 'decision-hub', hub: 'Decisions', title: 'Decision', noun: 'decisions', read: liveDecisionItems },
-      risk: { tool: 'risk-hub', hub: 'Risk Register', title: 'Risk', noun: 'risks', read: liveRiskItems },
+      risk: { tool: 'risk-hub', hub: 'Risks', title: 'Risk', noun: 'risks', read: liveRiskItems },
       meeting: { tool: 'meetings-hub', hub: 'Meetings', title: 'Meeting', noun: 'meetings', read: liveMeetingItems },
       stakeholder: { tool: 'stakeholder-hub', hub: 'Stakeholders', title: 'Stakeholder', noun: 'stakeholders', read: liveStakeholderItems },
     };
@@ -2342,7 +2342,7 @@
     // Edges carry a relType so a connection means something beyond "these
     // are related": relates (non-directional), blocks / depends-on (directed,
     // arrowhead pointing the way impact flows — same relType vocabulary as
-    // Dependency Graph's manual links, P75).
+    // Graph's manual links, P75).
 
     const EDGE_TYPES = [
       { id: 'relates', label: '···· Relates', dash: '6 4', color: 'var(--accent)', directed: false },
@@ -2553,7 +2553,7 @@
       label.focus();
     }
 
-    // ── Send lines to the Dependency Graph (P134) ─────────────
+    // ── Send lines to Graph (P134) ─────────────
     // A line between two linked cards can become a real cross-tool link, so
     // Critical Path and Impact Analysis can use it. Plain notes are skipped.
     function graphEnds(edge) {
@@ -2585,7 +2585,7 @@
       btn.style.display = '';
       const existing = graphLinkBetween(ends);
       btn.disabled = !!existing;
-      btn.textContent = existing ? '✓ In Dependency Graph' : '⛓ Send to Dependency Graph';
+      btn.textContent = existing ? '✓ In Graph' : '⛓ Send to Graph';
       btn.title = existing ? 'These two items are already linked' : 'Add this line as a link between the two real items';
     }
 
@@ -2593,7 +2593,7 @@
       const edge = db.edges.find(e => e.id === _edgePopoverEdgeId);
       if (!edge) return;
       const r = sendEdgeToGraph(edge);
-      if (window.showToast) showToast(r === 'added' ? 'Link added to the Dependency Graph' : 'Already linked');
+      if (window.showToast) showToast(r === 'added' ? 'Link added to Graph' : 'Already linked');
       refreshEdgeGraphBtn(edge);
     }
 
@@ -2604,7 +2604,7 @@
       let sent = 0;
       (db.edges || []).forEach(e => { if (sendEdgeToGraph(e) === 'added') sent++; });
       if (!window.showToast) return;
-      if (!drawn && !sent) showToast('Already in sync with the Dependency Graph');
+      if (!drawn && !sent) showToast('Already in sync with Graph');
       else showToast(`Drew ${plural(drawn, 'line')} from the graph · sent ${plural(sent, 'link')} to it`);
     }
 
@@ -5723,7 +5723,7 @@
         rows: ['Capabilities', 'Served by projects'],
         colorKey: { 'c-green': 'In place', 'c-yellow': 'Being tested', 'c-red': 'Gap', 'c-gray': 'Not started' } },
       { id: 'dependency', name: 'Dependency Map',
-        read: ['Dependency Map — what needs what', 'Arrow points to what a part needs.', 'Left = outside our control. Right = what we deliver.', 'Use "blocks" and "needs" lines. Send them to the Dependency Graph.'],
+        read: ['Dependency Map — what needs what', 'Arrow points to what a part needs.', 'Left = outside our control. Right = what we deliver.', 'Use "blocks" and "needs" lines. Send them to Graph.'],
         cols: ['Blockers', 'Inputs & sources', 'Building blocks', 'Products', 'Direction'] },
       { id: 'enterprise', name: 'Enterprise Map',
         read: ['Enterprise Map — layers from data to value', 'Bottom = foundation. Top = value.', 'Each layer needs the one below it.'],
@@ -5972,7 +5972,7 @@
       if (window.showToast) showToast(`System map: ${plural(d.goals.length, 'goal')}, ${plural(d.projects.length, 'project')}, ${plural(d.tools.length, 'tool')} · right-click a project to Expand it`);
     }
 
-    // Pull: draw Dependency Graph links that exist between cards on this
+    // Pull: draw Graph links that exist between cards on this
     // board. Existing canvas lines are kept. Returns how many were drawn.
     function pullGraphLinks() {
       const byItem = new Map();

@@ -440,32 +440,33 @@
     // ── App registry ──────────────────────────────────────────────────────────────
 
     const APPS = [
-      // ── Daily Work ────────────────────────────────────────────────────
-      { id: 'project-hub', label: 'Projects', group: 'Daily Work', wg: 'Daily Work', icon: '◈', file: 'project-hub.html', desc: 'Create projects, track tasks and milestones, assign team members — start here' },
-      { id: 'schedule', label: 'Schedule', group: 'Daily Work', wg: 'Daily Work', icon: '▦', file: 'schedule.html', desc: 'See all your tasks and milestones on a timeline or calendar — syncs with Projects' },
-      { id: 'meetings-hub', label: 'Meetings', group: 'Daily Work', wg: 'Daily Work', icon: '▣', file: 'meetings-hub.html', desc: 'Run structured meetings — capture agenda, decisions and action items in one place' },
-      { id: 'capture-hub', label: 'Capture', group: 'Daily Work', wg: 'Daily Work', icon: '⊞', file: 'capture-hub.html', desc: 'Brain dump everything at once — one line per thought, auto-sorted to the right tool' },
-      { id: 'journal-hub', label: 'Journal', group: 'Daily Work', wg: 'Daily Work', icon: '◷', file: 'journal-hub.html', desc: 'Write a daily log or weekly review — track mood, streaks and key wins' },
-      // ── People & Network ──────────────────────────────────────────────
-      { id: 'graph-hub', label: 'Dependency Graph', group: 'People & Network', wg: 'People & Network', icon: '🕸️', file: 'graph-hub.html', desc: 'Draw links between tasks, decisions and ideas to see what depends on what' },
-      { id: 'people-hub', label: 'People', group: 'People & Network', wg: 'People & Network', icon: '◉', file: 'people-hub.html', desc: 'See your whole team in one place — roles, workload and who is over-allocated' },
-      { id: 'stakeholder-hub', label: 'Stakeholders', group: 'People & Network', wg: 'People & Network', icon: '◇', file: 'stakeholder-hub.html', desc: 'Track who you work with, grouped by organization, with what you\'re waiting on from each' },
-      { id: 'tool-portfolio', label: 'Tool Portfolio', group: 'People & Network', wg: 'People & Network', icon: '🧰', file: 'tool-portfolio.html', desc: 'Track the tools you actually use, and which projects each one is tied to' },
-      { id: 'town-hub', label: 'Machi', group: 'People & Network', wg: 'People & Network', icon: '🏙', file: 'town-hub.html', desc: 'A living pixel city of Hub activity, tools, projects, people, achievements and risk response' },
-      // ── Learning & Ideas ──────────────────────────────────────────────
-      { id: 'learning-hub', label: 'Learning', group: 'Learning & Ideas', wg: 'Learning & Ideas', icon: '◑', file: 'learning-hub.html', desc: 'Log books, articles and courses — capture highlights, key insights and reading progress' },
-      { id: 'cabinet-hub', label: 'Cabinet', group: 'Learning & Ideas', wg: 'Learning & Ideas', icon: '✦', file: 'cabinet-hub.html', desc: 'Past Journal entries and Decisions that touch today\'s work, done and paused projects, and the topics you write about' },
-      { id: 'idea-swiper', label: 'Idea Swiper', group: 'Learning & Ideas', wg: 'Learning & Ideas', icon: '⟳', file: 'idea-swiper.html', desc: 'Capture ideas and swipe to sort them — keep the strong ones, discard the rest' },
-      { id: 'canvas-hub', label: 'Canvas', group: 'Learning & Ideas', wg: 'Learning & Ideas', icon: '✏️', file: 'canvas-hub.html', desc: 'Free-form whiteboard — place notes, connect thoughts, think spatially' },
-      // ── Strategy & Decisions ──────────────────────────────────────────
-      { id: 'decision-hub', label: 'Decisions', group: 'Strategy & Decisions', wg: 'Strategy & Decisions', icon: '⊕', file: 'decision-hub.html', desc: 'Record key decisions with context, reasoning and alternatives — avoid repeating past mistakes' },
-      { id: 'goals-hub', label: 'Goals', group: 'Strategy & Decisions', wg: 'Strategy & Decisions', icon: '◎', file: 'goals-hub.html', desc: 'Set quarterly OKRs and track progress — connect daily work to strategic objectives' },
-      { id: 'risk-hub', label: 'Risk Register', group: 'Strategy & Decisions', wg: 'Strategy & Decisions', icon: '⚠', file: 'risk-hub.html', desc: 'List risks, score them by probability and impact, and track mitigation actions' },
-      { id: 'signals-hub', label: 'Signals', group: 'Strategy & Decisions', wg: 'Strategy & Decisions', icon: '📡', file: 'signals-hub.html', desc: 'Read what is changing outside and tap the moves Claude proposes' },
-      // ── Tools & Focus ─────────────────────────────────────────────────
-      { id: 'achievements-hub', label: 'Profile', group: 'Tools & Focus', wg: 'Tools & Focus', icon: '👤', file: 'achievements-hub.html', desc: 'Your profile — name, role and who-is-me — plus badges earned, streaks and an activity heatmap' },
-      { id: 'tags-hub', label: 'Tags', group: 'Tools & Focus', wg: 'Tools & Focus', icon: '🏷', file: 'tags-hub.html', desc: 'Central registry of tags and topics — rename or merge duplicates and the change applies everywhere' },
-      { id: 'help-hub', label: 'Help', group: 'Tools & Focus', wg: 'Tools & Focus', icon: 'ℹ', file: 'help-hub.html', desc: 'New here? Read the tool guide, browse 37 frameworks, or follow a suggested workflow' },
+      // ── Work ────────────────────────────────────────────────────────
+      { id: 'project-hub', label: 'Projects', group: 'Work', wg: 'Work', icon: '◈', file: 'project-hub.html', desc: 'Create projects, track tasks and milestones, assign team members — start here' },
+      { id: 'schedule', label: 'Schedule', group: 'Work', wg: 'Work', icon: '▦', file: 'schedule.html', desc: 'See all your tasks and milestones on a timeline or calendar — syncs with Projects' },
+      { id: 'meetings-hub', label: 'Meetings', group: 'Work', wg: 'Work', icon: '▣', file: 'meetings-hub.html', desc: 'Run structured meetings — capture agenda, decisions and action items in one place' },
+      { id: 'tool-portfolio', label: 'Tools', group: 'Work', wg: 'Work', icon: '🧰', file: 'tool-portfolio.html', desc: 'Track the tools you actually use, and which projects each one is tied to' },
+      // ── Think ───────────────────────────────────────────────────────
+      { id: 'learning-hub', label: 'Learning', group: 'Think', wg: 'Think', icon: '◑', file: 'learning-hub.html', desc: 'Log books, articles and courses — capture highlights, key insights and reading progress' },
+      { id: 'canvas-hub', label: 'Canvas', group: 'Think', wg: 'Think', icon: '✏️', file: 'canvas-hub.html', desc: 'Free-form whiteboard — place notes, connect thoughts, think spatially' },
+      { id: 'journal-hub', label: 'Journal', group: 'Think', wg: 'Think', icon: '◷', file: 'journal-hub.html', desc: 'Write a daily log or weekly review — track mood, streaks and key wins' },
+      { id: 'capture-hub', label: 'Capture', group: 'Think', wg: 'Think', icon: '⊞', file: 'capture-hub.html', desc: 'Brain dump everything at once — one line per thought, auto-sorted to the right tool' },
+      { id: 'idea-swiper', label: 'Ideas', group: 'Think', wg: 'Think', icon: '⟳', file: 'idea-swiper.html', desc: 'Capture ideas and swipe to sort them — keep the strong ones, discard the rest' },
+      // ── Overview ────────────────────────────────────────────────────
+      { id: 'graph-hub', label: 'Graph', group: 'Overview', wg: 'Overview', icon: '🕸️', file: 'graph-hub.html', desc: 'Draw links between tasks, decisions and ideas to see what depends on what' },
+      { id: 'town-hub', label: 'Machi', group: 'Overview', wg: 'Overview', icon: '🏙', file: 'town-hub.html', desc: 'A living pixel city of Hub activity, tools, projects, people, achievements and risk response' },
+      { id: 'signals-hub', label: 'Signals', group: 'Overview', wg: 'Overview', icon: '📡', file: 'signals-hub.html', desc: 'Read what is changing outside and tap the moves Claude proposes' },
+      { id: 'cabinet-hub', label: 'Cabinet', group: 'Overview', wg: 'Overview', icon: '✦', file: 'cabinet-hub.html', desc: 'Past Journal entries and Decisions that touch today\'s work, done and paused projects, and the topics you write about' },
+      // ── Direction ───────────────────────────────────────────────────
+      { id: 'decision-hub', label: 'Decisions', group: 'Direction', wg: 'Direction', icon: '⊕', file: 'decision-hub.html', desc: 'Record key decisions with context, reasoning and alternatives — avoid repeating past mistakes' },
+      { id: 'goals-hub', label: 'Goals', group: 'Direction', wg: 'Direction', icon: '◎', file: 'goals-hub.html', desc: 'Set quarterly OKRs and track progress — connect daily work to strategic objectives' },
+      { id: 'risk-hub', label: 'Risks', group: 'Direction', wg: 'Direction', icon: '⚠', file: 'risk-hub.html', desc: 'List risks, score them by probability and impact, and track mitigation actions' },
+      // ── People ──────────────────────────────────────────────────────
+      { id: 'people-hub', label: 'People', group: 'People', wg: 'People', icon: '◉', file: 'people-hub.html', desc: 'See your whole team in one place — roles, workload and who is over-allocated' },
+      { id: 'stakeholder-hub', label: 'Stakeholders', group: 'People', wg: 'People', icon: '◇', file: 'stakeholder-hub.html', desc: 'Track who you work with, grouped by organization, with what you\'re waiting on from each' },
+      // ── You & help ──────────────────────────────────────────────────
+      { id: 'achievements-hub', label: 'Profile', group: 'You & help', wg: 'You & help', icon: '👤', file: 'achievements-hub.html', desc: 'Your profile — name, role and who-is-me — plus badges earned, streaks and an activity heatmap' },
+      { id: 'tags-hub', label: 'Tags', group: 'You & help', wg: 'You & help', icon: '🏷', file: 'tags-hub.html', desc: 'Central registry of tags and topics — rename or merge duplicates and the change applies everywhere' },
+      { id: 'help-hub', label: 'Help', group: 'You & help', wg: 'You & help', icon: 'ℹ', file: 'help-hub.html', desc: 'New here? Read the tool guide, browse 37 frameworks, or follow a suggested workflow' },
     ];
 
 
@@ -2337,12 +2338,12 @@
           {
             element: '[data-app="project-hub"]',
             title: '1 — Plan: Projects',
-            text: 'Start by creating a project and adding tasks with due dates. Those tasks flow automatically into Schedule, and you can promote ideas from Idea Swiper directly into tasks here.'
+            text: 'Start by creating a project and adding tasks with due dates. Those tasks flow automatically into Schedule, and you can promote ideas from Ideas directly into tasks here.'
           },
           {
             element: '[data-app="idea-swiper"]',
-            title: '2 — Think: Idea Swiper',
-            text: 'Dump every idea into Idea Swiper and swipe to sort (Like / Super / Nope). Strong ideas land in Projects; the rest you can capture and route from Capture.'
+            title: '2 — Think: Ideas',
+            text: 'Dump every idea into Ideas and swipe to sort (Like / Super / Nope). Strong ideas land in Projects; the rest you can capture and route from Capture.'
           },
           {
             element: '[data-app="decision-hub"]',
@@ -2352,7 +2353,7 @@
           {
             element: '[data-app="graph-hub"]',
             title: '4 — See Everything: Graph + Search',
-            text: 'The Dependency Graph shows how all your items connect across tools. Press ⌘K (or Ctrl+K) anywhere to instantly search across every project, idea, decision, and note.'
+            text: 'The graph shows how all your items connect across tools. Press ⌘K (or Ctrl+K) anywhere to instantly search across every project, idea, decision, and note.'
           }
         ]);
       }, 100);
@@ -2372,8 +2373,8 @@
         },
         {
           element: '[data-app="idea-swiper"]',
-          title: 'Idea Swiper → your project',
-          text: 'Dump raw ideas into Idea Swiper and swipe to sort. Hit "Like" or "Super" and you can push the idea directly into your project as a task with one tap.'
+          title: 'Ideas → your project',
+          text: 'Dump raw ideas into Ideas and swipe to sort. Hit "Like" or "Super" and you can push the idea directly into your project as a task with one tap.'
         },
         {
           element: '[data-app="decision-hub"]',
@@ -2383,7 +2384,7 @@
         {
           element: '[data-app="graph-hub"]',
           title: 'See everything connected',
-          text: 'The Dependency Graph shows links across all tools. Press ⌘K (or Ctrl+K) anywhere in the hub to search every project, task, idea, decision, and note instantly.'
+          text: 'The graph shows links across all tools. Press ⌘K (or Ctrl+K) anywhere in the hub to search every project, task, idea, decision, and note instantly.'
         }
       ]);
     }

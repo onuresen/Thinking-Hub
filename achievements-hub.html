@@ -607,7 +607,7 @@
     makeAch('bld-focus-marathon', '🏃', 'Marathon',  'builder', 500, 'Accumulate 10 hours of focus time',
       ctx => ({ unlocked: ctx.focusTotalSecs >= 36000, progress: Math.round(ctx.focusTotalSecs / 3600 * 10) / 10, total: 10 })),
 
-    makeAch('bld-risk-aware', '⚠️', 'Risk Aware',   'builder', 100, 'Log 5 risks in Risk Register',
+    makeAch('bld-risk-aware', '⚠️', 'Risk Aware',   'builder', 100, 'Log 5 risks in Risks',
       ctx => ({ unlocked: ctx.risks.length >= 5, progress: ctx.risks.length, total: 5 })),
 
     // ── Reflector ──

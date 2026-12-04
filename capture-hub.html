@@ -614,7 +614,7 @@ const CATS = {
   question: { label: 'Question', icon: '?', dot: 'var(--border-purple)', chipBg: 'var(--node-purple)', chipColor: 'var(--border-purple)', dest: 'Decisions',  routable: true  },
   idea:     { label: 'Idea',     icon: '✦', dot: 'var(--border-yellow)', chipBg: 'var(--node-yellow)', chipColor: 'var(--border-yellow)', dest: 'Inbox',         routable: false },
   decision: { label: 'Decision', icon: '⚖', dot: 'var(--border-green)',  chipBg: 'var(--node-green)',  chipColor: 'var(--border-green)',  dest: 'Decisions',  routable: true  },
-  risk:     { label: 'Risk',     icon: '⚠', dot: 'var(--border-red)',    chipBg: 'var(--node-red)',    chipColor: 'var(--border-red)',    dest: 'Risk Register', routable: true  },
+  risk:     { label: 'Risk',     icon: '⚠', dot: 'var(--border-red)',    chipBg: 'var(--node-red)',    chipColor: 'var(--border-red)',    dest: 'Risks', routable: true  },
   learning: { label: 'Learning', icon: '◎', dot: 'var(--accent)',        chipBg: 'var(--accent-dim)',  chipColor: 'var(--accent)',        dest: 'Learning',  routable: true  },
   event:    { label: 'Event',    icon: '◷', dot: 'var(--accent-super)',  chipBg: 'var(--surface3)',    chipColor: 'var(--accent-super)',  dest: 'Inbox',         routable: false },
   note:     { label: 'Note',     icon: '·', dot: 'var(--border2)',       chipBg: 'var(--surface2)',    chipColor: 'var(--text3)',         dest: 'Inbox',         routable: false },
@@ -846,7 +846,7 @@ function routeRisk(text, ts) {
     if (!Array.isArray(raw.risks)) raw.risks = [];
     raw.risks.push({ id: 'risk-' + Date.now(), title: text, description: '', probability: 'medium', impact: 'medium', status: 'identified', createdAt: ts });
     HubStorage.set('risk-hub-v1', raw);
-    return 'Risk Register';
+    return 'Risks';
   } catch { addToInbox(text, 'risk', ts); return 'Inbox'; }
 }
 
@@ -1082,7 +1082,7 @@ function openPromote(itemId, btn) {
     <div class="pm-head">Somewhere else</div>
     ${opt('signal', '📡', 'Signal', 'Signals · Mine')}
     ${opt('decision', '⚖', item.cat === 'question' ? 'Open question' : 'Decision', 'Decisions')}
-    ${opt('risk', '⚠', 'Risk', 'Risk Register')}
+    ${opt('risk', '⚠', 'Risk', 'Risks')}
     ${opt('learning', '◎', 'Learning', 'Learning Log')}
     ${opt('journal', '📓', "Today's journal", 'Daily Log')}`;
   document.body.appendChild(menu);

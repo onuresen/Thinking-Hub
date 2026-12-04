@@ -146,14 +146,14 @@
       Your whole Hub as one city. Click anything.<br>
       <strong>Places</strong> are your Hub pages: each one has its own landmark.
       <strong>Trees</strong> in the Tool Park are your
-      <a href="tool-portfolio.html" style="color:var(--accent)">Tool Portfolio</a>.
+      <a href="tool-portfolio.html" style="color:var(--accent)">Tools</a>.
       <strong>Cars</strong> are projects. <strong>People</strong> walk the streets.
       The <strong>blimp</strong> carries your badges.<br>
       Trouble shows as incidents: 🔥 a page gone cold, 🍂 a tool tree wilting, 💥 a blocked project, ⚠️ an overdue one.
       🚑 marks a risk being mitigated. Too much trouble and a storm rolls in.<br>
       Some places have a life of their own: the 📚 library, 📮 post office, 🚏 bus stop, 🎨 art studio and 🚒 fire station.
       A 🎪 festival opens for project completions, today's observances, or a Tiny Ritual in Journal. Each season has its own festival.
-      🕊 Pigeons carry your Dependency Graph links between tools.
+      🕊 Pigeons carry your Graph links between tools.
       🚃 The Journal Line gets a carriage for each day you wrote this week.
     </p>
 
@@ -190,7 +190,7 @@
 
     <div class="empty-state" id="empty" style="display:none">
       Nothing to show — every lens is off or empty.<br>
-      Add tools in the <a href="tool-portfolio.html">Tool Portfolio</a>, projects in
+      Add tools in the <a href="tool-portfolio.html">Tools</a>, projects in
       <a href="project-hub.html">Projects</a>, or just use the Hub — pages you open become buildings.
     </div>
   </div>
@@ -267,27 +267,35 @@
     // ── Lens 2: Hub Pages district (buildings, lit by real page opens) ──────
     // Mirror of index.html's APPS registry (id → label/icon/file/group).
     const HUB_PAGES = {
-      'project-hub': ['Projects', '◈', 'Daily Work'], 'schedule': ['Schedule', '▦', 'Daily Work'],
-      'meetings-hub': ['Meetings', '▣', 'Daily Work'], 'capture-hub': ['Capture', '⊞', 'Daily Work'],
-      'journal-hub': ['Journal', '◷', 'Daily Work'],
-      'graph-hub': ['Dependency Graph', '🕸️', 'People & Network'], 'people-hub': ['People', '◉', 'People & Network'],
-      'stakeholder-hub': ['Stakeholders', '◇', 'People & Network'], 'tool-portfolio': ['Tool Portfolio', '🧰', 'People & Network'],
-      'town-hub': ['Machi', '🏙', 'People & Network'],
-      'learning-hub': ['Learning', '◑', 'Learning & Ideas'], 'cabinet-hub': ['Cabinet', '✦', 'Learning & Ideas'],
-      'idea-swiper': ['Idea Swiper', '⟳', 'Learning & Ideas'],
-      'canvas-hub': ['Canvas', '✏️', 'Learning & Ideas'],
-      'decision-hub': ['Decisions', '⊕', 'Strategy & Decisions'], 'goals-hub': ['Goals', '◎', 'Strategy & Decisions'],
-      'risk-hub': ['Risk Register', '⚠', 'Strategy & Decisions'], 'signals-hub': ['Signals', '📡', 'Strategy & Decisions'],
-      'achievements-hub': ['Profile', '👤', 'Tools & Focus'],
-      'tags-hub': ['Tags', '🏷', 'Tools & Focus'], 'help-hub': ['Help', 'ℹ', 'Tools & Focus'],
+      'project-hub': ['Projects', '◈', 'Work'],
+      'schedule': ['Schedule', '▦', 'Work'],
+      'meetings-hub': ['Meetings', '▣', 'Work'],
+      'tool-portfolio': ['Tools', '🧰', 'Work'],
+      'learning-hub': ['Learning', '◑', 'Think'],
+      'canvas-hub': ['Canvas', '✏️', 'Think'],
+      'journal-hub': ['Journal', '◷', 'Think'],
+      'capture-hub': ['Capture', '⊞', 'Think'],
+      'idea-swiper': ['Ideas', '⟳', 'Think'],
+      'graph-hub': ['Graph', '🕸️', 'Overview'],
+      'town-hub': ['Machi', '🏙', 'Overview'],
+      'signals-hub': ['Signals', '📡', 'Overview'],
+      'cabinet-hub': ['Cabinet', '✦', 'Overview'],
+      'decision-hub': ['Decisions', '⊕', 'Direction'],
+      'goals-hub': ['Goals', '◎', 'Direction'],
+      'risk-hub': ['Risks', '⚠', 'Direction'],
+      'people-hub': ['People', '◉', 'People'],
+      'stakeholder-hub': ['Stakeholders', '◇', 'People'],
+      'achievements-hub': ['Profile', '👤', 'You & help'],
+      'tags-hub': ['Tags', '🏷', 'You & help'],
+      'help-hub': ['Help', 'ℹ', 'You & help'],
     };
     // Must match index.html's APPS exactly (smoke test enforces it).
     // Retired tools are left out on purpose. Their old hub-activity-v1 entries
     // stay (data safety), but hubPageEntities() skips any id not listed here,
     // so a deleted tool never becomes a ghost building.
     const GROUP_COLORS = {
-      'Daily Work': '#5b8cff', 'People & Network': '#ff9f5b', 'Learning & Ideas': '#5bd67a',
-      'Strategy & Decisions': '#b28ae8', 'Tools & Focus': '#ffd24d',
+      'Work': '#5b8cff', 'Think': '#5bd67a', 'Overview': '#ff9f5b',
+      'Direction': '#b28ae8', 'People': '#ff7a9c', 'You & help': '#ffd24d',
     };
 
     function hubUsage() {
@@ -612,7 +620,7 @@
     // Hub Pages first — it's the higher-priority district, so it gets the top block.
     const LENSES = [
       { id: 'hub-pages', label: '🏢 Hub Pages', build: hubPageEntities },
-      { id: 'portfolio', label: '🧰 Tool Portfolio', build: portfolioEntities },
+      { id: 'portfolio', label: '🧰 Tools', build: portfolioEntities },
       { id: 'projects', label: '🚗 Projects', build: projectEntities },
       { id: 'people', label: '🚶 People', build: peopleEntities },
       { id: 'responders', label: '🚑 Risk Response', build: responderEntities },
@@ -923,12 +931,12 @@
         actions.appendChild(btn);
       }
       const links = {
-        'portfolio': ['tool-portfolio.html', 'Open in Tool Portfolio →'],
+        'portfolio': ['tool-portfolio.html', 'Open in Tools →'],
         'hub-page': [(HUB_PAGES[m.appId] ? m.appId + '.html' : '#'), 'Open this tool →'],
         'project': ['project-hub.html', 'Open in Projects →'],
         'person': ['people-hub.html', 'Open in People →'],
         'sky': ['achievements-hub.html', 'Open Profile →'],
-        'responder': ['risk-hub.html', 'Open in Risk Register →'],
+        'responder': ['risk-hub.html', 'Open in Risks →'],
         'calibration': ['decision-hub.html', 'Open in Decisions →'],
       };
       const [href, label] = (fun && fun.link) || links[m.lens] || [];
