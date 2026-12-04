@@ -4,6 +4,20 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### ~~Priority 203 — Sidebar in a new order, with plain group names~~ ✓ Done `[group: shell]`
+Onur gave the order: Projects, Schedule, Meetings, Tools, Learning, Canvas, Journal, Capture, Ideas, Dependency Graph, Machi, Signals, Cabinet, Decisions, Goals, Risks, People, Stakeholders, Profile, Tags, Help.
+- **Groups:** Work (Projects, Schedule, Meetings, Tools) · Think (Learning, Canvas, Journal, Capture, Ideas) · Overview (Dependency Graph, Machi, Signals, Cabinet) · Direction (Decisions, Goals, Risks) · People (People, Stakeholders) · You & help (Profile, Tags, Help).
+- **Renames:** Tool Portfolio → Tools, Idea Swiper → Ideas, Risk Register → Risks. Labels only: ids, file names and storage keys stay (P184).
+- Same order and groups in `HUB_PAGES` (Machi), Help's tool list, link labels, Canvas live cards, Capture routing and change-file labels. Machi gets one color per new group.
+
+**Key decisions**
+- **Decision:** group by what you do with a tool, not by data type. **Why:** Onur's order runs daily work → thinking → looking at the whole → direction → people → settings; the old "People & Network" held Tools, Machi and the graph. **Alternative:** keep the old five groups and only reorder; rejected, the order cut across them. **Confidence:** med.
+- **Decision:** keep "Dependency Graph" as the label. **Why:** Onur did not mark it for renaming, and "Graph" alone says less. **Confidence:** med.
+
+**Verified:** smoke (APPS = HUB_PAGES), flows and vault-bridge pass.
+
+**Files:** `index.html`, `town-hub.html`, `help-hub.html`, `tool-portfolio.html`, `idea-swiper.html`, `risk-hub.html`, `graph-hub.html`, `hub-links.js`, `canvas-hub.html`, `capture-hub.html`, `hub-changes.js`, `machi-fun.js`, `learning-hub.html`, `achievements-hub.html`, `sw.js` (cache v70), docs
+
 ### ~~Priority 202 — Cabinet: Notes room removed; Words becomes Topics~~ ✓ Done `[group: learning]`
 Onur after using P201: Notes is not needed (Canvas and Journal already hold loose notes), and Words was heavy with common words ("four", "import", "real", "excel").
 - **Notes room removed.** Cabinet opens on Then & now. Rooms: Then & now, Done, Paused, Topics. `cabinet-v1` stays (delete the code, keep the data): saved notes still count in Then & now and themes, and kept themes still live there.

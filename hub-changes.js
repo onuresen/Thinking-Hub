@@ -49,8 +49,8 @@ window.HubChanges = (() => {
     'assumptions-hub-v1': 'Assumptions', 'schedule-v1': 'Schedule', 'learning-hub-v1': 'Learning',
     'matrix-hub-v1': 'Priority Matrix', 'stakeholder-hub-v1': 'Stakeholders',
     'focus-hub-v1': 'Focus', 'log-hub-v1': 'Daily Log', 'canvas-v1': 'Canvas',
-    'ideaswipe_history_v6': 'Idea Swiper', 'hub-links-v1': 'Links',
-    'tool-portfolio-v1': 'Tool Portfolio', 'hub-tags-v1': 'Tags', 'capture-hub-v1': 'Capture',
+    'ideaswipe_history_v6': 'Ideas', 'hub-links-v1': 'Links',
+    'tool-portfolio-v1': 'Tools', 'hub-tags-v1': 'Tags', 'capture-hub-v1': 'Capture',
     'people-hub-v1': 'People', 'hub-vault-bridge-v1': 'Vault Bridge',
   };
   const BAD_NAMES = new Set(['__proto__', 'constructor', 'prototype']);

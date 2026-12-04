@@ -9,7 +9,7 @@ Multi-tool personal productivity web app for one user. **No build step, no Node.
 The app holds **confidential work data**. No Supabase, Firebase or any server persistence, telemetry, or feature that sends user data to a server. Supabase was built once and deliberately removed. Fonts and libraries are self-hosted. Optional AI is deployment-controlled: Anthropic direct is the only automatic API egress; Copilot handoff only previews/copies locally and opens a browser tab after confirmation. Durability is local: Full Backup export/import + IndexedDB snapshots (`hub-snapshots.js`).
 
 ## File map
-Sidebar tools (20, must match `APPS` in `index.html` and `HUB_PAGES` in `town-hub.html` — smoke-tested):
+Sidebar tools (21; sidebar order and groups set in P203: Work, Think, Overview, Direction, People, You & help; must match `APPS` in `index.html` and `HUB_PAGES` in `town-hub.html` — smoke-tested):
 
 | File | Role |
 |------|------|
@@ -169,7 +169,7 @@ Every persisted **record** should carry a consistent lifecycle-timestamp trio so
 - **Current direction has one owner (P186).** `Now.md` owns the chosen item and next actions. Home reads it through the local Vault Bridge and never writes a second priority list.
 - **Proof status returns through the same owner (P187).** Home may show the current row's proof status, but it never advances or replaces the row itself.
 - **Passes arrive as change files (P163).** Never hand Onur a full backup to import for a pass; Import Backup replaces everything and is for restore. Build files with esen-vault `scripts/hub_changes.py`. They live in the private repo `esen-inbox`; Onur applies them by hand (Settings → Data → Apply changes). No Home card, no folder scan (P169). Status logic lives in `hub-changes.js` and that script; change both together.
-- **Tool names are plain nouns (P184).** "Hub" is the app's name only: Projects, Meetings, Capture, Journal, People, Stakeholders, Machi, Learning, Canvas, Decisions, Goals, Signals, Help. Names that already say what the tool is stay (Schedule, Dependency Graph, Tool Portfolio, Idea Swiper, Risk Register, Profile, Tags). Only labels changed: file names, tool ids (`project-hub`…) and storage keys keep `-hub`, because links and backups use them. A new tool gets a plain noun.
+- **Tool names are plain nouns (P184).** "Hub" is the app's name only: Projects, Meetings, Capture, Journal, People, Stakeholders, Machi, Learning, Canvas, Decisions, Goals, Signals, Help, Tools, Ideas, Risks (P203). Names that already say what the tool is stay (Schedule, Dependency Graph, Profile, Tags). Only labels changed: file names, tool ids (`project-hub`…) and storage keys keep `-hub`, because links and backups use them. A new tool gets a plain noun.
 - **UI text says what a feature does, not Onur's routine (P170).** No repo, branch or service names, no "for X" purpose labels. His workflow belongs in the vault, not the app.
 - **Feedback loop:** Onur's corrections live in esen-vault `meta/Feedback-Loop.md` § Register, each with a strength (Rule / Default / One-off / Signal). Follow Rules; apply Defaults quietly and break them when they don't fit. A choice for one project is not a preference. Add an entry when he corrects you.
 - **Missing timestamp = unknown age, never stale** (P90).

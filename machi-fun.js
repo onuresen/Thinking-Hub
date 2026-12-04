@@ -1397,7 +1397,7 @@ const MachiFun = (() => {
     if (m.lens === 'fun-hospital') {
       const n = data.responders;
       return { title: '🏥 Hospital', status: `${n} risk${n === 1 ? '' : 's'} being treated`,
-        note: 'The ambulances drive out from here.', link: ['risk-hub.html', 'Open Risk Register →'] };
+        note: 'The ambulances drive out from here.', link: ['risk-hub.html', 'Open Risks →'] };
     }
     if (m.lens === 'fun-festival') {
       return { title: '🎪 Machi festival', status: 'A temporary celebration drawn from today',

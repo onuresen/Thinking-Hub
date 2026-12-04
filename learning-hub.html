@@ -582,7 +582,7 @@
     const highlights = (item.highlights || []).map(h => `<div class="highlight-item" id="hl-${h.id}">
       <div class="highlight-text">${_esc(h.text)}${h.ref ? `<div style="font-size:10px;color:var(--text3);font-family:var(--font-mono);margin-top:3px">${_esc(h.ref)}</div>` : ''}</div>
       <div class="highlight-actions">
-        <button class="hl-btn send" onclick="sendToSwiper('${h.id}')" title="Send to Idea Swiper">→ Swiper</button>
+        <button class="hl-btn send" onclick="sendToSwiper('${h.id}')" title="Send to Ideas">→ Swiper</button>
         <button class="hl-btn del" onclick="removeHighlight('${h.id}')" title="Delete">✕</button>
       </div>
     </div>`).join('');
@@ -764,7 +764,7 @@
     });
     HubStorage.set('ideaswipe_history_v6', swData);
     if (typeof HubLinks !== 'undefined' && HubLinks.toast) {
-      HubLinks.toast('Sent to Idea Swiper');
+      HubLinks.toast('Sent to Ideas');
     }
   }
 

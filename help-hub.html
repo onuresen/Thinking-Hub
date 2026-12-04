@@ -215,7 +215,7 @@
 
 const TOOLS = [
   {
-    id: 'capture-hub', label: 'Capture', icon: '⊞', group: 'Daily Work', wg: 'Daily Work',
+    id: 'capture-hub', label: 'Capture', icon: '⊞', group: 'Think', wg: 'Think',
     file: 'capture-hub.html',
     desc: 'Brain dump everything at once — one line per thought, saved to an Inbox to sort later.',
     frameworks: ['GTD'],
@@ -225,7 +225,7 @@ const TOOLS = [
     sample: 'Monday morning brain dump: "fix the broken CI pipeline", "decided to use Postgres over Mongo", "risk: vendor contract expires in March", "should we hire a contractor?", "meeting with finance Thursday 2pm", "idea: what if onboarding was a checklist?". One Process pass labels all six lines — task, decision, risk, question, event, idea — and saves them to the Inbox. Later you send the decision and the risk on, and keep the rest.'
   },
   {
-    id: 'project-hub', label: 'Projects', icon: '◈', group: 'Daily Work', wg: 'Daily Work',
+    id: 'project-hub', label: 'Projects', icon: '◈', group: 'Work', wg: 'Work',
     file: 'project-hub.html',
     desc: 'Track milestones, tasks and workstreams across a project.',
     frameworks: ['PMBOK', 'Kanban', 'RACI / DACI'],
@@ -235,7 +235,7 @@ const TOOLS = [
     sample: 'You\'re kicking off "Brand Refresh Q3". Create the project, add teammates with roles (Design Lead, Content Contributor), break work into tasks. Open Kanban — the "In Progress" WIP limit of 3 lights up when the team is overloaded.'
   },
   {
-    id: 'schedule', label: 'Schedule', icon: '▦', group: 'Daily Work', wg: 'Daily Work',
+    id: 'schedule', label: 'Schedule', icon: '▦', group: 'Work', wg: 'Work',
     file: 'schedule.html',
     desc: 'Calendar, hourly time-block grid, and Gantt timeline for tasks, milestones, meetings, and events.',
     frameworks: ['Gantt Chart', 'Critical Path Method', 'PERT'],
@@ -245,7 +245,7 @@ const TOOLS = [
     sample: 'Three projects run in parallel. Open Schedule\'s Calendar tab — a marketing campaign due April 15 and a product launch due April 20 both need the same designer, and a client meeting is right between them. Switch to the time-block grid to drag your actual work hours around the meeting before the overlap becomes a crisis.'
   },
   {
-    id: 'meetings-hub', label: 'Meetings', icon: '▣', group: 'Daily Work', wg: 'Daily Work',
+    id: 'meetings-hub', label: 'Meetings', icon: '▣', group: 'Work', wg: 'Work',
     file: 'meetings-hub.html',
     desc: 'Structured meeting notes with action items that flow into Projects.',
     frameworks: ['PMBOK', 'RACI / DACI'],
@@ -255,7 +255,7 @@ const TOOLS = [
     sample: 'Monday kick-off for the website launch. Import the recurring weekly sync straight from your calendar .ics file, add the remaining attendees from the member autocomplete, note the three decisions made (go/no-go criteria, launch date, comms lead), extract 5 action items each with a clear owner and due date. By the end of the meeting, everyone knows exactly what they own — no follow-up email needed.'
   },
   {
-    id: 'journal-hub', label: 'Journal', icon: '◷', group: 'Daily Work', wg: 'Daily Work',
+    id: 'journal-hub', label: 'Journal', icon: '◷', group: 'Think', wg: 'Think',
     file: 'journal-hub.html',
     desc: 'Daily log, weekly review, and time journal in one place — mood, streaks, big rocks, and where your hours actually go.',
     frameworks: ['GTD', 'Bullet Journal Method', 'Pomodoro Technique'],
@@ -265,17 +265,17 @@ const TOOLS = [
     sample: 'Tuesday evening. Mood: 🙂 Good. Mode: ✅ Tasks. Log three items completed, one pushed to tomorrow. Feynman field: "ISO 31000 \'Accept\' is a valid treatment — not a failure to mitigate." On Friday, open Weekly tab: mark the big rock done, set next week\'s: "Ship the onboarding redesign." 47-day streak. Meanwhile the Time Journal tab shows three logged blocks today totaling 3h — the heatmap and time log agree: this week was productive.'
   },
   {
-    id: 'goals-hub', label: 'Goals', icon: '◎', group: 'Strategy & Decisions', wg: 'Strategy & Decisions',
+    id: 'goals-hub', label: 'Goals', icon: '◎', group: 'Direction', wg: 'Direction',
     file: 'goals-hub.html',
     desc: 'Quarterly OKRs — connect daily work to strategic objectives.',
     frameworks: ['OKR', 'SMART Goals', 'Balanced Scorecard'],
     fwIds: ['OKR', 'SMART-Goals', 'Balanced-Scorecard'],
     whenToUse: 'At the start of each quarter and checked weekly. Prevents the trap of being busy but not progressing on what matters. Links your daily tasks to outcomes stakeholders actually care about.',
-    features: ['Quarterly objective cards with color and progress ring', 'Key results with numeric targets and OKR scores (0.0–1.0)', '0.7 score benchmark (Google\'s "good stretch" standard)', 'Committed vs. Aspirational objective types', 'Project linkage — risk count badge from Risk Register', 'Quarter archiving'],
+    features: ['Quarterly objective cards with color and progress ring', 'Key results with numeric targets and OKR scores (0.0–1.0)', '0.7 score benchmark (Google\'s "good stretch" standard)', 'Committed vs. Aspirational objective types', 'Project linkage — risk count badge from Risks', 'Quarter archiving'],
     sample: 'Q3 Objective: "Increase user activation." KR1: onboarding completion ≥ 65% (score 0.6). KR2: time-to-first-value < 3 days (score 0.8). Card shows 70% progress — satisfactory. An ⚠ 2 risks badge surfaces: two open risks in the linked project need attention before month-end.'
   },
   {
-    id: 'decision-hub', label: 'Decisions', icon: '⊕', group: 'Strategy & Decisions', wg: 'Strategy & Decisions',
+    id: 'decision-hub', label: 'Decisions', icon: '⊕', group: 'Direction', wg: 'Direction',
     file: 'decision-hub.html',
     desc: 'Comprehensive tool for tracking decisions, framing problems, and gaining alignment.',
     frameworks: ['Decision Matrix', 'Cynefin Framework', 'Six Thinking Hats', 'Assumption-Based Planning'],
@@ -285,7 +285,7 @@ const TOOLS = [
     sample: 'Deciding: build vs. buy a data pipeline. Tag it "Complex" in Cynefin — cause and effect aren\'t obvious. List options, log the alternative you rejected and why, and set a revisit-when condition: "after 2 sprints of integration." Add assumption: "We have 2 engineers available" with signpost: "Confirmed in planning meeting" and hedge: "Outsource if < 2 engineers available." Reach 80% alignment score before committing. Two sprints later, the decision resurfaces on the home dashboard — score the outcome and check your calibration.'
   },
   {
-    id: 'risk-hub', label: 'Risk Register', icon: '⚠', group: 'Strategy & Decisions', wg: 'Strategy & Decisions',
+    id: 'risk-hub', label: 'Risks', icon: '⚠', group: 'Direction', wg: 'Direction',
     file: 'risk-hub.html',
     desc: 'Track project risks with probability/impact heat-map and mitigation plans.',
     frameworks: ['ISO 31000', 'COSO ERM', 'PMBOK'],
@@ -295,7 +295,7 @@ const TOOLS = [
     sample: 'Launching a mobile app with a new payment provider. Risk: "Integration delays launch by 2+ weeks" (High × High → red). Treatment: Reduce — start integration 3 weeks early. Owner: Tech Lead. Review date: March 15. When March 15 arrives, status changes to Monitoring.'
   },
   {
-    id: 'graph-hub', label: 'Dependency Graph', icon: '🕸️', group: 'People & Network', wg: 'People & Network',
+    id: 'graph-hub', label: 'Dependency Graph', icon: '🕸️', group: 'Overview', wg: 'Overview',
     file: 'graph-hub.html',
     desc: 'Visual map of your tasks, decisions, and ideas as a linked graph.',
     frameworks: ['Critical Path Method', 'PERT', 'PMBOK'],
@@ -305,7 +305,7 @@ const TOOLS = [
     sample: 'You have 20 tasks for a product launch. Add them as nodes, draw links: "Finalize copy" → "Design assets" → "Dev build" → "QA" → "Deploy." The longest chain is 12 days — that\'s your critical path. Cluster by project to declutter the view, switch on Edge Flow to see the direction of dependencies at a glance, and export a PNG for the kickoff deck. You spot "Legal review" as an orphan with no connection — fixed before it blocked launch.'
   },
   {
-    id: 'people-hub', label: 'People', icon: '◉', group: 'People & Network', wg: 'People & Network',
+    id: 'people-hub', label: 'People', icon: '◉', group: 'People', wg: 'People',
     file: 'people-hub.html',
     desc: 'Org tree, workload matrix, and project overlap — see your whole team at a glance.',
     frameworks: ['RACI / DACI', 'PMBOK'],
@@ -315,7 +315,7 @@ const TOOLS = [
     sample: 'Sprint planning Monday. Open People → Load Matrix. Alex is on 4 projects with 12 open tasks. The new feature needs a developer. Alex is already at capacity — visible in 10 seconds. Assign a different developer. The matrix made the conflict visible before it became a missed deadline.'
   },
   {
-    id: 'stakeholder-hub', label: 'Stakeholders', icon: '◇', group: 'People & Network', wg: 'People & Network',
+    id: 'stakeholder-hub', label: 'Stakeholders', icon: '◇', group: 'People', wg: 'People',
     file: 'stakeholder-hub.html',
     desc: 'Organizations roster — vendors, consultants, and internal departments — with what you\'re currently waiting on from each.',
     frameworks: ['PKM'],
@@ -325,7 +325,7 @@ const TOOLS = [
     sample: 'You work with three vendors and one consulting firm. Open Organizations — "Acme Construction" shows 4 contacts, one flagged ⏳ waiting on a signed SOW. Drag a new hire\'s card from "Unassigned" onto "Acme Construction" to link them. Reorder the org cards so your most active vendor sits first. Check a project box on a contact to also note their role on it.'
   },
   {
-    id: 'tool-portfolio', label: 'Tool Portfolio', icon: '🧰', group: 'People & Network', wg: 'People & Network',
+    id: 'tool-portfolio', label: 'Tools', icon: '🧰', group: 'Work', wg: 'Work',
     file: 'tool-portfolio.html',
     desc: 'Curated map of the tools, platforms, and vendors you actually use, and which of your projects each one is tied to.',
     frameworks: [],
@@ -335,17 +335,17 @@ const TOOLS = [
     sample: 'You add a new AI writing tool as Exploring. A month in, real use bumps it to Using, and it\'s linked to two projects — the 🔗2 badge shows that at a glance in the list. An old analytics platform with no recent use and no project links is an easy Retire call.'
   },
   {
-    id: 'idea-swiper', label: 'Idea Swiper', icon: '⟳', group: 'Learning & Ideas', wg: 'Learning & Ideas',
+    id: 'idea-swiper', label: 'Ideas', icon: '⟳', group: 'Think', wg: 'Think',
     file: 'idea-swiper.html',
     desc: 'Rapid triage — keep, park, or discard ideas before they pile up.',
     frameworks: ['Design Thinking', 'Mind Mapping'],
     fwIds: ['Design-Thinking', 'Mind-Mapping'],
     whenToUse: 'When you have a backlog of ideas to process and don\'t want to lose momentum by over-analyzing each one. Designed for the Ideate phase of Design Thinking — diverge first, converge later.',
     features: ['Card-swipe interface: ❤️ Like / ⚡ Super / ✕ Nope', 'Keyboard shortcuts for high-speed triage (L / S / N)', 'Liked and Super-liked items can be sent to Projects', 'History with filtering and color-coded results board', 'Multiple idea lists'],
-    sample: 'You collected 40 feature ideas from customer interviews. Open Idea Swiper. In 10 minutes: 8 Super (must explore), 15 Like (interesting), 17 Nope (not now or not us). Send the 8 Supers to Projects as tasks under "Feature Backlog." Speed over perfection — you can always revisit the Likes.'
+    sample: 'You collected 40 feature ideas from customer interviews. Open Ideas. In 10 minutes: 8 Super (must explore), 15 Like (interesting), 17 Nope (not now or not us). Send the 8 Supers to Projects as tasks under "Feature Backlog." Speed over perfection — you can always revisit the Likes.'
   },
   {
-    id: 'learning-hub', label: 'Learning', icon: '◑', group: 'Learning & Ideas', wg: 'Learning & Ideas',
+    id: 'learning-hub', label: 'Learning', icon: '◑', group: 'Think', wg: 'Think',
     file: 'learning-hub.html',
     desc: 'Track books, articles, and courses with highlights and key insights.',
     frameworks: ['PKM', 'Zettelkasten', 'Feynman Technique'],
@@ -355,7 +355,7 @@ const TOOLS = [
     sample: 'You finish Chapter 3 of "The Lean Startup." Log it (type: book, status: Reading). Highlight: "Build-Measure-Learn loop reduces waste by testing assumptions before building." Key Insight (Feynman): "Before writing a line of code, decide what you\'d need to see to know the idea is wrong." One entry. Two minutes. Permanently captured.'
   },
   {
-    id: 'canvas-hub', label: 'Canvas', icon: '✏️', group: 'Learning & Ideas', wg: 'Learning & Ideas',
+    id: 'canvas-hub', label: 'Canvas', icon: '✏️', group: 'Think', wg: 'Think',
     file: 'canvas-hub.html',
     desc: 'Unstructured spatial notes for limitless ideation and system mapping.',
     frameworks: ['Mind Mapping', 'Systems Thinking', 'Design Thinking'],
@@ -365,7 +365,7 @@ const TOOLS = [
     sample: 'Designing a new feature. Place "User Problem" in the center. Branch out: "Root Causes," "Existing Solutions," "Our Constraint." Connect feedback loops with arrows. After 20 minutes you have a system map that makes the real design decision obvious — before you wrote a single line of spec or code.'
   },
   {
-    id: 'achievements-hub', label: 'Profile', icon: '👤', group: 'Tools & Focus', wg: 'Tools & Focus',
+    id: 'achievements-hub', label: 'Profile', icon: '👤', group: 'You & help', wg: 'You & help',
     file: 'achievements-hub.html',
     desc: 'Your profile — name, role, who-is-me — plus badges, streaks, and an activity heatmap.',
     frameworks: ['Systems Thinking'],
@@ -375,7 +375,7 @@ const TOOLS = [
     sample: 'You ship the redesigned onboarding flow. Log it: "Launched new onboarding — activation rate up 18%." Category: Product. Link to "Site Redesign Q3." The heatmap shows a 23-day active streak. The reinforcing loop is running: visible progress fuels the next sprint of work.'
   },
   {
-    id: 'tags-hub', label: 'Tags', icon: '🏷', group: 'Tools & Focus', wg: 'Tools & Focus',
+    id: 'tags-hub', label: 'Tags', icon: '🏷', group: 'You & help', wg: 'You & help',
     file: 'tags-hub.html',
     desc: 'Central registry of tags and topics — rename or merge duplicates and the change applies everywhere.',
     frameworks: ['PKM'],
@@ -388,7 +388,7 @@ const TOOLS = [
 
 const FRAMEWORKS = [
   // Project & Task
-  { id: 'PMBOK', label: 'PMBOK', domain: 'Project & Task', color: 'blue', what: "PMI's Project Management Body of Knowledge — the global standard for project management across 10 knowledge areas, from Integration through Procurement. The foundation most enterprise PM practices build on.", certs: ['PMP', 'CAPM'], tools: ['Projects', 'Meeting Notes', 'Risk Register', 'Dependency Graph'] },
+  { id: 'PMBOK', label: 'PMBOK', domain: 'Project & Task', color: 'blue', what: "PMI's Project Management Body of Knowledge — the global standard for project management across 10 knowledge areas, from Integration through Procurement. The foundation most enterprise PM practices build on.", certs: ['PMP', 'CAPM'], tools: ['Projects', 'Meeting Notes', 'Risks', 'Dependency Graph'] },
   { id: 'Prince2', label: 'PRINCE2', domain: 'Project & Task', color: 'blue', what: "Stage-gate governance framework from the UK Cabinet Office. Every project starts with a Business Case and moves through defined stages with clear roles: Sponsor, Project Manager, and Team Manager.", certs: ['PRINCE2 Foundation', 'PRINCE2 Practitioner'], tools: ['Projects'] },
   { id: 'Gantt-Chart', label: 'Gantt Chart', domain: 'Project & Task', color: 'blue', what: "Henry Gantt's (1910s) horizontal bar chart showing tasks against a time axis. The original and still the most universally understood project timeline visualization — every stakeholder can read one.", certs: [], tools: ['Schedule'] },
   { id: 'Critical-Path-Method', label: 'Critical Path Method', domain: 'Project & Task', color: 'blue', what: "CPM identifies the longest chain of dependent tasks — the critical path determines the minimum possible project duration. Any delay on a critical-path task delays the entire project by the same amount.", certs: ['PMP'], tools: ['Schedule', 'Dependency Graph'] },
@@ -405,17 +405,17 @@ const FRAMEWORKS = [
   { id: 'SMART-Goals', label: 'SMART Goals', domain: 'Goal-Setting', color: 'yellow', what: "Specific / Measurable / Achievable / Relevant / Time-bound. The checklist that turns a vague intention into a commitment. Run any goal through SMART — gaps become immediately obvious.", certs: [], tools: ['Goals'] },
   { id: 'Balanced-Scorecard', label: 'Balanced Scorecard', domain: 'Goal-Setting', color: 'yellow', what: "Kaplan & Norton's four-perspective strategy framework: Financial, Customer, Internal Processes, Learning & Growth. Prevents organizations from over-indexing on one dimension (usually financial) at the expense of the others.", certs: [], tools: ['Goals'] },
   { id: 'Eisenhower-Matrix', label: 'Eisenhower Matrix', domain: 'Goal-Setting', color: 'yellow', what: "2×2 urgency/importance matrix popularized by Stephen Covey (Quadrant 2 focus). The uncomfortable truth: most urgent things aren't important, and most important things aren't urgent. Quadrant II is where leverage lives.", certs: [], tools: [] },
-  { id: 'Wardley-Mapping', label: 'Wardley Mapping', domain: 'Goal-Setting', color: 'yellow', what: "Simon Wardley's method for mapping capabilities on a value chain against their evolutionary stage: Genesis → Custom → Product → Commodity. Makes strategic blind spots visible.", certs: [], tools: ['Canvas', 'Tool Portfolio'] },
+  { id: 'Wardley-Mapping', label: 'Wardley Mapping', domain: 'Goal-Setting', color: 'yellow', what: "Simon Wardley's method for mapping capabilities on a value chain against their evolutionary stage: Genesis → Custom → Product → Commodity. Makes strategic blind spots visible.", certs: [], tools: ['Canvas', 'Tools'] },
   // Decision-Making
   { id: 'Decision-Matrix', label: 'Decision Matrix', domain: 'Decision-Making', color: 'purple', what: "Weighted scoring table for multi-criteria decisions. List options as rows, criteria as columns, assign weights, score each option. The highest-weighted total wins — and the process itself reveals your real priorities.", certs: [], tools: ['Decisions'] },
   { id: 'Cynefin-Framework', label: 'Cynefin Framework', domain: 'Decision-Making', color: 'purple', what: "Dave Snowden's sense-making framework with four domains: Clear (best practice), Complicated (expert analysis), Complex (probe → sense → respond), Chaotic (act to stabilize). Determines which decision approach is appropriate — before you apply the wrong one.", certs: [], tools: ['Decisions'] },
   { id: 'Six-Thinking-Hats', label: 'Six Thinking Hats', domain: 'Decision-Making', color: 'purple', what: "Edward de Bono's parallel thinking modes: White (facts), Red (emotions), Black (caution), Yellow (optimism), Green (creativity), Blue (process). Prevents groupthink by separating modes of thinking in time.", certs: [], tools: ['Decisions'] },
   { id: 'Assumption-Based-Planning', label: 'Assumption-Based Planning', domain: 'Decision-Making', color: 'purple', what: "RAND Corporation method for planning under uncertainty. Every plan rests on assumptions. Identify the load-bearing ones, define signposts (observable events that confirm they hold), and hedging actions (what you do if they fail).", certs: [], tools: ['Decisions'] },
   // Risk & Governance
-  { id: 'ISO-31000', label: 'ISO 31000', domain: 'Risk & Governance', color: 'red', what: "International standard for risk management principles, framework, and process. Defines risk as 'effect of uncertainty on objectives' — which includes upside opportunities, not just threats. More principled than prescriptive.", certs: [], tools: ['Risk Register'] },
-  { id: 'COSO-ERM', label: 'COSO ERM', domain: 'Risk & Governance', color: 'red', what: "Committee of Sponsoring Organizations' Enterprise Risk Management framework. Links risk to strategy and performance. Introduced in 2017 to address risk in the context of setting and executing strategy.", certs: ['CPA', 'CIA'], tools: ['Risk Register', 'Goals'] },
+  { id: 'ISO-31000', label: 'ISO 31000', domain: 'Risk & Governance', color: 'red', what: "International standard for risk management principles, framework, and process. Defines risk as 'effect of uncertainty on objectives' — which includes upside opportunities, not just threats. More principled than prescriptive.", certs: [], tools: ['Risks'] },
+  { id: 'COSO-ERM', label: 'COSO ERM', domain: 'Risk & Governance', color: 'red', what: "Committee of Sponsoring Organizations' Enterprise Risk Management framework. Links risk to strategy and performance. Introduced in 2017 to address risk in the context of setting and executing strategy.", certs: ['CPA', 'CIA'], tools: ['Risks', 'Goals'] },
   { id: 'TOGAF', label: 'TOGAF', domain: 'Risk & Governance', color: 'red', what: "The Open Group Architecture Framework. Structures enterprise architecture across four domains: Business, Data, Application, Technology (BDAT). The ADM (Architecture Development Method) is its iterative process for designing architectures.", certs: ['TOGAF 9 Foundation', 'TOGAF 10 Foundation & Practitioner'], tools: [] },
-  { id: 'ITIL', label: 'ITIL', domain: 'Risk & Governance', color: 'red', what: "IT service management lifecycle framework. ITIL 4 introduces the Service Value System and the four dimensions model, replacing the process-heavy v3 with a more flexible, value-focused approach.", certs: ['ITIL 4 Foundation', 'ITIL 4 Managing Professional'], tools: ['Tool Portfolio'] },
+  { id: 'ITIL', label: 'ITIL', domain: 'Risk & Governance', color: 'red', what: "IT service management lifecycle framework. ITIL 4 introduces the Service Value System and the four dimensions model, replacing the process-heavy v3 with a more flexible, value-focused approach.", certs: ['ITIL 4 Foundation', 'ITIL 4 Managing Professional'], tools: ['Tools'] },
   // Stakeholder
   { id: 'Mendelow-Matrix', label: 'Mendelow Matrix', domain: 'Stakeholder & People', color: 'orange', what: "Aubrey Mendelow's (1981) 2×2 grid mapping stakeholders by Power vs. Interest. Four engagement strategies: Manage Closely (high/high), Keep Satisfied (high/low), Keep Informed (low/high), Monitor (low/low).", certs: [], tools: [] },
   { id: 'Salience-Model', label: 'Salience Model', domain: 'Stakeholder & People', color: 'orange', what: "Mitchell, Agle & Wood's three-attribute model: Power + Legitimacy + Urgency. A stakeholder who scores high on all three is 'definitive' — the highest priority. Adds nuance that a 2×2 grid can't capture.", certs: [], tools: [] },
@@ -433,8 +433,8 @@ const FRAMEWORKS = [
   { id: 'SCQA', label: 'SCQA', domain: 'Knowledge & Learning', color: 'green', what: "Minto's introduction structure: Situation (agreed context) → Complication (what changed) → Question (what the reader now asks) → Answer (your governing thought). Tells the reader a short story that leads them to exactly the question your document answers.", certs: [], tools: [] },
   { id: 'MECE', label: 'MECE', domain: 'Knowledge & Learning', color: 'green', what: "Mutually Exclusive, Collectively Exhaustive — the test for any grouping of ideas. No overlaps (mutually exclusive), no gaps (collectively exhaustive). The discipline that turns a list into a sound argument.", certs: [], tools: [] },
   // Design & Ideation
-  { id: 'Design-Thinking', label: 'Design Thinking', domain: 'Design & Ideation', color: 'purple', what: "IDEO / Stanford d.school's human-centered innovation process: Empathize → Define → Ideate → Prototype → Test. The Ideate phase is designed for divergent thinking — generating many options before converging on one.", certs: ['IDEO U — Foundations in Design Thinking'], tools: ['Idea Swiper', 'Canvas'] },
-  { id: 'Mind-Mapping', label: 'Mind Mapping', domain: 'Design & Ideation', color: 'purple', what: "Tony Buzan's radial visual organization technique. A central concept branches into related topics, then sub-topics. Externalizes non-linear thinking into a structure you can navigate — and share.", certs: [], tools: ['Idea Swiper', 'Canvas'] },
+  { id: 'Design-Thinking', label: 'Design Thinking', domain: 'Design & Ideation', color: 'purple', what: "IDEO / Stanford d.school's human-centered innovation process: Empathize → Define → Ideate → Prototype → Test. The Ideate phase is designed for divergent thinking — generating many options before converging on one.", certs: ['IDEO U — Foundations in Design Thinking'], tools: ['Ideas', 'Canvas'] },
+  { id: 'Mind-Mapping', label: 'Mind Mapping', domain: 'Design & Ideation', color: 'purple', what: "Tony Buzan's radial visual organization technique. A central concept branches into related topics, then sub-topics. Externalizes non-linear thinking into a structure you can navigate — and share.", certs: [], tools: ['Ideas', 'Canvas'] },
   { id: 'Technology-Radar', label: 'Technology Radar', domain: 'Design & Ideation', color: 'purple', what: "ThoughtWorks' quarterly publication categorizing technologies into four rings: Adopt (use now), Trial (try on a real project), Assess (explore), Hold (use with caution for new work). Provides a shared vocabulary for tech strategy decisions.", certs: [], tools: [] },
 ];
 
@@ -447,7 +447,7 @@ const WORKFLOWS = [
     steps: [
       { tool: 'Projects', action: 'Create project, define team members and their roles' },
       { tool: 'Stakeholders', action: 'Note who\'s involved by organization, and what you need from each' },
-      { tool: 'Risk Register', action: 'Identify the 3–5 biggest risks and assign owners' },
+      { tool: 'Risks', action: 'Identify the 3–5 biggest risks and assign owners' },
       { tool: 'Schedule', action: 'Set milestone dates and spot deadline conflicts early' },
       { tool: 'Goals', action: 'Link the project to a quarterly OKR objective' },
     ]
@@ -472,7 +472,7 @@ const WORKFLOWS = [
     steps: [
       { tool: 'Decisions', action: 'Log it: frame the problem, classify with Cynefin, list options' },
       { tool: 'Stakeholders', action: 'Identify who needs to approve vs. who needs to be informed' },
-      { tool: 'Risk Register', action: 'Add risks tied to each option before committing' },
+      { tool: 'Risks', action: 'Add risks tied to each option before committing' },
       { tool: 'Decisions', action: 'Add assumptions with signposts and hedging actions (ABP)' },
     ]
   },
@@ -482,7 +482,7 @@ const WORKFLOWS = [
     iconClass: 'wf-icon-3',
     when: 'Turning a raw idea into a shipped outcome',
     steps: [
-      { tool: 'Idea Swiper', action: 'Triage the idea: Like / Super / Nope — no overthinking' },
+      { tool: 'Ideas', action: 'Triage the idea: Like / Super / Nope — no overthinking' },
       { tool: 'Canvas', action: 'Explore: map the system, connections, and constraints spatially' },
       { tool: 'Decisions', action: 'Log the build vs. alternative decision with full reasoning' },
       { tool: 'Projects', action: 'Break into tasks, set priorities and due dates, track progress on the board' },
@@ -572,7 +572,9 @@ function renderSidebar() {
     // Group by workgroup
     const groups = {};
     items.forEach(t => { if (!groups[t.wg]) groups[t.wg] = []; groups[t.wg].push(t); });
-    const ORDER = ['Daily Work', 'People & Network', 'Learning & Ideas', 'Strategy & Decisions', 'Reflection & Methods', 'Tools & Focus'];
+    const ORDER = ['Work', 'Think', 'Overview', 'Direction', 'People', 'You & help'];
+    const IDS = ['project-hub', 'schedule', 'meetings-hub', 'tool-portfolio', 'learning-hub', 'canvas-hub', 'journal-hub', 'capture-hub', 'idea-swiper', 'graph-hub', 'town-hub', 'signals-hub', 'cabinet-hub', 'decision-hub', 'goals-hub', 'risk-hub', 'people-hub', 'stakeholder-hub', 'achievements-hub', 'tags-hub', 'help-hub'];
+    Object.values(groups).forEach(list => list.sort((x, y) => IDS.indexOf(x.id) - IDS.indexOf(y.id)));
     const sorted = ORDER.filter(g => groups[g]);
     body.innerHTML = sorted.map(g => `
       <div class="sidebar-group-label">${esc(g)}</div>

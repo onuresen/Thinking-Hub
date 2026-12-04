@@ -25,14 +25,14 @@ window.HubLinks = (() => {
   const TOOL_NAMES = {
     'project-hub': 'Projects',
     'schedule': 'Schedule',
-    'idea-swiper': 'Idea Swiper',
+    'idea-swiper': 'Ideas',
     'decision-hub': 'Decisions',
     'meetings-hub': 'Meetings',
     'goals-hub': 'Goals',
-    'risk-hub': 'Risk Register',
+    'risk-hub': 'Risks',
     'learning-hub': 'Learning Log',
     'stakeholder-hub': 'Stakeholders',
-    'tool-portfolio': 'Tool Portfolio',
+    'tool-portfolio': 'Tools',
     'tags-hub': 'Tags',
     'signals-hub': 'Signals',
   };
