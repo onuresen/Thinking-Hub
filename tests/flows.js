@@ -1151,41 +1151,25 @@ function startServer() {
     await page.close();
   }
 
-  // ── Flow 23: Cabinet captures and resurfaces without a processing queue (P191) ──
+  // ── Flow 23: Cabinet has no Notes room; saved notes still count (P191, P202) ──
   {
     const page = await ctx.newPage();
+    await page.addInitScript(() => {
+      localStorage.setItem('cabinet-v1', JSON.stringify({ items: [{ id: 'c1', text: 'Ask about Signal Project later', createdAt: '2025-01-01T00:00:00.000Z' }] }));
+      localStorage.setItem('project-hub-v1', JSON.stringify({ members: [], concepts: [], projects: [{ id: 'sp', name: 'Signal Project', status: 'active', tags: [], tasks: [], milestones: [], members: [] }] }));
+    });
     await page.goto(`${BASE}/cabinet-hub.html`, { waitUntil: 'load' });
-    const made = await page.evaluate(() => {
-      addItem('A door painted the color of rain', 'https://example.com/door');
-      addItem('Could a project have a season?', 'javascript:alert(1)');
-      const stored = HubStorage.get('cabinet-v1');
-      const before = document.querySelectorAll('.curio').length;
-      const firstReturn = returnId;
-      chooseReturn(returnId);
-      return {
-        before,
-        firstReturn,
-        secondReturn: returnId,
-        items: stored.items,
-        processControls: document.querySelectorAll('[data-status], .status, .category, [data-action="complete"]').length,
-      };
-    });
-    check('flow23: Cabinet captures fragments with lifecycle timestamps and safe optional links',
-      made.before === 2 && made.items[0].createdAt && made.items[0].updatedAt
-      && made.items[1].source === 'https://example.com/door' && made.items[0].source === '', JSON.stringify(made));
-    check('flow23: wandering returns a different fragment when possible without process controls',
-      made.firstReturn !== made.secondReturn && made.processControls === 0, JSON.stringify(made));
-    const changed = await page.evaluate(() => {
-      const id = state.items[0].id;
-      openEdit(id);
-      document.getElementById('edit-text').value = 'Could a project have two seasons?';
-      document.getElementById('edit-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-      window.confirm = () => true;
-      removeItem(state.items[1].id);
-      return { count: state.items.length, text: state.items[0].text, storageCount: HubStorage.get('cabinet-v1').items.length };
-    });
-    check('flow23: a curiosity can be corrected or removed without a queue',
-      changed.count === 1 && changed.storageCount === 1 && changed.text === 'Could a project have two seasons?', JSON.stringify(changed));
+    const r = await page.evaluate(() => ({
+      rooms: [...document.querySelectorAll('.room-btn')].map(b => b.dataset.room),
+      active: activeRoom,
+      capture: !!document.getElementById('capture-form'),
+      echo: document.getElementById('echo-grid').textContent,
+      kept: HubStorage.get('cabinet-v1').items.length,
+    }));
+    check('flow23: Cabinet opens on Then & now with no Notes room',
+      r.rooms.join('|') === 'echoes|museum|symphony|atlas' && r.active === 'echoes' && !r.capture, JSON.stringify(r));
+    check('flow23: saved notes stay stored and still come back when they touch active work',
+      r.kept === 1 && /Ask about Signal Project later/.test(r.echo) && /Names Signal Project, an active project/.test(r.echo), JSON.stringify(r));
     await page.close();
   }
 
@@ -1347,7 +1331,7 @@ function startServer() {
         { id: 'old-d', title: 'Choose the path across the bridge', createdAt: '2025-03-01T00:00:00.000Z' },
         { id: 'new-d', title: 'Keep the lantern light near the stars', createdAt: '2026-10-25T00:00:00.000Z' },
       ]));
-      localStorage.setItem('project-hub-v1', JSON.stringify({ members: [], concepts: [], projects: [{ id: 'p', name: 'Fire Door Check', status: 'active', tags: [], desc: 'Check each door against the rules', tasks: [], milestones: [], members: [] }] }));
+      localStorage.setItem('project-hub-v1', JSON.stringify({ members: [], concepts: [], projects: [{ id: 'p', name: 'Fire Door Check', status: 'active', tags: ['stars', 'bridge'], desc: 'Check each door against the rules', tasks: [], milestones: [], members: [] }] }));
       const log = JSON.parse(localStorage.getItem('log-hub-v1'));
       log.entries['2026-11-02'] = { text: 'Fixed the door rule again for the next door type.' };
       localStorage.setItem('log-hub-v1', JSON.stringify(log));
@@ -1366,9 +1350,10 @@ function startServer() {
       const removed = HubStorage.get('cabinet-v1').mythology;
       return { reading, suggestions, unchangedOnView: before === afterView, kept, keptText, removed, room: activeRoom };
     });
-    check('flow27: What changed in me compares two evidenced seasons and finds recent language',
+    check('flow27: Topics compare two periods using only names the hub knows (tags here), never common words',
       r.reading.enough && r.reading.recent === 4 && r.reading.older === 3
-      && r.reading.emerging.includes('stars') && r.reading.earlier.includes('bridge'), JSON.stringify(r.reading));
+      && r.reading.emerging.includes('stars') && r.reading.earlier.includes('bridge')
+      && !r.reading.emerging.includes('lantern') && !r.reading.earlier.includes('map'), JSON.stringify(r.reading));
     check('flow27: themes read only Notes and Journal, show examples, and skip project words',
       r.suggestions.some(motif => motif.id === 'light' && motif.count >= 2 && motif.examples.length && motif.sources.every(k => k === 'Note' || k === 'Journal'))
       && !r.suggestions.some(motif => motif.id === 'thresholds' && motif.count > 1), JSON.stringify(r.suggestions));
