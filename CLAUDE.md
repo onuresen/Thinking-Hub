@@ -176,6 +176,7 @@ Every persisted **record** should carry a consistent lifecycle-timestamp trio so
 - **One CSP for every page** (P93). Favicon egress only in the three opted-in pages. `frame-src` is `'self'` only (P175 removed the P174 Signals frame); smoke-tested.
 - **Rejected, don't re-propose:** Stakeholders inside Projects; People → Profile; multi-device folder sync (P84).
 - **Parked:** Workspaces (Model A, in-browser switcher). Do not start until Onur asks.
+- **Parked:** Signals for other users (2026-12-04). Readings come only from Onur's own morning run; no in-hub reading maker until a real second user appears.
 - **Test UI with real mouse timing** (`mouse.down` → 80 ms → `mouse.up`), not `page.click()`. Six Canvas Connect bugs hid behind synthetic clicks (P113–P124).
 
 ## Canvas (most-edited file)
