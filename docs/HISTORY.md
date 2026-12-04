@@ -4,6 +4,19 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### ~~Priority 202 — Cabinet: Notes room removed; Words becomes Topics~~ ✓ Done `[group: learning]`
+Onur after using P201: Notes is not needed (Canvas and Journal already hold loose notes), and Words was heavy with common words ("four", "import", "real", "excel").
+- **Notes room removed.** Cabinet opens on Then & now. Rooms: Then & now, Done, Paused, Topics. `cabinet-v1` stays (delete the code, keep the data): saved notes still count in Then & now and themes, and kept themes still live there.
+- **Words → Topics.** Counts only names the hub already knows: project names and their short form ("IC"), project tags, the tag registry, tool names and company/solution names in Signals readings. On the 12-04 backup: new = door, joinery, Hollowheart, Object-Centric Drawing, ontology; steady = CDI, Revit, ONES, AI; fading = copilot.
+
+**Key decisions**
+- **Decision:** a topic must be a name the hub knows, not a frequent word. **Why:** a stop list can never be long enough; Onur's own names are the words that mean something to him. **Alternative:** a bigger stop list or common-English frequency filter — rejected, still noise and a list to maintain. **Revisit when:** a topic he writes about has no project, tag or tool (then add a tag). **Confidence:** med.
+- **Decision:** remove the Notes room instead of hiding it. **Why:** Onur: Canvas and Journal cover it; it was never used (no `cabinet-v1` in the 12-04 backup). **Confidence:** high.
+
+**Verified:** smoke, flows (flow23 rewritten for the removed room, flow27 checks common words never show) and vault-bridge pass. Browser run on the 12-04 backup, no console errors.
+
+**Files:** `cabinet-hub.html`, `index.html`, `tests/flows.js`, `sw.js` (cache v69), `docs/HISTORY.md`, `CHANGELOG.md`, `CLAUDE.md`
+
 ### ~~Priority 201 — Cabinet made clear: plain rooms, Then & now with reasons, Words without work words~~ ✓ Done `[group: learning]`
 Onur opened Cabinet (P191–P196) and did not understand what each room is for, or whether it is useful. His 12-04 backup had no `cabinet-v1`: it was never used. Kept every room (his choice), but each one now says what it does in plain English, and the two rooms that "read" data now give real reasons.
 - **Room names:** Notes (was Cabinet), Then & now (Echoes), Done (Museum), Paused (Unfinished Symphony), Words (Inner Atlas). Tool name stays Cabinet. Storage, ids and `data-room` values are unchanged.

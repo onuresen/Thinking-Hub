@@ -29,49 +29,12 @@
     .echo-why { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 3px; }
     .echo-why li { font-size: 12px; line-height: 1.35; color: var(--accent); }
     .echo-why li::before { content: '→ '; color: var(--text3); }
-    .hero { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(280px, .8fr); gap: 18px; align-items: stretch; }
-    .capture, .return { border: 1px solid var(--border); border-radius: calc(var(--r) + 4px); background: var(--surface); padding: 22px; }
     .eyebrow { color: var(--accent); font: 700 10px/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; }
     h1, h2 { font-family: var(--font-display); margin: 0; }
     h1 { margin-top: 10px; font-size: clamp(25px, 4vw, 42px); line-height: 1.06; max-width: 680px; }
     .intro { color: var(--text2); line-height: 1.6; margin: 12px 0 18px; max-width: 650px; }
-    textarea { width: 100%; min-height: 108px; resize: vertical; padding: 13px 14px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface2); color: var(--text); outline: none; line-height: 1.5; }
-    textarea:focus, input:focus { border-color: var(--accent); }
-    textarea::placeholder, input::placeholder { color: var(--text3); }
-    details { margin-top: 9px; }
-    summary { width: fit-content; color: var(--text3); font-size: 12px; cursor: pointer; user-select: none; }
-    .source-input { width: 100%; margin-top: 8px; padding: 9px 11px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface2); color: var(--text); outline: none; }
-    .capture-actions { margin-top: 13px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-    .hint { color: var(--text3); font-size: 11px; line-height: 1.4; }
     .btn { cursor: pointer; }
-    .return { display: flex; flex-direction: column; position: relative; overflow: hidden; }
-    .return::after { content: '✦'; position: absolute; right: 18px; top: 10px; color: var(--accent-glow); font-size: 72px; pointer-events: none; }
-    .return h2 { margin-top: 9px; font-size: 20px; }
-    .return-body { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 24px 2px 18px; position: relative; z-index: 1; }
-    .return-text { white-space: pre-wrap; font-family: var(--font-display); font-size: 18px; line-height: 1.5; }
-    .return-empty { color: var(--text3); line-height: 1.5; }
-    .source-link { color: var(--accent); font: 11px var(--font-mono); text-decoration: none; overflow-wrap: anywhere; }
-    .source-link:hover { text-decoration: underline; }
-    .return-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; position: relative; z-index: 1; }
-    .date { color: var(--text3); font: 10px var(--font-mono); }
-    .shelf-head { margin: 34px 0 14px; display: flex; align-items: end; justify-content: space-between; gap: 12px; }
-    .shelf-head h2 { font-size: 21px; }
-    .shelf-note { color: var(--text3); font-size: 12px; margin-top: 4px; }
-    .shelf { columns: 3 250px; column-gap: 14px; }
-    .curio { break-inside: avoid; display: inline-block; width: 100%; margin: 0 0 14px; padding: 17px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); transition: transform .15s, border-color .15s; }
-    .curio:hover { transform: translateY(-2px); border-color: var(--accent-glow); }
-    .curio-text { margin: 0 0 14px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; font-size: 14px; }
-    .curio-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid var(--border); padding-top: 10px; }
-    .curio-actions { display: flex; gap: 4px; }
-    .icon-btn { border: 0; background: transparent; color: var(--text3); border-radius: var(--r-sm); padding: 4px 6px; cursor: pointer; font-size: 11px; }
-    .icon-btn:hover { color: var(--text); background: var(--surface2); }
-    .icon-btn.delete:hover { color: var(--accent-nope); }
     .empty { border: 1px dashed var(--border); border-radius: var(--r); padding: 38px 20px; color: var(--text3); text-align: center; line-height: 1.6; }
-    .edit-overlay { position: fixed; inset: 0; z-index: 20; display: none; place-items: center; padding: 20px; background: var(--surface2); }
-    .edit-overlay.open { display: grid; }
-    .edit-modal { width: min(560px, 100%); border: 1px solid var(--border); border-radius: var(--r); padding: 20px; background: var(--surface); }
-    .edit-modal h2 { font-size: 18px; margin-bottom: 14px; }
-    .edit-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
     .memory-hero { padding: 26px; border: 1px solid var(--border); border-radius: calc(var(--r) + 4px); background: var(--surface); }
     .memory-hero h1 { max-width: 760px; }
     .memory-hero .intro { margin-bottom: 0; }
@@ -121,7 +84,7 @@
     .myth-action { margin-top: 12px; border: 0; padding: 0; background: transparent; color: var(--accent); cursor: pointer; font-size: 11.5px; }
     .myth-action:hover { text-decoration: underline; }
     @media (max-width: 900px) { .topbar { flex-wrap: wrap; } .room-nav { order: 2; width: 100%; margin-left: 0; overflow-x: auto; } .room-btn { flex: 1; } }
-    @media (max-width: 760px) { .hero { grid-template-columns: 1fr; } main { width: min(100% - 20px, 1120px); padding-top: 20px; } .capture, .return, .memory-hero { padding: 17px; } .subtitle { display: none; } .movement { grid-template-columns: 50px minmax(0, 1fr); } }
+    @media (max-width: 760px) { main { width: min(100% - 20px, 1120px); padding-top: 20px; } .memory-hero { padding: 17px; } .subtitle { display: none; } .movement { grid-template-columns: 50px minmax(0, 1fr); } }
     @media (prefers-reduced-motion: reduce) { .curio { transition: none; } }
   </style>
 </head>
@@ -129,56 +92,21 @@
   <header class="topbar">
     <div class="mark" aria-hidden="true">✦</div>
     <div class="title">Cabinet</div>
-    <div class="subtitle">notes you keep, and your past next to today's work</div>
+    <div class="subtitle">your past next to today's work</div>
     <nav class="room-nav" aria-label="Cabinet rooms">
-      <button class="room-btn active" type="button" data-room="cabinet">Notes</button>
-      <button class="room-btn" type="button" data-room="echoes">Then &amp; now</button>
+      <button class="room-btn active" type="button" data-room="echoes">Then &amp; now</button>
       <button class="room-btn" type="button" data-room="museum">Done</button>
       <button class="room-btn" type="button" data-room="symphony">Paused</button>
-      <button class="room-btn" type="button" data-room="atlas">Words</button>
+      <button class="room-btn" type="button" data-room="atlas">Topics</button>
     </nav>
   </header>
 
   <main>
-    <section class="room" id="room-cabinet">
-    <section class="hero">
-      <form class="capture" id="capture-form">
-        <div class="eyebrow">Notes</div>
-        <h1>Keep a note that is not a task.</h1>
-        <p class="intro">A quote, a question, a link or a loose thought. It needs no project or next step. "Then &amp; now" brings it back when it touches your active work or Signals.</p>
-        <textarea id="fragment-text" maxlength="4000" required aria-label="Fragment" placeholder="Write a note…"></textarea>
-        <details id="source-details">
-          <summary>Add a link</summary>
-          <input class="source-input" id="fragment-source" type="url" maxlength="1000" placeholder="https://…" aria-label="Optional source link">
-        </details>
-        <div class="capture-actions">
-          <span class="hint">No category needed.</span>
-          <button class="btn btn-primary" type="submit">Save note</button>
-        </div>
-      </form>
-
-      <aside class="return" aria-live="polite">
-        <div class="eyebrow">Random note</div>
-        <h2>One of your notes</h2>
-        <div class="return-body" id="return-body"></div>
-        <div class="return-foot">
-          <span class="date" id="return-date"></span>
-          <button class="btn btn-ghost" type="button" id="wander-btn">Another</button>
-        </div>
-      </aside>
-    </section>
-
-    <div class="shelf-head">
-      <div><h2>All notes</h2><div class="shelf-note">Newest first.</div></div>
-    </div>
-    <section class="shelf" id="shelf" aria-live="polite"></section>
-    </section>
-
-    <section class="room" id="room-echoes" hidden>
+    <section class="room" id="room-echoes">
       <div class="memory-hero">
         <div class="eyebrow">Then &amp; now</div>
         <h1>Past notes that touch today's work.</h1>
-        <p class="intro">Notes, Journal entries and Decisions older than a week that name an active project or something recent Signals readings name. Each card says why it is here.</p>
+        <p class="intro">Journal entries and Decisions older than a week that name an active project or something recent Signals readings name. Each card says why it is here.</p>
       </div>
       <div class="memory-grid" id="echo-grid"></div>
     </section>
@@ -206,62 +134,37 @@
 
     <section class="room" id="room-atlas" hidden>
       <div class="memory-hero">
-        <div class="eyebrow">Words</div>
-        <h1>How your words changed.</h1>
-        <p class="intro">Compares the words in your Notes, Journal and Decisions: the last 120 days against everything before.</p>
-        <div class="atlas-caveat">A word counts when it appears in two or more records. Records without a date are left out.</div>
+        <div class="eyebrow">Topics</div>
+        <h1>What you write about now.</h1>
+        <p class="intro">Which of your projects, tags, tools and Signals names appear in your Journal and Decisions: the last 120 days against everything before.</p>
+        <div class="atlas-caveat">Only names the hub already knows count, so common words never show. A topic counts when it appears in two or more records. Records without a date are left out.</div>
       </div>
       <div id="change-reading"></div>
       <section class="myth-section">
-        <div class="myth-section-head"><div><h2>Themes in your own notes</h2><p>Images that repeat in your Notes and Journal. Words used in your projects (like a door you design) do not count. Keep a theme only if it means something to you.</p></div></div>
+        <div class="myth-section-head"><div><h2>Themes in your own notes</h2><p>Images that repeat in your Journal. Words used in your projects (like a door you design) do not count. Keep a theme only if it means something to you.</p></div></div>
         <div class="myth-grid" id="myth-grid"></div>
       </section>
     </section>
   </main>
 
-  <div class="edit-overlay" id="edit-overlay" role="dialog" aria-modal="true" aria-labelledby="edit-title">
-    <form class="edit-modal" id="edit-form">
-      <h2 id="edit-title">Edit note</h2>
-      <textarea id="edit-text" maxlength="4000" required aria-label="Fragment text"></textarea>
-      <input class="source-input" id="edit-source" type="url" maxlength="1000" placeholder="Optional source link" aria-label="Optional source link">
-      <div class="edit-actions">
-        <button class="btn btn-ghost" type="button" id="edit-cancel">Cancel</button>
-        <button class="btn btn-primary" type="submit">Save</button>
-      </div>
-    </form>
-  </div>
-
   <script>
     'use strict';
     const STORAGE_KEY = 'cabinet-v1';
     let state = loadState();
-    let returnId = null;
-    let editId = null;
-    let activeRoom = 'cabinet';
+    let activeRoom = 'echoes';
 
     function loadState() {
       const raw = HubStorage.get(STORAGE_KEY);
       return raw && Array.isArray(raw.items) ? raw : { items: [] };
     }
 
+    // Notes (cabinet-v1 items) has no room since P202; saved notes still count below.
     function saveState() { HubStorage.set(STORAGE_KEY, state); }
     function escapeHtml(value) { return HubUtils.esc(String(value || '')); }
-    function validSource(value) {
-      const text = String(value || '').trim();
-      if (!text) return '';
-      try { const url = new URL(text); return /^https?:$/.test(url.protocol) ? url.href : ''; } catch { return ''; }
-    }
     function dateLabel(iso) {
       if (!iso) return '';
       const date = new Date(iso);
       return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-    }
-    function sourceMarkup(url) {
-      const safe = validSource(url);
-      if (!safe) return '';
-      let label = safe;
-      try { label = new URL(safe).hostname.replace(/^www\./, ''); } catch {}
-      return `<a class="source-link" href="${escapeHtml(safe)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)} ↗</a>`;
     }
 
     function projectState() {
@@ -304,17 +207,49 @@
         .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, limit).map(([word]) => word);
     }
 
+    // Topics are names the hub already knows: projects (and their short form),
+    // tags, tools and names in Signals readings. Common words never count.
+    function topicTerms() {
+      const terms = new Map();
+      const add = (value) => {
+        let label = String(value || '').trim();
+        if (label.length <= 3 && label === label.toLowerCase()) label = label.toUpperCase();
+        if (label.length < 2 || label.length > 40 || label.includes(':')) return;
+        const key = label.toLowerCase();
+        const upper = text => (text.match(/[A-Z]/g) || []).length;
+        if (!terms.has(key) || upper(label) > upper(terms.get(key))) terms.set(key, label);
+      };
+      projectState().forEach(project => {
+        const name = String(project.name || '').trim();
+        add(name.replace(/\s*\(.*?\)\s*/g, ' ').trim());
+        const short = name.match(/\(([^)]{2,12})\)/);
+        if (short) add(short[1]);
+        (project.tags || []).forEach(add);
+      });
+      ((HubStorage.get('hub-tags-v1') || {}).tags || []).forEach(tag => add(tag && tag.name));
+      const tools = HubStorage.get('tool-portfolio-v1');
+      (Array.isArray(tools) ? tools : []).forEach(tool => add(tool.name));
+      ((HubStorage.get('signals-hub-v1') || {}).readings || []).forEach(reading => [...(reading.companies || []), ...(reading.solutions || [])].forEach(x => add(x && x.name)));
+      return [...terms.values()].map(label => ({ label, re: new RegExp('(^|[^\\p{L}\\p{N}])' + label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}])', 'iu') }));
+    }
+    function countTopics(documents, terms) {
+      const counts = new Map();
+      documents.forEach(document => terms.forEach(term => { if (term.re.test(document.text)) counts.set(term.label, (counts.get(term.label) || 0) + 1); }));
+      return counts;
+    }
+
     function changeReading() {
       const documents = memoryArchive().filter(item => item.date);
       const recent = documents.filter(item => { const age = daysAgo(item.date); return age !== null && age >= 0 && age <= 120; });
       const older = documents.filter(item => { const age = daysAgo(item.date); return age !== null && age > 120; });
       if (recent.length < 2 || older.length < 2) return { enough: false, recent: recent.length, older: older.length, emerging: [], enduring: [], earlier: [] };
-      const now = countWords(recent), then = countWords(older);
+      const terms = topicTerms();
+      const now = countTopics(recent, terms), then = countTopics(older, terms);
       return {
         enough: true, recent: recent.length, older: older.length,
-        emerging: topWords(now, word => !then.has(word)),
-        enduring: topWords(now, word => then.has(word)),
-        earlier: topWords(then, word => !now.has(word)),
+        emerging: topWords(now, word => !then.has(word), 10),
+        enduring: topWords(now, word => then.has(word), 10),
+        earlier: topWords(then, word => !now.has(word), 10),
       };
     }
 
@@ -362,9 +297,9 @@
         return;
       }
       const cards = [
-        { eyebrow: 'New', title: 'New in the last 120 days', words: reading.emerging, text: 'Words in recent records that did not appear before.' },
-        { eyebrow: 'Steady', title: 'In both periods', words: reading.enduring, text: 'Words you used before and still use.' },
-        { eyebrow: 'Fading', title: 'Only before', words: reading.earlier, text: 'Words from before that you have not used in the last 120 days.' },
+        { eyebrow: 'New', title: 'New in the last 120 days', words: reading.emerging, text: 'Topics in recent records that did not appear before.' },
+        { eyebrow: 'Steady', title: 'In both periods', words: reading.enduring, text: 'Topics you wrote about before and still do.' },
+        { eyebrow: 'Fading', title: 'Only before', words: reading.earlier, text: 'Topics from before that you have not written about in the last 120 days.' },
       ];
       target.innerHTML = `<div class="change-grid">${cards.map(card => `<article class="change-card"><div class="eyebrow">${card.eyebrow}</div><h2>${card.title}</h2><p>${card.text}</p><div class="word-cloud">${card.words.length ? card.words.map(word => `<span class="word">${escapeHtml(word)}</span>`).join('') : '<span class="word">None</span>'}</div></article>`).join('')}</div>`;
     }
@@ -377,7 +312,7 @@
       const visible = [];
       kept.forEach(record => { const base = byId.get(record.id); if (base) visible.push({ ...base, kept: true, count: 0, sources: [] }); });
       suggestions.forEach(suggestion => { if (!visible.some(item => item.id === suggestion.id)) visible.push({ ...suggestion, kept: false }); else Object.assign(visible.find(item => item.id === suggestion.id), suggestion, { kept: true }); });
-      grid.innerHTML = visible.length ? visible.map(motif => `<article class="myth-card${motif.kept ? ' kept' : ''}"><div class="myth-symbol">${motif.icon}</div><h3>${escapeHtml(motif.label)}</h3><p>${escapeHtml(motif.text)}</p>${motif.count ? `<div class="myth-evidence">In ${motif.count} records · ${escapeHtml(motif.sources.join(', '))}${(motif.examples || []).map(example => `<br>“${escapeHtml(example)}”`).join('')}</div>` : '<div class="myth-evidence">Kept by you</div>'}<button class="myth-action" type="button" onclick="toggleMyth('${motif.id}')">${motif.kept ? 'Remove theme' : 'Keep theme'}</button></article>`).join('') : '<div class="empty memory-empty">No image repeats in two or more of your Notes or Journal entries, outside your project words.</div>';
+      grid.innerHTML = visible.length ? visible.map(motif => `<article class="myth-card${motif.kept ? ' kept' : ''}"><div class="myth-symbol">${motif.icon}</div><h3>${escapeHtml(motif.label)}</h3><p>${escapeHtml(motif.text)}</p>${motif.count ? `<div class="myth-evidence">In ${motif.count} records · ${escapeHtml(motif.sources.join(', '))}${(motif.examples || []).map(example => `<br>“${escapeHtml(example)}”`).join('')}</div>` : '<div class="myth-evidence">Kept by you</div>'}<button class="myth-action" type="button" onclick="toggleMyth('${motif.id}')">${motif.kept ? 'Remove theme' : 'Keep theme'}</button></article>`).join('') : '<div class="empty memory-empty">No image repeats in two or more Journal entries, outside your project words.</div>';
     }
 
     function toggleMyth(id) {
@@ -506,12 +441,12 @@
     }
 
     function openMemory(tool, id) {
-      if (tool === 'cabinet-hub') { switchRoom('cabinet'); document.querySelector(`[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+      if (tool === 'cabinet-hub') return;
       navigateTo(tool, id);
     }
 
     function switchRoom(room) {
-      activeRoom = ['cabinet', 'echoes', 'museum', 'symphony', 'atlas'].includes(room) ? room : 'cabinet';
+      activeRoom = ['echoes', 'museum', 'symphony', 'atlas'].includes(room) ? room : 'echoes';
       document.querySelectorAll('.room').forEach(section => { section.hidden = section.id !== 'room-' + activeRoom; });
       document.querySelectorAll('.room-btn').forEach(button => button.classList.toggle('active', button.dataset.room === activeRoom));
       if (activeRoom === 'echoes') renderEchoes();
@@ -521,124 +456,12 @@
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
 
-    function renderShelf() {
-      const shelf = document.getElementById('shelf');
-      if (!state.items.length) {
-        shelf.innerHTML = '<div class="empty">No notes yet.</div>';
-        return;
-      }
-      shelf.innerHTML = state.items.map(item => `
-        <article class="curio" data-id="${escapeHtml(item.id)}">
-          <p class="curio-text">${escapeHtml(item.text)}</p>
-          ${sourceMarkup(item.source)}
-          <div class="curio-foot">
-            <span class="date">${escapeHtml(dateLabel(item.createdAt))}</span>
-            <span class="curio-actions">
-              <button class="icon-btn edit" type="button" data-action="edit" aria-label="Edit note">Edit</button>
-              <button class="icon-btn delete" type="button" data-action="delete" aria-label="Remove note">Remove</button>
-            </span>
-          </div>
-        </article>`).join('');
-    }
 
-    function chooseReturn(avoidId) {
-      if (!state.items.length) { returnId = null; renderReturn(); return; }
-      const choices = state.items.filter(item => item.id !== avoidId);
-      const pool = choices.length ? choices : state.items;
-      returnId = pool[Math.floor(Math.random() * pool.length)].id;
-      renderReturn();
-    }
-
-    function renderReturn() {
-      const item = state.items.find(entry => entry.id === returnId);
-      const body = document.getElementById('return-body');
-      const date = document.getElementById('return-date');
-      const button = document.getElementById('wander-btn');
-      if (!item) {
-        body.innerHTML = '<div class="return-empty">Your notes come back here one at a time.</div>';
-        date.textContent = '';
-        button.disabled = true;
-        return;
-      }
-      body.innerHTML = `<div class="return-text">${escapeHtml(item.text)}</div>${sourceMarkup(item.source)}`;
-      date.textContent = dateLabel(item.createdAt);
-      button.disabled = state.items.length < 2;
-    }
-
-    function addItem(text, source) {
-      const item = { id: 'curio-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), text: text.trim(), source: validSource(source) };
-      HubUtils.stampCreate(item);
-      HubUtils.stampUpdate(item);
-      state.items.unshift(item);
-      saveState();
-      returnId = item.id;
-      renderShelf();
-      renderReturn();
-      return item;
-    }
-
-    function removeItem(id) {
-      const item = state.items.find(entry => entry.id === id);
-      if (!item || !confirm('Remove this note?')) return;
-      state.items = state.items.filter(entry => entry.id !== id);
-      saveState();
-      if (returnId === id) chooseReturn(); else renderReturn();
-      renderShelf();
-    }
-
-    function openEdit(id) {
-      const item = state.items.find(entry => entry.id === id);
-      if (!item) return;
-      editId = id;
-      document.getElementById('edit-text').value = item.text;
-      document.getElementById('edit-source').value = item.source || '';
-      document.getElementById('edit-overlay').classList.add('open');
-      document.getElementById('edit-text').focus();
-    }
-    function closeEdit() { editId = null; document.getElementById('edit-overlay').classList.remove('open'); }
-
-    document.getElementById('capture-form').addEventListener('submit', event => {
-      event.preventDefault();
-      const text = document.getElementById('fragment-text');
-      const source = document.getElementById('fragment-source');
-      if (!text.value.trim()) return;
-      addItem(text.value, source.value);
-      text.value = '';
-      source.value = '';
-      document.getElementById('source-details').open = false;
-      text.focus();
-      if (window.HubToast) HubToast.show('Note saved');
-    });
-    document.getElementById('wander-btn').addEventListener('click', () => chooseReturn(returnId));
-    document.getElementById('shelf').addEventListener('click', event => {
-      const action = event.target.closest('[data-action]');
-      const card = event.target.closest('[data-id]');
-      if (!action || !card) return;
-      if (action.dataset.action === 'edit') openEdit(card.dataset.id);
-      if (action.dataset.action === 'delete') removeItem(card.dataset.id);
-    });
-    document.getElementById('edit-cancel').addEventListener('click', closeEdit);
-    document.getElementById('edit-overlay').addEventListener('mousedown', event => { if (event.target.id === 'edit-overlay') closeEdit(); });
-    document.getElementById('edit-form').addEventListener('submit', event => {
-      event.preventDefault();
-      const item = state.items.find(entry => entry.id === editId);
-      const text = document.getElementById('edit-text').value.trim();
-      if (!item || !text) return;
-      item.text = text;
-      item.source = validSource(document.getElementById('edit-source').value);
-      HubUtils.stampUpdate(item);
-      saveState();
-      closeEdit(); renderShelf(); renderReturn();
-    });
     document.querySelector('.room-nav').addEventListener('click', event => {
       const button = event.target.closest('[data-room]');
       if (button) switchRoom(button.dataset.room);
     });
-    document.addEventListener('keydown', event => { if (event.key === 'Escape' && editId) closeEdit(); });
-
-    renderShelf();
-    chooseReturn();
-    switchRoom('cabinet');
+    switchRoom('echoes');
     HubBootstrap.start('cabinet-hub');
   </script>
 </body>
