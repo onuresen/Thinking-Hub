@@ -2507,7 +2507,7 @@
         <div class="form-group">
           <label class="form-label">Tags</label>
           <input class="form-input" id="ps-tags" placeholder="Type to find or add a tag…" value="${HubUtils.esc((proj.tags || []).join(', '))}">
-          <div style="font-size:11px;color:var(--text3);margin-top:4px">Pick an existing tag or press Enter to create one. Shared with Tags Hub and Graphs.</div>
+          <div style="font-size:11px;color:var(--text3);margin-top:4px">Pick an existing tag or press Enter to create one. Shared with Tags Hub and Graph.</div>
         </div>
 
         <div class="form-group">
@@ -2583,7 +2583,7 @@
       showToast('Goal line set — it will never become overdue');
     }
 
-    // ─── Task dependency links (feeds Graphs' Critical Path) ───────────
+    // ─── Task dependency links (feeds Graph's Critical Path) ───────────
     let _dependsTaskId = null, _dependsProjectId = null;
 
     function openDependsModal(taskId, projectId) {

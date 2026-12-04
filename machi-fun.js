@@ -10,7 +10,7 @@
 //                    today's one-off meetings are taxis.
 //   Canvas → an art studio. An easel per board, gallery lights per card,
 //                    bunting for lines.
-//   Graphs links → pigeons carrying letters between tool buildings.
+//   Graph links → pigeons carrying letters between tool buildings.
 //   Every Hub page → its own landmark (clock tower, café, shrine…); tools → trees;
 //                    police box, hospital and festival ground appear from data (P161).
 //   Journal Line   → a raised train above the town. One carriage per day you wrote
@@ -1387,7 +1387,7 @@ const MachiFun = (() => {
         title: '🕊 Carrier pigeon',
         status: `${toolName(m.from)} → ${toolName(m.to)}`,
         note: [m.fromLabel || '(item)', rel, m.toLabel || '(item)'].join(' ') + (m.note ? ` — “${m.note}”` : ''),
-        link: ['graph-hub.html', 'Open Graphs →'],
+        link: ['graph-hub.html', 'Open Graph →'],
       };
     }
     if (m.lens === 'fun-koban') {

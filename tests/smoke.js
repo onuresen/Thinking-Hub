@@ -450,7 +450,7 @@ function appFiles(ext) {
     check('canvas PNG export renders the whole board at 2x',
       g6.type === 'image/png' && g6.size > 1000 && g6.w >= g6.minW, JSON.stringify(g6));
 
-    // Linked cards for more hubs, note → decision, lines → Graphs,
+    // Linked cards for more hubs, note → decision, lines → Graph,
     // Obsidian .canvas round trip (P134)
     const g7 = await page.evaluate(() => {
       HubStorage.set('decision-hub-v1', []);
