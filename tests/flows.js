@@ -1384,6 +1384,71 @@ function startServer() {
   }
 
 
+  // ── Flow 28: Tool Portfolio Insights link tools to projects, Signals and Learning ──
+  {
+    const page = await ctx.newPage();
+    await page.addInitScript(() => {
+      localStorage.setItem('tool-portfolio-v1', JSON.stringify([
+        { id: 'tr', name: 'Revit', url: 'https://www.autodesk.com/products/revit', status: 'using', mastery: 3, projectIds: ['pm'], category: 'BIM' },
+        { id: 'tg', name: 'Grasshopper', status: 'using', mastery: 1, projectIds: ['pa'], category: 'Parametric' },
+        { id: 'tt', name: 'Twinmotion', status: 'using', mastery: 1, projectIds: [], category: 'Vis' },
+        { id: 'tx', name: 'Old Tool', status: 'retired', mastery: 0, projectIds: [], category: 'Vis' },
+      ]));
+      localStorage.setItem('project-hub-v1', JSON.stringify({ projects: [
+        { id: 'pa', name: 'Active One', status: 'active', tasks: [] },
+        { id: 'pm', name: 'Bridge', status: 'maintenance', tasks: [] },
+      ] }));
+      const r = (id, extra) => ({ v: 3, requestId: id, createdAt: '2026-12-0' + id.slice(-1) + 'T00:00:00Z', projects: {}, docs: {},
+        insights: [{ headline: 'Revit agents and Grasshopper scripts' }], ...extra });
+      localStorage.setItem('signals-hub-v1', JSON.stringify({ readings: [
+        r('req-1', { companies: [{ name: 'Revizto' }, { name: 'Autodesk' }], solutions: [{ name: 'Qonic AI' }] }),
+        r('req-2', { companies: [{ name: 'Revizto' }, { name: 'Autodesk' }, { name: 'Qonic' }], solutions: [{ name: 'Qonic AI' }] }),
+        r('req-3', { companies: [{ name: 'Qonic' }] }),
+      ] }));
+      localStorage.setItem('learning-hub-v1', JSON.stringify({ items: [{ id: 'l1', title: 'Grasshopper basics', status: 'to-read' }] }));
+    });
+    await page.goto(`${BASE}/tool-portfolio.html`, { waitUntil: 'load' });
+    await page.waitForTimeout(400);
+    const r = await page.evaluate(() => {
+      const before = localStorage.getItem('tool-portfolio-v1');
+      switchTpView('insights');
+      const text = document.getElementById('insights-view').innerText;
+      const unchanged = localStorage.getItem('tool-portfolio-v1') === before;
+      addToolFromInsight('Revizto');
+      const added = JSON.parse(localStorage.getItem('tool-portfolio-v1')).find(t => t.name === 'Revizto');
+      return { text, unchanged, added, after: document.getElementById('insights-view').innerText };
+    });
+    check('flow28: low-mastery tool named in Signals shows its active project and Learning item',
+      /Grasshopper\s*In 3 of 3 readings · active in Active One · Learning: Grasshopper basics/.test(r.text), r.text);
+    check('flow28: strong signal with only paused projects is flagged', /Revit\s*In 3 of 3 readings · linked to Bridge \(maintenance\)/.test(r.text), r.text);
+    check('flow28: missing names skip a tool maker and fold variants',
+      /Revizto · in 2 readings/.test(r.text) && /Qonic · in 3 readings/.test(r.text) && !/Autodesk ·/.test(r.text) && !/Qonic AI ·/.test(r.text), r.text);
+    check('flow28: quiet lists unused unlinked tools, never retired ones', /Quiet[\s\S]*Twinmotion/.test(r.text) && !/Old Tool/.test(r.text), r.text);
+    check('flow28: viewing writes nothing; Add to Tools creates an exploring tool',
+      r.unchanged && r.added && r.added.status === 'exploring' && !/Revizto · in/.test(r.after), JSON.stringify(r.added));
+    await page.close();
+  }
+
+  // ── Flow 29: Signals opens with readings saved before v3 (no project map) ──
+  {
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.addInitScript(() => {
+      localStorage.setItem('signals-hub-v1', JSON.stringify({ readings: [
+        { v: 3, requestId: 'req-new', createdAt: '2026-12-03T00:00:00Z', projects: { 'p-x': 'Project X' }, docs: {},
+          insights: [{ headline: 'New', projects: [{ projectId: 'p-x', citations: [] }], citations: [] }], directions: [], worldNews: [{ headline: 'N', projectIds: ['p-y'], citations: [] }] },
+        { requestId: 'req-old', createdAt: '2026-11-02T00:00:00Z', insights: [{ headline: 'Old', citations: ['d1'], projects: [{ projectId: 'p-y', citations: ['d1'] }] }], directions: [], docs: { d1: { title: 'Doc', url: 'https://example.org/d1' } } },
+      ] }));
+    });
+    await page.goto(`${BASE}/signals-hub.html`, { waitUntil: 'load' });
+    await page.waitForTimeout(600);
+    await page.click('button.place[data-place="library"]');
+    await page.waitForTimeout(300);
+    check('flow29: Signals Library opens with mixed old and new readings without errors', errors.length === 0, errors.join('; '));
+    await page.close();
+  }
+
   await browser.close();
   server.close();
   console.log(failures === 0 ? '\nALL FLOW CHECKS PASSED' : `\n${failures} FLOW CHECK(S) FAILED`);

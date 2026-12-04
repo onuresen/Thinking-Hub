@@ -382,6 +382,14 @@
         .tp-tab:hover { color: var(--text); }
         .tp-tab.active { background: var(--surface); color: var(--accent); box-shadow: 0 1px 4px rgba(0,0,0,.2); }
 
+        .tp-ins-intro { font-size: 12px; color: var(--text3); margin: 4px 0 14px; }
+        .tp-ins-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 12px 14px; margin-bottom: 12px; }
+        .tp-ins-title { font-size: 13px; font-weight: 700; color: var(--text); }
+        .tp-ins-sub { font-size: 12px; color: var(--text3); margin: 2px 0 8px; }
+        .tp-ins-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid var(--border); font-size: 12px; color: var(--text2); }
+        .tp-ins-row:first-of-type { border-top: none; }
+        .tp-ins-why { flex: 1; min-width: 180px; }
+        .tp-ins-none { font-size: 12px; color: var(--text3); }
         .tp-matrix { display: grid; grid-template-columns: 120px repeat(4, 1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: var(--r-sm); overflow: hidden; }
         .tp-matrix-cell { background: var(--surface); padding: 8px; min-height: 64px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; }
         .tp-matrix-head { background: var(--surface2); padding: 8px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--text3); display: flex; align-items: center; }
@@ -437,6 +445,7 @@
             <button class="tp-tab active" data-view="list" onclick="switchTpView('list')">📋 List</button>
             <button class="tp-tab" data-view="matrix" onclick="switchTpView('matrix')">▦ Matrix</button>
             <button class="tp-tab" data-view="map" onclick="switchTpView('map')">🔺 SoR·SoE·SoI Map</button>
+            <button class="tp-tab" data-view="insights" onclick="switchTpView('insights')">💡 Insights</button>
         </div>
         <div class="stats-bar" id="stats-bar"></div>
 
@@ -445,6 +454,7 @@
         </div>
         <div id="matrix-view" style="display:none;padding:0 16px 16px;"></div>
         <div id="map-view" style="display:none;padding:0 16px 16px;"></div>
+        <div id="insights-view" style="display:none;padding:0 16px 16px;"></div>
     </div>
 
     <script>
@@ -464,9 +474,11 @@
             document.getElementById('content').style.display = view === 'list' ? '' : 'none';
             document.getElementById('matrix-view').style.display = view === 'matrix' ? '' : 'none';
             document.getElementById('map-view').style.display = view === 'map' ? '' : 'none';
+            document.getElementById('insights-view').style.display = view === 'insights' ? '' : 'none';
             document.querySelectorAll('.tp-tab').forEach(b => b.classList.toggle('active', b.dataset.view === view));
             if (view === 'matrix') renderMatrix();
             if (view === 'map') renderSoiMap();
+            if (view === 'insights') renderInsights();
         }
 
         function normCat(s) {
@@ -685,6 +697,127 @@
             save();
             renderMatrix();
             closeChipPopover();
+        }
+
+
+        // ── Insights (P200) ───────────────────────────────────────────────────
+        // Reads links the hub already keeps: projects, Signals readings, Learning.
+        // Status, ring and mastery stay as the user set them. Nothing is written
+        // here except a tool the user adds from "Named in Signals, not in Tools".
+        const INS_MIN_READINGS = 2;
+        const INS_QUIET_DAYS = 90;
+
+        function _insEscRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+        function toolNamePatterns(name) {
+            const base = String(name || '').trim();
+            const forms = new Set([base, base.replace(/\s*\(.*?\)\s*/g, ' ').trim(), base.replace(/3D$/i, '').trim()]);
+            return [...forms].filter(f => f.length >= 2).map(f =>
+                new RegExp('(^|[^A-Za-z0-9])' + _insEscRe(f) + '(?![A-Za-z0-9])', f.length <= 3 ? '' : 'i'));
+        }
+        function _insText(r) {
+            const { docs, projects, requestId, reviewer, ...rest } = r || {};
+            return JSON.stringify(rest);
+        }
+
+        // Pure: no DOM, no storage. Tested in tests/flows.js.
+        function computeToolInsights(toolList, projects, readings, learning, nowMs) {
+            const now = nowMs || Date.now();
+            const byId = new Map((projects || []).map(p => [p.id, p]));
+            const texts = (readings || []).map(_insText);
+            const live = (toolList || []).filter(t => t.status !== 'retired');
+            const info = live.map(t => {
+                const pats = toolNamePatterns(t.name);
+                const hits = (s) => pats.some(re => re.test(s));
+                const linked = (t.projectIds || []).map(id => byId.get(id)).filter(Boolean);
+                const lastMs = t.lastUsedAt ? new Date(t.lastUsedAt).getTime() : 0;
+                return {
+                    tool: t,
+                    readings: texts.filter(hits).length,
+                    active: linked.filter(p => (p.status || 'active') === 'active'),
+                    parked: linked.filter(p => (p.status || 'active') !== 'active' && p.status !== 'done'),
+                    learning: (learning || []).filter(x => x.status !== 'done' && hits([x.title, (x.tags || []).join(' ')].join(' '))),
+                    recentUse: lastMs && (now - lastMs) / 86400000 <= INS_QUIET_DAYS,
+                };
+            });
+            const strong = info.filter(i => i.readings >= INS_MIN_READINGS).sort((a, b) => b.readings - a.readings);
+            const notReady = strong.filter(i => (i.tool.mastery ?? 0) <= 1);
+            const parked = strong.filter(i => !i.active.length && i.parked.length);
+
+            // Names a reading lists as a company or solution, seen in 2+ readings, that match no tool.
+            const allPats = (toolList || []).flatMap(t => toolNamePatterns(t.name));
+            const seen = new Map();
+            (readings || []).forEach((r, ri) => {
+                [...(r.companies || []), ...(r.solutions || [])].forEach(x => {
+                    const n = String((x && x.name) || '').trim();
+                    if (!n) return;
+                    const k = n.toLowerCase();
+                    if (!seen.has(k)) seen.set(k, { name: n, in: new Set() });
+                    seen.get(k).in.add(ri);
+                });
+            });
+            // "Qonic AI" folds into "Qonic": the shorter name keeps both sets of readings.
+            const all = [...seen.values()];
+            all.forEach(x => {
+                const base = all.find(y => y !== x && x.name.toLowerCase().startsWith(y.name.toLowerCase() + ' '));
+                if (base) { x.in.forEach(i => base.in.add(i)); x.folded = true; }
+            });
+            // A tool's own web address names its maker (autodesk.com → Autodesk): not a gap.
+            const urls = (toolList || []).map(t => String(t.url || '').toLowerCase().replace(/[^a-z0-9]/g, '')).join(' ');
+            const isMaker = n => { const k = n.toLowerCase().replace(/[^a-z0-9]/g, ''); return k.length >= 4 && urls.includes(k); };
+            const missing = all
+                .filter(x => !x.folded && x.in.size >= INS_MIN_READINGS && !allPats.some(re => re.test(x.name)) && !isMaker(x.name))
+                .map(x => ({ name: x.name, readings: x.in.size }))
+                .sort((a, b) => b.readings - a.readings || a.name.localeCompare(b.name)).slice(0, 10);
+
+            const weakByProject = (projects || []).filter(p => (p.status || 'active') === 'active').map(p => ({
+                project: p,
+                tools: live.filter(t => (t.projectIds || []).includes(p.id) && (t.mastery ?? 0) <= 1),
+            })).filter(x => x.tools.length);
+
+            const quiet = info.filter(i => !i.active.length && !i.readings && !i.recentUse).map(i => i.tool);
+            return { readingCount: (readings || []).length, notReady, parked, missing, weakByProject, quiet };
+        }
+
+        function addToolFromInsight(name) {
+            const t = {
+                id: 'tool-' + Date.now().toString(36), name, icon: '🛠', url: '', status: 'exploring',
+                sor: false, soe: false, soi: false, category: '', note: 'Added from Insights: seen in Signals readings.',
+                projectIds: [], order: 999999, lastUsedAt: null, useCount: 0, mastery: 0,
+                createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+            };
+            tools.push(t);
+            normalizeOrdersInCategory(normCat(t.category));
+            save();
+            renderInsights();
+        }
+
+        function renderInsights() {
+            const el = document.getElementById('insights-view');
+            const projects = (HubStorage.get('project-hub-v1') || {}).projects || [];
+            const readings = (HubStorage.get('signals-hub-v1') || {}).readings || [];
+            const learning = (HubStorage.get('learning-hub-v1') || {}).items || [];
+            const ins = computeToolInsights(tools, projects, readings, learning);
+            const chip = t => `<span class="tp-chip tp-chip-${categoryPaletteKey(t.category)}" onclick="openChipPopover('${escapeAttr(t.id)}', this)">${escapeHtml(t.icon || '🛠')} ${escapeHtml(t.name)}</span>`;
+            const names = ps => ps.map(p => escapeHtml(p.name) + (p.status && p.status !== 'active' ? ` (${escapeHtml(p.status)})` : '')).join(', ');
+            const card = (title, sub, rows, none) => `<div class="tp-ins-card"><div class="tp-ins-title">${title}</div><div class="tp-ins-sub">${sub}</div>${rows.length ? rows.join('') : `<div class="tp-ins-none">${none}</div>`}</div>`;
+            const n = ins.readingCount;
+            let html = `<div class="tp-ins-intro">Links your tools to active projects, ${n} Signals reading${n === 1 ? '' : 's'} and Learning. Status, ring and mastery are not changed.</div>`;
+            if (!n) html += `<div class="tp-ins-card"><div class="tp-ins-none">No Signals readings yet. Load readings in Signals to see tools the news keeps naming.</div></div>`;
+            html += card('Signals strong, mastery low', `Named in ${INS_MIN_READINGS}+ readings, mastery Novice or Comfortable.`,
+                ins.notReady.map(i => `<div class="tp-ins-row">${chip(i.tool)}<span class="tp-ins-why">In ${i.readings} of ${n} readings · ${i.active.length ? 'active in ' + names(i.active) : 'no active project'} · ${i.learning.length ? 'Learning: ' + escapeHtml(i.learning[0].title) : 'nothing in Learning'}</span></div>`),
+                'None.');
+            html += card('Signals strong, your work on it is paused', 'Named in readings, but every linked project is on hold or in maintenance.',
+                ins.parked.map(i => `<div class="tp-ins-row">${chip(i.tool)}<span class="tp-ins-why">In ${i.readings} of ${n} readings · linked to ${names(i.parked)}</span></div>`),
+                'None.');
+            html += card('Named in Signals, not in Tools', `Companies and solutions named in ${INS_MIN_READINGS}+ readings. Add the ones you want to watch.`,
+                ins.missing.map(x => `<div class="tp-ins-row"><span class="tp-ins-why"><b>${escapeHtml(x.name)}</b> · in ${x.readings} readings</span><button class="btn btn-ghost" style="font-size:12px;padding:4px 10px" onclick="addToolFromInsight(${escapeAttr(JSON.stringify(x.name))})">+ Add to Tools</button></div>`),
+                n ? 'None.' : 'Needs Signals readings.');
+            html += card('Active projects on tools you rarely use', 'Tools linked to an active project with mastery Novice or Comfortable.',
+                ins.weakByProject.map(x => `<div class="tp-ins-row"><span style="font-weight:600;color:var(--text)">${escapeHtml(x.project.name)}</span>${x.tools.map(chip).join('')}</div>`),
+                'None.');
+            html += card('Quiet', `No active project, no Signals mention, no use in ${INS_QUIET_DAYS} days.`,
+                ins.quiet.length ? [`<div class="tp-ins-row">${ins.quiet.map(chip).join('')}</div>`] : [], 'None.');
+            el.innerHTML = html;
         }
 
         function load() {

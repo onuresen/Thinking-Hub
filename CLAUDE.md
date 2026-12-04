@@ -21,7 +21,7 @@ Sidebar tools (20, must match `APPS` in `index.html` and `HUB_PAGES` in `town-hu
 | `graph-hub.html` | Dependency graph (vis-network): critical path, reasoning/impact trace, shortest path, suggested links, tag nodes |
 | `people-hub.html` | Member roster, org tree, load matrix, "Me View" |
 | `stakeholder-hub.html` | Organizations roster (default) + Power/Interest grid |
-| `tool-portfolio.html` | Tool directory: radar ring, Freshness × Mastery matrix, own icon upload |
+| `tool-portfolio.html` | Tool directory: radar ring, Freshness × Mastery matrix, own icon upload. Insights tab links tools to active projects, Signals readings and Learning; it never changes status, ring or mastery (P200) |
 | `town-hub.html` | Machi — pixel city from hub data. Fun, not insight (see below) |
 | `learning-hub.html` | Reading & learning log. Optional abridged-copy link and reading-progress file import (forward only); highlights may carry a chapter `ref` (P199) |
 | `cabinet-hub.html` | Memory House: Cabinet captures curious fragments without processing pressure (P191); Echoes returns existing Cabinet, Journal and Decision material; Museum remembers completed projects/milestones; Unfinished Symphony presents resting and long-quiet work without debt (P193); Inner Atlas compares dated language and suggests optional, reversible Personal Mythology motifs (P196) |

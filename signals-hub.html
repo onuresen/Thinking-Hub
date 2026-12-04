@@ -393,7 +393,8 @@
     function load() {
       const d = HubStorage.get(KEY) || {};
       return {
-        readings: Array.isArray(d.readings) ? d.readings : [],
+        // Readings saved before v3 carry no project names; give them an empty map.
+        readings: (Array.isArray(d.readings) ? d.readings : []).map((r) => (r && typeof r.projects === 'object' && r.projects ? r : { ...r, projects: {} })),
         news: Array.isArray(d.news) ? d.news : [],
         newsFiles: d.newsFiles && typeof d.newsFiles === 'object' ? d.newsFiles : {},
         reactions: Array.isArray(d.reactions) ? d.reactions : [],
