@@ -421,7 +421,19 @@
     }
     function addReading(review, request) {
       if (!review || review.schema !== 'signals-hub-review-v1' || !review.requestId) return false;
-      if (hasReading(review.requestId)) return false;
+      if (hasReading(review.requestId)) {
+        const saved = data.readings.find(r => r.requestId === review.requestId);
+        let enriched = false;
+        (saved.directions || []).forEach((move, index) => {
+          const incoming = review.directions?.[index];
+          if (!incoming || incoming.title !== move.title || HubUtils.preparedMove(saved, move)) return;
+          const prepared = HubUtils.preparedMove(saved, { ...move, prepared: incoming.prepared });
+          if (!prepared) return;
+          move.prepared = prepared;
+          enriched = true;
+        });
+        return enriched;
+      }
       data.readings = data.readings.filter((r) => r.requestId !== review.requestId);
       const known = {};
       ((request && request.evidence) || []).forEach((doc) => { known[doc.id] = doc; });
@@ -812,6 +824,7 @@
       const now = t ? t.reaction : '';
       const taken = now === 'take-forward' || now === 'follow';
       const kind = kindOf(move), by = byOf(move), late = by && taken && by < HubUtils.todayLocal();
+      const prepared = HubUtils.preparedMove(reading, move);
       const btn = (r, label) => `<button class="tap${now === r ? ' on' : ''}" type="button" data-tap="${r}" data-i="${index}">${label}</button>`;
       const chips = (move.projectIds || []).map((id) => `<span class="chip-p">${esc(reading.projects[id] || id)}</span>`).join('');
       const details = [
@@ -825,6 +838,11 @@
       return `<div class="move-card${now ? ' tapped' : ''}" id="move-${index}">
         <div class="move-top"><span class="mono">${esc(move.area || '')}</span>${kind ? `<span class="chip-k">${esc(KIND_NAMES[kind] || kind)}</span>` : ''}${chips}${(move.projectIds || []).length ? '' : '<span class="chip-new">New direction</span>'}${by ? `<span class="chip-date${late ? ' late' : ''}">${late ? 'past its date · ' : ''}${esc(by)}</span>` : ''}</div>
         <h3>${esc(move.title)}</h3>
+        ${prepared ? `<div class="step" data-prepared-work><b>Prepared work · ${prepared.minutes} min</b>
+          <p>${esc(prepared.summary)}</p>
+          ${prepared.details ? `<p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(prepared.details)}</p>` : ''}
+          ${sources(reading, move.citations)}
+        </div>` : ''}
         ${move.firstStep ? `<div class="step"><b>First step.</b> ${esc(move.firstStep)}</div>` : ''}
         ${details ? `<details><summary>Why, sources${move.draft ? ', draft' : ''}</summary>${details}</details>` : ''}
         <div class="taps">${taken ? '<span class="chip-p" tabindex="-1" data-taken-status>Taken forward</span>' : btn('take-forward', '→ Take forward')}<button class="reason" type="button" data-comment-kind="move" data-comment-ref="${esc(reading.requestId + ':' + index)}" data-comment-title="${esc(move.title)}">💬 Comment</button></div>
@@ -1508,7 +1526,22 @@
     // A link made in the picker, or a jump here from another tool.
     window.__hl_onLinkChange = () => renderMine();
     window.addEventListener('message', (e) => {
-      if (e.data && e.data.type === 'hub-highlight' && data.signals.some((x) => x.id === e.data.itemId)) {
+      if (e.origin !== window.location.origin || e.data?.type !== 'hub-highlight') return;
+      if (typeof e.data.readingId === 'string' && Number.isInteger(e.data.moveIndex)) {
+        const index = data.readings.findIndex(r => r.requestId === e.data.readingId);
+        if (index < 0 || !data.readings[index].directions?.[e.data.moveIndex]) return;
+        shownIndex = index;
+        renderRadar();
+        showPlace('radar');
+        const move = document.getElementById('move-' + e.data.moveIndex);
+        if (move) {
+          move.tabIndex = -1;
+          move.focus({ preventScroll: true });
+          move.scrollIntoView({ block: 'start' });
+        }
+        return;
+      }
+      if (data.signals.some((x) => x.id === e.data.itemId)) {
         const sig = data.signals.find((x) => x.id === e.data.itemId);
         mineShow = ACTIVE.includes(sig.state) ? 'active' : 'all';
         renderMine();

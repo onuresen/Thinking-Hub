@@ -150,6 +150,17 @@ const HubUtils = (() => {
 
   applyAiVisibility();
 
-  return { esc, trapFocus, stampCreate, stampUpdate, stampArchive, relativeAge, daysSince, todayLocal, localYmd, isoToLocalDay,
+  function preparedMove(reading, move) {
+    const value = move?.prepared;
+    const summary = typeof value?.summary === 'string' ? value.summary.trim().slice(0, 280) : '';
+    const minutes = value?.minutes;
+    const hasSource = Array.isArray(move?.citations) && move.citations.some(id =>
+      /^https?:\/\//i.test(reading?.docs?.[id]?.url || ''));
+    if (!summary || !Number.isInteger(minutes) || minutes < 1 || minutes > 120 || !hasSource) return null;
+    const details = typeof value.details === 'string' ? value.details.trim().slice(0, 2000) : '';
+    return { summary, minutes, details };
+  }
+
+  return { esc, trapFocus, preparedMove, stampCreate, stampUpdate, stampArchive, relativeAge, daysSince, todayLocal, localYmd, isoToLocalDay,
            aiVisible, setAiVisible, applyAiVisibility };
 })();

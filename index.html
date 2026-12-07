@@ -1965,6 +1965,60 @@
       }
     }
 
+    function buildReadyReview(projects, resumeProject) {
+      const signals = HubStorage.get('signals-hub-v1') || {};
+      const readings = Array.isArray(signals.readings) ? signals.readings : [];
+      const reactions = Array.isArray(signals.reactions) ? signals.reactions : [];
+      const normalizeName = name => String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
+      const preparedByProject = new Map();
+      const taken = new Set(reactions.filter(r => ['follow', 'take-forward'].includes(r.reaction))
+        .map(r => JSON.stringify([r.requestId, r.index])));
+      [...readings].sort((a, b) => String(b.createdAt || b.requestId || '').localeCompare(String(a.createdAt || a.requestId || '')))
+        .forEach(reading => {
+          if (!reading.requestId || !Array.isArray(reading.directions)) return;
+          reading.directions.forEach((move, index) => {
+            const prepared = HubUtils.preparedMove(reading, move);
+            if (!prepared || !Array.isArray(move.projectIds) || taken.has(JSON.stringify([reading.requestId, index]))) return;
+            move.projectIds.forEach(id => {
+              const direct = projects.find(p => p.id === id);
+              const name = normalizeName(reading.projects?.[id]);
+              const matches = !direct && name ? projects.filter(p => normalizeName(p.name) === name) : [];
+              const project = direct || (matches.length === 1 ? matches[0] : null);
+              if (project && !preparedByProject.has(project.id)) preparedByProject.set(project.id, { project, reading, index, move, prepared });
+            });
+          });
+        });
+      const ready = preparedByProject.get(resumeProject?.id) || preparedByProject.values().next().value;
+      if (!ready) return null;
+
+      const card = document.createElement('section');
+      card.className = 'today-ready';
+      card.setAttribute('aria-label', 'Ready to review');
+      const body = document.createElement('div');
+      body.className = 'today-ready-body';
+      const label = document.createElement('div');
+      label.className = 'today-ready-label';
+      label.textContent = ['Ready to review', ready.project.name, ready.prepared.minutes + ' min'].filter(Boolean).join(' · ');
+      const title = document.createElement('h2');
+      title.textContent = ready.move.title || 'Prepared work';
+      const summary = document.createElement('p');
+      summary.textContent = ready.prepared.summary;
+      body.append(label, title, summary);
+      if (typeof ready.move.whyNow === 'string' && ready.move.whyNow.trim()) {
+        const why = document.createElement('p');
+        why.className = 'today-ready-why';
+        why.textContent = ready.move.whyNow.trim().slice(0, 240);
+        body.appendChild(why);
+      }
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn btn-ghost';
+      button.textContent = 'Open in Signals';
+      button.onclick = () => pulseNav('signals-hub', { readingId: ready.reading.requestId, moveIndex: ready.index });
+      card.append(body, button);
+      return card;
+    }
+
     function buildTodayShortcuts(today) {
       const row = document.createElement('div');
       row.className = 'today-shortcuts';
@@ -2014,6 +2068,8 @@
       }
 
       add('Capture', 'Write a thought', () => document.querySelector('#home-write [data-to="capture"]').click());
+      const ready = buildReadyReview(projects, project);
+      if (ready) row.appendChild(ready);
       return row;
     }
 

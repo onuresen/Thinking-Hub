@@ -1449,6 +1449,48 @@ function startServer() {
     await page.close();
   }
 
+  // ── Flow 30: prepared work travels from the existing Signals exchange to Home ──
+  {
+    const page = await ctx.newPage();
+    await page.goto(BASE + '/index.html', { waitUntil: 'load' });
+    await page.evaluate(() => {
+      document.getElementById('welcome-overlay').style.display = 'none';
+      HubStorage.set('project-hub-v1', { members: [], projects: [{ id: 'local', name: 'Pilot Project', status: 'active', tasks: [] }] });
+      saveSession({ lastProjectId: 'local', dashView: 'today' });
+      HubStorage.set('signals-hub-v1', { readings: [], reactions: [] });
+      openApp('signals-hub');
+    });
+    const frame = page.frameLocator('#app-frame');
+    const results = await frame.locator('body').evaluate(async () => {
+      const review = { schema: 'signals-hub-review-v1', requestId: 'req-2026-12-07-prepared-test', directions: [
+        { title: 'Compare verified routes', whyNow: 'Needed for the pilot.', projectIds: ['external'], citations: ['web:example'] },
+        { title: 'Unverified claim', projectIds: ['external'], prepared: { summary: 'No source', minutes: 5 } },
+      ], newEvidence: [{ id: 'web:example', url: 'https://example.org/evidence', title: 'Source' }] };
+      const request = { schema: 'signals-hub-review-request-v1', id: review.requestId, projects: [{ id: 'external', name: 'Pilot Project' }] };
+      const toFile = value => new File([JSON.stringify(value)], value.schema + '.json');
+      const importPair = () => SignalsHubTool.importFiles([toFile(review), toFile(request)]);
+      await importPair();
+      review.directions[0].prepared = { summary: 'Three routes verified.', minutes: 10, details: 'Comparison details are ready.' };
+      const upgraded = await importPair();
+      const repeated = await importPair();
+      return { upgraded: upgraded.readings, repeated: repeated.readings, count: SignalsHubTool.data.readings.length };
+    });
+    check('flow30: prepared metadata enriches an old reading once', results.upgraded === 1 && results.repeated === 0 && results.count === 1, JSON.stringify(results));
+    await page.evaluate(() => goHome());
+    const ready = page.getByRole('region', { name: 'Ready to review' });
+    check('flow30: Home renders only the sourced work with time and rationale', await ready.count() === 1
+      && /Pilot Project.*10 min.*Three routes verified.*Needed for the pilot/s.test(await ready.textContent()));
+    await ready.getByRole('button', { name: 'Open in Signals' }).click();
+    await frame.locator('#move-0 [data-prepared-work]').waitFor();
+    check('flow30: opening prepared work leaves Take forward available', /Comparison details/.test(await frame.locator('#move-0 [data-prepared-work]').textContent())
+      && await frame.locator('#move-0 [data-tap="take-forward"]').isVisible());
+    await frame.locator('#move-0 [data-tap="take-forward"]').click();
+    await page.evaluate(() => goHome());
+    check('flow30: taken-forward work leaves Home without changing the project', await ready.count() === 0
+      && await page.evaluate(() => HubStorage.get('project-hub-v1').projects[0].tasks.length === 0));
+    await page.close();
+  }
+
   await browser.close();
   server.close();
   console.log(failures === 0 ? '\nALL FLOW CHECKS PASSED' : `\n${failures} FLOW CHECK(S) FAILED`);

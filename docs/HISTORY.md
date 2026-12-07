@@ -4,6 +4,13 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### ~~Priority 210 — Ready to review on Home~~ ✓ Done `[group: prepared work]`
+Home shows one source-backed prepared item beside the Resume project shortcuts. It opens the matching reading and action in Signals, carries the estimated review time, and leaves approval to Take forward. Prepared work travels as optional metadata on the existing reading exchange.
+
+**Verified:** Chromium at 320, 390 and 1440 px with the One Sekai pilot, repeated imports, and navigation to the sourced move. Smoke, flows and Vault Bridge pass.
+
+**Files:** `index.html`, `styles/index.css`, `signals-hub.html`, `hub-utils.js`, `sw.js`, `tests/flows.js`
+
 ### ~~Priority 209 — Overview and discovery pages~~ ✓ Done `[group: overview]`
 Tools Insights opens the projects and Learning items it cites. Selecting a Graph node shows its direct dependencies, affected items and other links alongside the focused highlight, with a Full graph action to clear the selection. Machi can locate and open existing tool landmarks in Street and Bird's-eye views.
 

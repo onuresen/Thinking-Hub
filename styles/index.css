@@ -481,6 +481,15 @@
     }
     .today-shortcut > span { color: var(--text3); font-size: 11px; }
     .today-shortcut > strong { color: var(--text); }
+    .today-ready {
+      grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r);
+    }
+    .today-ready-body { flex: 1 1 250px; min-width: 0; overflow-wrap: anywhere; }
+    .today-ready-label, .today-ready-why { color: var(--text3); font-size: 12px; }
+    .today-ready h2 { margin: 4px 0; font: 600 16px var(--font-display); }
+    .today-ready p { margin: 4px 0 0; }
+    .today-ready button { min-height: 40px; }
 
     .status-grid {
       display: grid;
