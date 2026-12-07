@@ -47,7 +47,11 @@
     .memory-open { margin-top: 14px; border: 0; padding: 0; background: transparent; color: var(--accent); cursor: pointer; font-size: 11.5px; }
     .memory-open:hover { text-decoration: underline; }
     .echo-card { min-height: 220px; display: flex; flex-direction: column; }
-    .echo-card p { flex: 1; font-family: var(--font-display); font-size: 16px; }
+    .echo-card .echo-excerpt { flex: 1; font-family: var(--font-display); font-size: 16px; overflow-wrap: anywhere; }
+    .echo-excerpt mark { background: var(--accent-dim); color: var(--text); font-weight: 700; border-bottom: 1px solid var(--accent); }
+    .echo-note { margin-top: 8px; overflow-wrap: anywhere; }
+    .echo-note summary { color: var(--accent); cursor: pointer; font-size: 12px; }
+    .echo-note p { white-space: pre-wrap; }
     .gallery-label { margin: 30px 0 12px; font: 700 10px var(--font-mono); color: var(--text3); letter-spacing: .1em; text-transform: uppercase; }
     .museum-card { position: relative; overflow: hidden; }
     .museum-card::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--memory-color, var(--accent)); }
@@ -327,16 +331,16 @@
 
     function renderAtlas() { renderChangeReading(); renderMythology(); }
 
-    function memoryArchive() {
+    function memoryArchive(limit = 360) {
       const archive = state.items.map(item => ({ id: item.id, kind: 'Note', text: item.text, date: memoryDate(item.createdAt), tool: 'cabinet-hub' }));
       const log = HubStorage.get('log-hub-v1') || {};
       Object.entries(log.entries || {}).forEach(([date, entry]) => {
-        const text = compactText([entry.text, entry.learning].filter(Boolean).join('\n'));
+        const text = compactText([entry.text, entry.learning].filter(Boolean).join('\n'), limit);
         if (text) archive.push({ id: date, kind: 'Journal', text, date, tool: 'journal-hub' });
       });
       const decisions = HubStorage.get('decision-hub-v1');
       (Array.isArray(decisions) ? decisions : []).forEach(decision => {
-        const text = compactText([decision.title, decision.summary || decision.reasoning].filter(Boolean).join(' — '));
+        const text = compactText([decision.title, decision.summary || decision.reasoning].filter(Boolean).join(' — '), limit);
         if (text) archive.push({ id: decision.id, kind: 'Decision', text, date: memoryDate(decision.createdAt || decision.updatedAt), tool: 'decision-hub' });
       });
       return archive;
@@ -372,24 +376,54 @@
 
     function dailyEchoes() {
       const terms = echoTerms();
-      return memoryArchive().filter(item => { const age = daysAgo(item.date); return age === null || age >= 7; })
+      return memoryArchive(Infinity).filter(item => { const age = daysAgo(item.date); return age === null || age >= 7; })
         .map(item => {
-          const seen = new Set();
-          const reasons = terms.filter(term => !seen.has(term.key) && term.re.test(item.text) && seen.add(term.key)).map(term => term.reason);
+          const matches = new Map();
+          terms.forEach(term => {
+            if (matches.has(term.key)) return;
+            const match = term.re.exec(item.text);
+            if (!match) return;
+            matches.set(term.key, {
+              reason: term.reason,
+              start: match.index + match[1].length,
+              end: match.index + match[0].length,
+            });
+          });
+          const reasons = [...matches.values()].sort((a, b) => a.start - b.start);
           return { ...item, reasons, score: reasons.length * 10 + Math.min((daysAgo(item.date) || 0) / 60, 5) };
         })
         .filter(item => item.reasons.length)
         .sort((a, b) => b.score - a.score || String(b.date).localeCompare(String(a.date))).slice(0, 5);
     }
 
+    function echoExcerpt(item) {
+      const firstMatch = item.reasons[0];
+      const start = Math.max(0, firstMatch.start - 95);
+      const end = Math.min(item.text.length, Math.max(start + 280, firstMatch.end + 60));
+      let cursor = start;
+      let excerpt = start ? '…' : '';
+      item.reasons.forEach(match => {
+        if (match.start < cursor || match.end > end) return;
+        excerpt += escapeHtml(item.text.slice(cursor, match.start));
+        excerpt += '<mark>' + escapeHtml(item.text.slice(match.start, match.end)) + '</mark>';
+        cursor = match.end;
+      });
+      return excerpt + escapeHtml(item.text.slice(cursor, end)) + (end < item.text.length ? '…' : '');
+    }
+
     function renderEchoes() {
       const grid = document.getElementById('echo-grid');
       const echoes = dailyEchoes();
       grid.innerHTML = echoes.length ? echoes.map(item => `<article class="memory-card echo-card">
-        <ul class="echo-why">${item.reasons.map(reason => `<li>${escapeHtml(reason)}</li>`).join('')}</ul><h2>${escapeHtml(item.kind)}</h2><p>${escapeHtml(item.text)}</p>
         <div class="memory-meta"><span class="memory-origin">${escapeHtml(item.kind)}</span><span>${escapeHtml(item.date || 'date unknown')}</span></div>
-        <button class="memory-open" type="button" onclick="openMemory('${escapeHtml(item.tool)}','${escapeHtml(item.id)}')">Open →</button>
-      </article>`).join('') : '<div class="empty memory-empty">No note, Journal entry or Decision older than a week names an active project or a name from recent Signals readings.</div>';
+        <ul class="echo-why" aria-label="Why this came back">${item.reasons.map(({ reason }) => `<li>${escapeHtml(reason)}</li>`).join('')}</ul>
+        <p class="echo-excerpt">${echoExcerpt(item)}</p>
+        ${item.tool === 'cabinet-hub' ? `<details class="echo-note"><summary>Full note</summary><p>${escapeHtml(item.text)}</p></details>`
+          : `<button class="memory-open" type="button" data-memory-tool="${escapeHtml(item.tool)}" data-memory-id="${escapeHtml(item.id)}">Open ${escapeHtml(item.kind)} →</button>`}
+      </article>`).join('') : '<div class="empty memory-empty">No past entry names an active project or a name from recent Signals readings.</div>';
+      grid.querySelectorAll('[data-memory-tool]').forEach(button => {
+        button.onclick = () => openMemory(button.dataset.memoryTool, button.dataset.memoryId);
+      });
     }
 
     function projectMemoryDate(project) {

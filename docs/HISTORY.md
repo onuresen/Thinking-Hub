@@ -4,6 +4,13 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### ~~Priority 207 — Reading and reflection~~ ✓ Done `[group: think]`
+Learning offers a Resume shortcut for recent in-progress work. Signals places the reading summary, comments and actions ahead of file setup, with Take forward still recording the explicit choice. Cabinet highlights the text that connects past entries to current work. Journal puts writing first with prompts and rituals folded below it. Saved Ideas can open as selected notes in Idea Canvas and return to their original text and History.
+
+**Verified:** Chromium at 320, 390 and 1440 px for the five reading and reflection flows. Smoke, flows and Vault Bridge pass.
+
+**Files:** `learning-hub.html`, `signals-hub.html`, `cabinet-hub.html`, `journal-hub.html`, `idea-swiper.html`, `styles/idea-swiper.css`, `sw.js`
+
 ### ~~Priority 206 — Toolbars, filters and narrow screens~~ ✓ Done `[group: polish]`
 Canvas keeps Undo, Redo, Zoom and Connect in reach and groups other commands under More on narrow screens. Graph keeps Fit to Screen and New Link visible, with Options for secondary commands and a compact node-filter panel. Profile wraps all categories into view, Tags keeps row actions inside the viewport, and Help gives its view buttons and search dedicated space on phones.
 

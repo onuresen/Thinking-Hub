@@ -284,6 +284,24 @@
       box-shadow: 0 8px 28px rgba(0,0,0,0.4); pointer-events: all;
     }
     .shelf-wrap { padding: 28px 20px 60px; }
+    .resume-learning {
+      margin: 18px 20px 0;
+      padding: 14px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      background: var(--surface);
+    }
+    .resume-learning-copy { min-width: 0; overflow-wrap: anywhere; }
+    .resume-learning h2 { margin: 2px 0; font: 600 1.15rem var(--font-display); }
+    .resume-learning p { margin: 0; color: var(--text2); font-size: 12px; }
+    .resume-learning .resume-label { color: var(--text3); }
+    .resume-learning button { min-height: 40px; }
+    #learning-shelf[hidden] { display: none; }
     .shelf-empty { padding: 80px 32px; text-align: center; color: var(--text3); font-size: 13px; }
 
     /* ── Type-specific spine shapes (CSS-only, no inner elements) ── */
@@ -329,6 +347,7 @@
   <div class="logo-mark">◈</div>
   <div class="logo-text">Learning</div>
   <div class="topbar-spacer"></div>
+  <button type="button" class="btn btn-ghost" id="learning-shelf" onclick="showLearningShelf()" hidden>← Shelf</button>
   <button class="btn btn-primary" onclick="openAddModal(null)" style="font-size:12px;padding:6px 14px">+ Add item</button>
 </div>
 
@@ -570,6 +589,7 @@
     const item = data.items.find(it => it.id === activeId);
     const empty = document.getElementById('detail-empty');
     const content = document.getElementById('detail-content');
+    document.getElementById('learning-shelf').hidden = !item;
 
     if (!item) { empty.style.display = 'block'; content.style.display = 'none'; renderShelf(); return; }
     empty.style.display = 'none';
@@ -591,7 +611,7 @@
     content.innerHTML = `
       <div class="detail-header">
         <div class="detail-title-wrap">
-          <div class="detail-title">${_esc(item.title)}</div>
+          <div class="detail-title" tabindex="-1">${_esc(item.title)}</div>
           ${item.author ? `<div class="detail-author">${_esc(item.author)}${item.platform ? ` · <span style="color:var(--text3)">${_esc(item.platform)}</span>` : ''}</div>` : (item.platform ? `<div class="detail-author" style="color:var(--text3)">${_esc(item.platform)}</div>` : '')}
           <div class="detail-meta-row">
             <span class="type-pill ${item.type}">${TYPE_ICON[item.type] || ''} ${item.type}</span>
@@ -653,7 +673,9 @@
 
   function updateStatus(val) {
     const item = data.items.find(it => it.id === activeId); if (!item) return;
+    if (item.status === val) return;
     item.status = val;
+    HubUtils.stampUpdate(item);
     if (val === 'done') { item.completedAt = new Date().toISOString(); item.progress = 100; }
     else if (val === 'to-read') { item.progress = 0; }
     save(); renderList();
@@ -667,6 +689,7 @@
   function updateProgress(val) {
     const item = data.items.find(it => it.id === activeId); if (!item) return;
     const pct = Math.max(0, Math.min(100, parseInt(val) || 0));
+    if (item.progress !== pct) HubUtils.stampUpdate(item);
     item.progress = pct;
     if (pct === 100 && item.status !== 'done') { item.status = 'done'; item.completedAt = new Date().toISOString(); }
     else if (pct > 0 && pct < 100 && item.status === 'to-read') { item.status = 'reading'; }
@@ -694,13 +717,13 @@
   function saveNotes() {
     const item = data.items.find(it => it.id === activeId);
     const ta = document.getElementById('notes-textarea');
-    if (item && ta) { item.notes = ta.value; HubUtils.stampUpdate(item); save(); }
+    if (item && ta && (item.notes || '') !== ta.value) { item.notes = ta.value; HubUtils.stampUpdate(item); save(); }
   }
 
   function saveKeyInsight() {
     const item = data.items.find(it => it.id === activeId);
     const ta = document.getElementById('key-insight-textarea');
-    if (item && ta) { item.keyInsight = ta.value; HubUtils.stampUpdate(item); save(); }
+    if (item && ta && (item.keyInsight || '') !== ta.value) { item.keyInsight = ta.value; HubUtils.stampUpdate(item); save(); }
   }
 
   // ── Tags ─────────────────────────────────────────────────────────────────────
@@ -980,6 +1003,13 @@
     return { height, width, bg, fg };
   }
 
+  function showLearningShelf() {
+    activeId = null;
+    renderList();
+    renderDetail();
+    (document.getElementById('resume-learning-btn') || document.querySelector('.topbar .btn-primary')).focus();
+  }
+
   function renderShelf() {
     const shelfEl = document.getElementById('detail-empty'); if (!shelfEl) return;
     const items = data.items.filter(it => !it.archived);
@@ -990,7 +1020,19 @@
     const PER_SHELF = 13;
     const shelves = [];
     for (let i = 0; i < items.length; i += PER_SHELF) shelves.push(items.slice(i, i + PER_SHELF));
-    shelfEl.innerHTML = `<div class="shelf-wrap">` + shelves.map((row, si) => {
+    const resume = items.filter(it => it.status === 'reading').sort((a, b) =>
+      (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || '')
+    )[0];
+    const progress = resume ? Math.max(0, Math.min(100, Number(resume.progress) || 0)) : 0;
+    const resumeCard = resume ? `<section class="resume-learning" aria-label="Currently learning">
+      <div class="resume-learning-copy">
+        <p class="resume-label">In progress</p>
+        <h2>${_esc(resume.title)}</h2>
+        <p>${_esc([resume.author, progress > 0 ? progress + '% complete' : 'No progress logged'].filter(Boolean).join(' · '))}</p>
+      </div>
+      <button type="button" class="btn btn-primary" id="resume-learning-btn">Resume</button>
+    </section>` : '';
+    shelfEl.innerHTML = resumeCard + '<div class="shelf-wrap">' + shelves.map((row, si) => {
       const spines = row.map((item, i) => {
         const { height, width, bg, fg } = spineSize(item, si * PER_SHELF + i);
         const wishCls = !item.owned ? ' wishlist-spine' : '';
@@ -1008,6 +1050,11 @@
       </div>`;
     }).join('') + `</div>`;
 
+    const resumeButton = document.getElementById('resume-learning-btn');
+    if (resumeButton) resumeButton.onclick = () => {
+      openDetail(resume.id);
+      document.querySelector('#detail-content .detail-title')?.focus();
+    };
     shelfEl.querySelectorAll('.book-spine').forEach(el => {
       el.addEventListener('click', () => shelfClickSpine(el.dataset.spineId, el));
     });
@@ -1047,9 +1094,10 @@
     // Navigate here from Cmd+K or Graph Hub
     window.addEventListener('message', e => {
       if (e.origin !== window.location.origin) return;
-      if (e.data?.type === 'hub-highlight' && e.data.id) {
-        const it = data.items.find(x => x.id === e.data.id);
-        if (it) { activeId = it.id; renderList(); renderDetail(); }
+      const id = e.data?.itemId || e.data?.id;
+      if (e.data?.type === 'hub-highlight' && id) {
+        const it = data.items.find(x => x.id === id);
+        if (it) openDetail(it.id);
       }
     });
     HubBootstrap.start('learning-hub');

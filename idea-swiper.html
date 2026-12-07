@@ -166,6 +166,7 @@
     <div class="canvas-body" id="canvas-body">
       <!-- SVG layer lives here, OUTSIDE canvas-world, so it's not double-transformed -->
       <svg id="conn-svg"></svg>
+      <button type="button" class="tool-btn original-idea" id="original-idea-btn" onclick="showOriginalIdea()" hidden>Original idea</button>
       <div id="canvas-world"></div>
       <div class="zoom-controls">
         <button class="zoom-btn" onclick="adjustZoom(0.15)">+</button>
@@ -178,6 +179,15 @@
       </div>
     </div>
   </div>
+
+  <dialog class="idea-original-dialog" id="idea-original-dialog" aria-labelledby="idea-original-title">
+    <div class="idea-original-header">
+      <h2 id="idea-original-title">Original idea</h2>
+      <button type="button" class="tool-btn" onclick="this.closest('dialog').close()">Close</button>
+    </div>
+    <p id="idea-original-text"></p>
+    <button type="button" class="tool-btn" id="idea-show-history" hidden>Show in History</button>
+  </dialog>
 
   <!-- ══ MAIN APP ══ -->
   <header>
@@ -615,7 +625,10 @@ On-demand tutoring market"></textarea>
     <div class="result-item is-${activeTab}" style="display:flex;align-items:flex-start;gap:8px">
       <div class="result-num" style="flex-shrink:0">#${i + 1}</div>
       <div style="flex:1;min-width:0">${esc(idea)}</div>
-      ${showSend ? `<button class="send-to-hub-btn" title="Send to Projects" onclick="openSendModal(${JSON.stringify(idea)})">→ Hub</button>` : ''}
+      ${showSend ? `<div class="idea-result-actions">
+        <button type="button" class="send-to-hub-btn idea-canvas-link" data-idea-index="${i}" data-idea-action="canvas">Idea Canvas →</button>
+        <button type="button" class="send-to-hub-btn" title="Send to Projects" data-idea-index="${i}" data-idea-action="project">→ Hub</button>
+      </div>` : ''}
     </div>`).join('');
     }
 
@@ -672,8 +685,8 @@ On-demand tutoring market"></textarea>
         return;
       }
 
-      /* apply vote filter */
-      const filtered = histFilter === 'all' ? swipeHistory : swipeHistory.filter(r => r.vote === histFilter);
+      const filtered = swipeHistory.map((record, index) => ({ record, index }))
+        .filter(({ record }) => histFilter === 'all' || record.vote === histFilter);
       if (!filtered.length) {
         list.innerHTML = '<div class="hist-empty">No entries matching this filter.</div>';
         return;
@@ -682,14 +695,15 @@ On-demand tutoring market"></textarea>
       /* group by sessionId, most recent session first */
       const sessionMap = new Map();
       /* go newest→oldest so sessions appear in newest-first order */
-      [...filtered].reverse().forEach(r => {
-        if (!sessionMap.has(r.sessionId)) sessionMap.set(r.sessionId, []);
-        sessionMap.get(r.sessionId).push(r);
+      [...filtered].reverse().forEach(entry => {
+        const id = entry.record.sessionId;
+        if (!sessionMap.has(id)) sessionMap.set(id, []);
+        sessionMap.get(id).push(entry);
       });
 
       /* count repeat appearances of each idea across all history */
-      const ideaCount = {};
-      swipeHistory.forEach(r => { ideaCount[r.idea] = (ideaCount[r.idea] || 0) + 1; });
+      const ideaCount = new Map();
+      swipeHistory.forEach(r => ideaCount.set(r.idea, (ideaCount.get(r.idea) || 0) + 1));
 
       const voteLabel = { like: '♥', super: '★', nope: '✕' };
       const fmtDate = ts => {
@@ -705,20 +719,24 @@ On-demand tutoring market"></textarea>
       let sessionNum = 0;
       sessionMap.forEach((records, sid) => {
         sessionNum++;
-        const first = records[0];
+        const first = records[0].record;
         const sessionDate = new Date(first.ts).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
         html += `<div class="hist-session">
       <div class="hist-session-hdr">
         <span>${sessionNum === 1 ? 'Latest session' : 'Session ' + sessionDate}</span>
         <span class="hist-session-count">${records.length} swipe${records.length !== 1 ? 's' : ''}</span>
       </div>`;
-        records.forEach(r => {
-          const repeats = ideaCount[r.idea] > 1 ? `<span class="hist-repeat">${ideaCount[r.idea]}×</span>` : '';
-          html += `<div class="hist-item">
+        records.forEach(({ record: r, index }) => {
+          const count = ideaCount.get(r.idea);
+          const repeats = count > 1 ? `<span class="hist-repeat">${count}×</span>` : '';
+          const canvasLink = r.vote === 'like' || r.vote === 'super'
+            ? `<button type="button" class="send-to-hub-btn idea-canvas-link" data-history-index="${index}">Idea Canvas →</button>` : '';
+          html += `<div class="hist-item" data-history-row="${index}">
         <div class="hist-vote v-${r.vote}">${voteLabel[r.vote]}</div>
         <div class="hist-body">
           <div class="hist-text">${esc(r.idea)}</div>
           <div class="hist-meta"><span>${fmtDate(r.ts)}</span>${repeats}</div>
+          ${canvasLink}
         </div>
       </div>`;
         });
@@ -726,6 +744,21 @@ On-demand tutoring market"></textarea>
       });
       list.innerHTML = html;
     }
+
+    document.getElementById('results-list').addEventListener('click', e => {
+      const historyButton = e.target.closest('[data-history-index]');
+      if (historyButton) {
+        const record = swipeHistory[Number(historyButton.dataset.historyIndex)];
+        if (record) openCanvas(record.idea, record.vote);
+        return;
+      }
+      const resultButton = e.target.closest('[data-idea-action]');
+      if (!resultButton) return;
+      const idea = results[activeTab]?.[Number(resultButton.dataset.ideaIndex)];
+      if (!idea) return;
+      if (resultButton.dataset.ideaAction === 'canvas') openCanvas(idea, activeTab);
+      else openSendModal(idea);
+    });
 
     function updateCounters() {
       document.getElementById('cnt-like').textContent = results.like.length + ' liked';
@@ -750,7 +783,7 @@ On-demand tutoring market"></textarea>
     }
 
     document.addEventListener('keydown', e => {
-      if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT' || e.target.classList.contains('cluster-label')) return;
+      if (document.getElementById('idea-original-dialog').open || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT' || e.target.classList.contains('cluster-label')) return;
       const canvasOpen = !document.getElementById('canvas-overlay').classList.contains('hidden');
       const tournamentOpen = !document.getElementById('tournament-overlay').classList.contains('hidden');
       const teamOpen = !document.getElementById('team-overlay').classList.contains('hidden');
@@ -1097,13 +1130,59 @@ On-demand tutoring market"></textarea>
       } catch (e) { }
     }
 
-    function openCanvas() {
+    function openCanvas(idea, vote) {
       loadCanvasState();
       document.getElementById('canvas-overlay').classList.remove('hidden');
-      syncCanvasNotes();
+      if (typeof idea === 'string' && (vote === 'like' || vote === 'super')) {
+        const body = document.getElementById('canvas-body');
+        const centerX = body.clientWidth / 2 / zoom;
+        const centerY = body.clientHeight / 2 / zoom;
+        let note = canvasNotes.find(n => n.text === idea);
+        if (!note) {
+          note = createIdeaNote(idea, vote, centerX - panX - 75, centerY - panY - 40);
+          canvasNotes.push(note);
+        }
+        deselectAll();
+        setCanvasTool('select');
+        selectedNote = note.id;
+        panX = centerX - note.x - 75;
+        panY = centerY - note.y - 40;
+        saveCanvasState();
+      } else {
+        syncCanvasNotes();
+      }
       applyTransform();
       renderCanvas();
+      if (selectedNote) document.getElementById('original-idea-btn').focus({ preventScroll: true });
       if (!canvasPanSetupDone) { setupCanvasPan(); canvasPanSetupDone = true; }
+    }
+
+    function createIdeaNote(text, type, x, y) {
+      return { id: 'n' + Date.now() + Math.random().toString(36).slice(2, 6), text, type, x, y };
+    }
+
+    function updateOriginalIdeaButton() {
+      document.getElementById('original-idea-btn').hidden = !selectedNote;
+    }
+
+    function showOriginalIdea() {
+      const note = canvasNotes.find(n => n.id === selectedNote);
+      if (!note) return;
+      const dialog = document.getElementById('idea-original-dialog');
+      const historyButton = document.getElementById('idea-show-history');
+      const index = swipeHistory.findLastIndex(r => r.idea === note.text && (r.vote === 'like' || r.vote === 'super'));
+      document.getElementById('idea-original-text').textContent = note.text;
+      historyButton.hidden = index < 0;
+      historyButton.onclick = () => {
+        dialog.close();
+        closeCanvas();
+        switchTab('history');
+        setHistFilter('all');
+        const row = document.querySelector('[data-history-row="' + index + '"]');
+        row?.scrollIntoView({ block: 'nearest' });
+        row?.querySelector('button')?.focus({ preventScroll: true });
+      };
+      dialog.showModal();
     }
 
     function closeCanvas() {
@@ -1124,15 +1203,10 @@ On-demand tutoring market"></textarea>
 
       pool.forEach(text => {
         if (existingTexts.has(text)) return;
-        const id = 'n' + Date.now() + Math.random().toString(36).slice(2, 6);
         const angle = Math.random() * Math.PI * 2;
         const radius = 100 + Math.random() * 180;
-        canvasNotes.push({
-          id, text,
-          type: superSet.has(text) ? 'super' : 'like',
-          x: cx + Math.cos(angle) * radius,
-          y: cy + Math.sin(angle) * radius,
-        });
+        canvasNotes.push(createIdeaNote(text, superSet.has(text) ? 'super' : 'like',
+          cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius));
       });
       saveCanvasState();
       renderCanvas();
@@ -1170,6 +1244,7 @@ On-demand tutoring market"></textarea>
 
     function deselectAll() {
       selectedNote = null; selectedConn = null;
+      updateOriginalIdeaButton();
       document.querySelectorAll('.sticky').forEach(el => el.classList.remove('selected', 'connecting-source'));
       document.querySelectorAll('.conn-line').forEach(el => el.classList.remove('selected'));
     }
@@ -1224,6 +1299,15 @@ On-demand tutoring market"></textarea>
       canvasNotes.forEach(note => {
         const el = document.createElement('div');
         el.className = `sticky note-${note.type}`;
+        el.tabIndex = 0;
+        el.setAttribute('role', 'button');
+        el.setAttribute('aria-label', note.text);
+        el.onkeydown = e => {
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+          e.preventDefault();
+          onNoteClick(note.id);
+          if (canvasTool === 'select') document.getElementById('original-idea-btn').focus();
+        };
         el.dataset.id = note.id;
         el.style.left = note.x + 'px';
         el.style.top = note.y + 'px';
@@ -1242,6 +1326,7 @@ On-demand tutoring market"></textarea>
         world.appendChild(el);
       });
 
+      updateOriginalIdeaButton();
       updateMinimap();
     }
 
@@ -1300,6 +1385,7 @@ On-demand tutoring market"></textarea>
       }
       deselectAll();
       selectedNote = id;
+      updateOriginalIdeaButton();
       document.querySelector(`.sticky[data-id="${id}"]`)?.classList.add('selected');
     }
 

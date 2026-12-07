@@ -56,6 +56,10 @@
     /* ── Hero ── */
     .hero { display: grid; grid-template-columns: 1fr 340px; gap: 28px; align-items: start; margin-bottom: 26px; }
     .hero h1 { font: 600 34px/1.15 var(--font-display); margin: 10px 0 12px; letter-spacing: -.3px; }
+    .reading-lead { max-width: 70ch; margin: 0 0 12px; color: var(--text2); font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
+    .reading-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .reading-tools > summary { cursor: pointer; color: var(--text2); font-size: 12px; }
+    .reading-tools[open] > summary { margin-bottom: 7px; }
     .hero .facts { font-family: var(--font-mono); font-size: 11.5px; color: var(--text3); }
     .hero .plan { margin-top: 14px; padding: 12px 14px; border-left: 3px solid var(--accent); background: var(--accent-dim); border-radius: 0 var(--r-sm) var(--r-sm) 0; font-size: 13.5px; line-height: 1.55; }
     .hero .plan b { font-weight: 700; }
@@ -361,11 +365,11 @@
     <div class="page hidden" id="place-brief"></div>
     <div class="page hidden" id="place-mine"></div>
   </main>
-  <dialog id="comment-dialog" class="comment-dialog">
+  <dialog id="comment-dialog" class="comment-dialog" aria-labelledby="comment-title">
     <form id="comment-form" class="comment-form" method="dialog">
-      <div><div class="mono">Tell it naturally</div><h2>Add a comment</h2></div>
+      <h2 id="comment-title">Add a comment</h2>
       <p id="comment-about">For the next reading. Silence is fine too.</p>
-      <textarea id="comment-text" maxlength="2000" placeholder="This matters to me… This is not related… Look into…" required></textarea>
+      <textarea id="comment-text" aria-label="Comment" aria-describedby="comment-about" maxlength="2000" placeholder="This matters to me… This is not related… Look into…" required></textarea>
       <div class="row"><button class="btn btn-ghost btn-s" value="cancel" type="button" data-comment-cancel>Cancel</button><button class="btn btn-primary btn-s" value="save" type="submit">Add comment</button></div>
     </form>
   </dialog>
@@ -523,6 +527,7 @@
       return note;
     }
     function openComment(kind, ref, title) {
+      if (commentContext?.kind !== kind || commentContext?.ref !== ref) document.getElementById('comment-text').value = '';
       commentContext = title ? { kind, ref, title } : null;
       document.getElementById('comment-about').textContent = title ? `About “${title}”. Claude reads this with the next reading.` : 'For the next reading. Silence is fine too.';
       const dialog = document.getElementById('comment-dialog');
@@ -822,7 +827,7 @@
         <h3>${esc(move.title)}</h3>
         ${move.firstStep ? `<div class="step"><b>First step.</b> ${esc(move.firstStep)}</div>` : ''}
         ${details ? `<details><summary>Why, sources${move.draft ? ', draft' : ''}</summary>${details}</details>` : ''}
-        <div class="taps">${taken ? '<span class="chip-p">Taken forward</span>' : btn('take-forward', '→ Take forward')}<button class="reason" type="button" data-comment-kind="move" data-comment-ref="${esc(reading.requestId + ':' + index)}" data-comment-title="${esc(move.title)}">💬 Comment</button></div>
+        <div class="taps">${taken ? '<span class="chip-p" tabindex="-1" data-taken-status>Taken forward</span>' : btn('take-forward', '→ Take forward')}<button class="reason" type="button" data-comment-kind="move" data-comment-ref="${esc(reading.requestId + ':' + index)}" data-comment-title="${esc(move.title)}">💬 Comment</button></div>
       </div>`;
     }
 
@@ -978,6 +983,11 @@
       const view = document.getElementById('place-radar');
       const reading = current();
       if (!reading) { view.innerHTML = emptyPage(); wire(view); return; }
+      const openDoors = view.dataset.readingId === reading.requestId
+        ? new Set([...view.querySelectorAll('.reading-door[open]')].map(door => door.dataset.readingDoor))
+        : new Set();
+      const toolsOpen = view.dataset.readingId === reading.requestId && !!view.querySelector('.reading-tools[open]');
+      view.dataset.readingId = reading.requestId;
       const day = dayOf(reading);
       const lead = reading.insights[0];
       const pulse = projectCounts(reading);
@@ -988,15 +998,23 @@
           <div>
             <div class="mono">Week ${isoWeek(day)} · ${esc(day)}</div>
             <h1>${esc(lead ? lead.headline : 'A reading without insights')}</h1>
+            ${lead?.summary ? `<p class="reading-lead">${esc(lead.summary)}</p>` : ''}
             <div class="facts">Claude read ${reading.evidenceCount || '—'} sources · ${reading.insights.length} insights · ${reading.directions.length} optional actions</div>
             ${reading.weekPlan ? `<div class="plan"><b>This week.</b> ${esc(reading.weekPlan)}</div>` : ''}
+            <div class="reading-actions">
+              <button type="button" class="btn btn-ghost btn-s" data-comment-kind="reading" data-comment-ref="${esc(reading.requestId)}" data-comment-title="${esc('Reading of ' + day)}">Comment on this reading</button>
+              ${reading.directions.length ? '<button type="button" class="btn btn-ghost btn-s" data-go="reading-moves">Possible actions</button>' : ''}
+            </div>
           </div>
           <div class="card side">
             <div class="when"><span class="dot${folder ? '' : ' off'}"></span>Reading of ${esc(HubUtils.relativeAge ? (reading.createdAt ? HubUtils.relativeAge(reading.createdAt) : day) : day)}</div>
             <div class="sub">${esc(reading.reviewer)}${reading.missing ? ` · ${reading.missing} citation${reading.missing > 1 ? 's' : ''} without a known source left out` : ''}${reading.hasRequest ? '' : ' · request file not found, so sources are missing'}</div>
-            <div class="sub">${needsPermission ? 'The linked folder needs one click to read again.' : folder ? 'Folder linked. New readings come in when you open this page.' : 'No folder linked. Import files by hand, or link the folder.'}</div>
             ${data.readings.length > 1 ? `<select id="pick-reading" aria-label="Reading">${data.readings.map((r, i) => `<option value="${i}"${i === shownIndex ? ' selected' : ''}>Reading of ${esc(dayOf(r))}</option>`).join('')}</select>` : ''}
-            <div class="row">${folderButtons()}</div>
+            <details class="reading-tools"${toolsOpen ? ' open' : ''}>
+              <summary>Reading files</summary>
+              <div class="sub">${needsPermission ? 'Reconnect the folder to read new files.' : folder ? 'Folder linked. New readings appear when you open Signals.' : 'Import files or link the reading folder.'}</div>
+              <div class="row">${folderButtons()}</div>
+            </details>
           </div>
         </section>
         ${readingFrame(reading)}${readingDoors(reading)}${featuredReading(reading)}
@@ -1015,7 +1033,7 @@
           <div class="col">
             ${readingSignalPanel(reading)}
             ${stillOpen(reading)}
-            <div class="panel card">${section('Possible actions', 'optional · Take forward only when useful')}
+            <div class="panel card" id="reading-moves" tabindex="-1">${section('Possible actions', 'Take forward adds the action to Prove')}
               ${reading.directions.length ? reading.directions.map((m, i) => moveCard(reading, m, i)).join('') : '<p class="hint">No moves this time.</p>'}
             </div>
             ${horizon.length ? `<div class="panel card">${section('On the horizon', 'fits none of your projects')}${horizon.map(([m, i]) => `<div class="horizon-item" data-go="move-${i}">${esc(m.title)}</div>`).join('')}</div>` : ''}
@@ -1034,6 +1052,7 @@
             ${sources(reading, x.citations)}
           </div>`).join('')}</div>
         </section>`;
+      view.querySelectorAll('.reading-door').forEach(door => { door.open = openDoors.has(door.dataset.readingDoor); });
       wire(view, reading);
       const pick = view.querySelector('#pick-reading');
       if (pick) pick.onchange = () => { shownIndex = Number(pick.value); render(); };
@@ -1432,7 +1451,12 @@
       });
       if (!reading) return;
       view.querySelectorAll('[data-tap]').forEach((b) => {
-        b.onclick = () => tap(reading.requestId, Number(b.dataset.i), b.dataset.tap, b.dataset.reason || '');
+        b.onclick = () => {
+          const index = Number(b.dataset.i);
+          const moveId = 'move-' + index;
+          tap(reading.requestId, index, b.dataset.tap, b.dataset.reason || '');
+          document.getElementById(moveId)?.querySelector('[data-taken-status]')?.focus({ preventScroll: true });
+        };
       });
       view.querySelectorAll('[data-comment-kind]').forEach((b) => {
         b.onclick = () => openComment(b.dataset.commentKind, b.dataset.commentRef, b.dataset.commentTitle);
@@ -1450,6 +1474,8 @@
         el.addEventListener('click', () => {
           const target = document.getElementById(el.getAttribute('data-go'));
           if (!target) return;
+          target.tabIndex = -1;
+          target.focus({ preventScroll: true });
           target.scrollIntoView({ behavior: 'smooth', block: 'center' });
           target.classList.add('flash');
           setTimeout(() => target.classList.remove('flash'), 1400);

@@ -114,9 +114,9 @@
     .lh-mood-btn { width: 36px; height: 36px; border-radius: 8px; border: 2px solid transparent; background: var(--surface2); cursor: pointer; font-size: 18px; display: flex; align-items: center; justify-content: center; transition: all 0.12s; }
     .lh-mood-btn:hover { background: var(--surface3, var(--surface2)); transform: scale(1.1); }
     .lh-mood-btn.active { border-color: var(--accent); background: var(--accent-dim); }
-    .lh-editor-body { flex: 1; padding: 18px 24px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+    .lh-editor-body { flex: 1; padding: 18px 24px; display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; }
     .lh-editor-prompt { font-size: 12px; color: var(--text3); font-style: italic; }
-    .lh-log-textarea { flex: 1; background: transparent; border: 1px solid var(--border); border-radius: var(--r); padding: 14px 16px; color: var(--text); font-family: var(--font-mono); font-size: 13px; line-height: 1.7; resize: none; outline: none; transition: border-color 0.15s; }
+    .lh-log-textarea { flex: 1 0 min(220px, 35vh); min-height: min(220px, 35vh); background: transparent; border: 1px solid var(--border); border-radius: var(--r); padding: 14px 16px; color: var(--text); font-family: var(--font-mono); font-size: 13px; line-height: 1.7; resize: none; outline: none; transition: border-color 0.15s; }
     .lh-log-textarea:focus { border-color: var(--accent); }
     .lh-log-textarea::placeholder { color: var(--text3); }
     .lh-bullet-focus-row { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
@@ -353,10 +353,16 @@
     .cap-link li .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .cap-link li .s { font-size: 10.5px; color: var(--text3); white-space: nowrap; }
     /* P194: Tiny Rituals — optional gestures, never a streak or checklist. */
-    .tiny-rituals { padding: 10px 18px; border-bottom: 1px solid var(--border); background: var(--surface2); }
-    .tr-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
-    .tr-title { font-family: var(--font-display); font-size: 12px; font-weight: 700; color: var(--text2); }
-    .tr-note { color: var(--text3); font-size: 10px; }
+    .journal-extra {
+      flex-shrink: 0;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: var(--r-sm);
+      background: var(--surface2);
+    }
+    .journal-extra > summary { cursor: pointer; color: var(--text2); font-size: 12px; }
+    .journal-extra[open] > summary { margin-bottom: 8px; }
+    .journal-prompt-fields { display: grid; gap: 8px; }
     .tr-actions { display: flex; gap: 6px; flex-wrap: wrap; }
     .tr-btn { border: 1px solid var(--border); border-radius: 999px; padding: 5px 10px; background: var(--surface); color: var(--text3); cursor: pointer; font-size: 11px; }
     .tr-btn:hover { border-color: var(--accent-glow); color: var(--text); }
@@ -442,30 +448,35 @@
               <button class="lh-mood-btn" data-mood="5" title="Amazing" onclick="lhSetMood(5)">🔥</button>
             </div>
           </div>
-          <div class="tiny-rituals" id="tiny-rituals">
-            <div class="tr-head"><span class="tr-title">Tiny rituals</span><span class="tr-note">Optional gestures. Missing one means nothing.</span></div>
-            <div class="tr-actions">
-              <button class="tr-btn" type="button" data-ritual="lanternAt" onclick="lhToggleRitual('lanternAt')">🏮 Light a lantern</button>
-              <button class="tr-btn" type="button" data-ritual="pebbleAt" onclick="lhToggleRitual('pebbleAt')">● Leave a pebble</button>
-              <button class="tr-btn" type="button" data-ritual="gateAt" onclick="lhToggleRitual('gateAt')">⛩ Close the gate</button>
-            </div>
-          </div>
           <div class="lh-editor-body">
-            <div class="lh-editor-prompt" id="lh-editor-prompt">What happened today? What did you learn? What are you grateful for?</div>
-            <div class="lh-bullet-focus-row">
-              <span class="lh-bf-label">Today's mode:</span>
-              <button class="lh-bf-chip" data-bf="notes" onclick="lhSetBulletFocus('notes')">📓 Journal</button>
-              <button class="lh-bf-chip" data-bf="tasks" onclick="lhSetBulletFocus('tasks')">✅ Tasks</button>
-              <button class="lh-bf-chip" data-bf="events" onclick="lhSetBulletFocus('events')">📅 Events</button>
-            </div>
-            <textarea class="lh-log-textarea" id="lh-log-textarea" placeholder="Start writing…" oninput="lhOnEdit()"></textarea>
+            <textarea class="lh-log-textarea" id="lh-log-textarea" aria-label="Journal entry" placeholder="Start writing…" oninput="lhOnEdit()"></textarea>
             <div class="cap-link" id="lh-captures" hidden></div>
-            <div class="lh-learning-section">
-              <div class="lh-learning-label">🔬 What did I learn today? <span class="lh-learning-hint">(Feynman: explain it simply)</span></div>
-              <textarea class="lh-learning-textarea" id="lh-learning-textarea" rows="3"
-                placeholder="Explain the core insight as if teaching someone new. Avoid jargon — use a concrete analogy."
-                oninput="lhOnLearningEdit()"></textarea>
-            </div>
+            <details class="journal-extra">
+              <summary>Writing prompts</summary>
+              <div class="journal-prompt-fields">
+                <div class="lh-editor-prompt" id="lh-editor-prompt">What happened today? What did you learn? What are you grateful for?</div>
+                <div class="lh-bullet-focus-row">
+                  <span class="lh-bf-label">Today's mode:</span>
+                  <button class="lh-bf-chip" data-bf="notes" onclick="lhSetBulletFocus('notes')">📓 Journal</button>
+                  <button class="lh-bf-chip" data-bf="tasks" onclick="lhSetBulletFocus('tasks')">✅ Tasks</button>
+                  <button class="lh-bf-chip" data-bf="events" onclick="lhSetBulletFocus('events')">📅 Events</button>
+                </div>
+                <div class="lh-learning-section">
+                  <div class="lh-learning-label">🔬 What did I learn today? <span class="lh-learning-hint">(Feynman: explain it simply)</span></div>
+                  <textarea class="lh-learning-textarea" id="lh-learning-textarea" rows="3"
+                    placeholder="Explain the core insight as if teaching someone new. Avoid jargon — use a concrete analogy."
+                    oninput="lhOnLearningEdit()"></textarea>
+                </div>
+              </div>
+            </details>
+            <details class="journal-extra" id="tiny-rituals" hidden>
+              <summary>Tiny rituals</summary>
+              <div class="tr-actions">
+                <button class="tr-btn" type="button" data-ritual="lanternAt" onclick="lhToggleRitual('lanternAt')">🏮 Light a lantern</button>
+                <button class="tr-btn" type="button" data-ritual="pebbleAt" onclick="lhToggleRitual('pebbleAt')">● Leave a pebble</button>
+                <button class="tr-btn" type="button" data-ritual="gateAt" onclick="lhToggleRitual('gateAt')">⛩ Close the gate</button>
+              </div>
+            </details>
           </div>
           <div class="lh-save-bar">
             <div class="lh-save-status" id="lh-save-status"></div>
@@ -882,7 +893,12 @@
     if (!wrap) return;
     wrap.hidden = lhActiveDate !== lhTodayStr();
     const rituals = (lhData.entries[lhActiveDate] || {}).rituals || {};
-    wrap.querySelectorAll('[data-ritual]').forEach(button => button.classList.toggle('active', Boolean(rituals[button.dataset.ritual])));
+    if (wrap.hidden) wrap.open = false;
+    wrap.querySelectorAll('[data-ritual]').forEach(button => {
+      const active = Boolean(rituals[button.dataset.ritual]);
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
   }
 
   function lhToggleRitual(key) {
