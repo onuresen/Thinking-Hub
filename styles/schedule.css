@@ -447,6 +447,8 @@
     .cal-pill.layer-observance { background:transparent !important; border-style:dotted !important; }
     .cal-pill.layer-goal { background:transparent !important; border-style:dashed !important; font-weight:700; }
     .cal-pill.layer-focus { opacity:.82; }
+    .cal-pill.layer-personal, .wg-block.layer-personal { border-left: 3px solid currentColor !important; }
+    .wg-block.layer-goal { font-weight: 700; }
     .wg-block.layer-observance, .wg-block.layer-goal { background:var(--surface2) !important; border-style:dashed; }
 
     .cal-pill.meeting {
@@ -466,11 +468,47 @@
     }
 
     .cal-more {
-      font-size: 10px;
-      color: var(--text3);
+      font: 10px var(--font-mono);
+      align-self: flex-start;
+      color: var(--text2);
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--r-sm);
       padding: 1px 4px;
-      font-family: var(--font-mono);
+      cursor: pointer;
     }
+    .cal-more:hover { color: var(--accent); }
+    .wg-block.wg-group {
+      inset-inline: 0;
+      width: 100%;
+      color: var(--text);
+      background: var(--surface2);
+      border-color: var(--border2);
+    }
+    .schedule-group {
+      width: min(460px, calc(100% - 24px));
+      max-height: calc(100dvh - 32px);
+      margin: auto;
+      padding: 0;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border2);
+      border-radius: var(--r);
+    }
+    .schedule-group::backdrop { background: var(--overlay, rgba(0, 0, 0, 0.5)); }
+    .schedule-group[open] { display: flex; flex-direction: column; }
+    .schedule-group-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .schedule-group-head h2 { font-size: 16px; margin: 0; }
+    .schedule-group-entries { display: grid; gap: 6px; padding: 12px; overflow: auto; }
+    .schedule-group-entry { display: grid; gap: 3px; text-align: left; overflow-wrap: anywhere; }
+    .schedule-group-entry span { color: var(--text3); font-size: 11px; }
 
     /* ── Week hourly grid ─────────────────────────────────────────── */
     .cal-week-header.week-mode {

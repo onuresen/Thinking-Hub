@@ -466,6 +466,22 @@
       margin-bottom: 8px;
     }
 
+    .today-shortcuts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .today-shortcut {
+      display: grid;
+      gap: 3px;
+      min-width: 0;
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+    .today-shortcut > span { color: var(--text3); font-size: 11px; }
+    .today-shortcut > strong { color: var(--text); }
+
     .status-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));

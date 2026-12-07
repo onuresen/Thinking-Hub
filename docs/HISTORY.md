@@ -4,6 +4,13 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### ~~Priority 205 — Daily work and quick capture~~ ✓ Done `[group: work]`
+Home opens the last project or one with work underway, the next meeting occurrence, and the existing quick-capture field. Schedule groups crowded week slots and opens the full list of entries when a month cell overflows. Meetings adds direct links to notes, decisions, and open actions for the selected occurrence. Capture fits narrow screens and previews the chosen promotion destination before writing.
+
+**Verified:** Chromium at 320, 390 and 1440 px for Home shortcuts, recurring meeting navigation and note preservation, Schedule month and week groups, and Capture review and promotion. Smoke, flows and Vault Bridge pass.
+
+**Files:** `index.html`, `schedule.html`, `meetings-hub.html`, `capture-hub.html`, related styles, `sw.js`, `tests/flows.js`
+
 ### ~~Priority 204 — Project detail layout~~ ✓ Done `[group: projects]`
 Project descriptions and board links use the width below the title. A labeled Actions menu holds the project commands, with Close beside it. Long descriptions open on demand and scroll within a bounded area so the project sections stay reachable. The panel docks on wide screens, overlays the project list on narrower desktops, and fills the Projects viewport on phones.
 

@@ -683,7 +683,8 @@
       frame.onload = () => {
         loadBar.classList.remove('active');
         if (_pendingHighlight) {
-          frame.contentWindow.postMessage({ type: 'hub-highlight', itemId: _pendingHighlight }, window.location.origin || '*');
+          const target = typeof _pendingHighlight === 'object' ? _pendingHighlight : { itemId: _pendingHighlight };
+          frame.contentWindow.postMessage({ type: 'hub-highlight', ...target }, window.location.origin || '*');
           _pendingHighlight = null;
         }
         // Sync theme into iframe — set attribute AND notify tool so JS-rendered
@@ -756,9 +757,9 @@
       if (!e.data) return;
       if (e.origin !== window.location.origin) return;
       if (e.data.type === 'hub-navigate') {
-        const { tool, itemId } = e.data;
+        const { tool, itemId, occurrenceDate } = e.data;
         if (!tool) return;
-        _pendingHighlight = itemId || null;
+        _pendingHighlight = itemId ? { itemId, occurrenceDate } : null;
         openApp(tool);
       }
       if (e.data.type === 'hub-first-project') {
@@ -769,7 +770,9 @@
         }
       }
       if (e.data.type === 'hub-project-active') {
-        updateProjectContextPanel(e.data.project || null);
+        const project = e.data.project;
+        if (project?.id) saveSession({ lastProjectId: project.id });
+        updateProjectContextPanel(project || null);
       }
       if (e.data.type === 'hub-open-vault-bridge') {
         openVaultReview();
@@ -1962,10 +1965,63 @@
       }
     }
 
+    function buildTodayShortcuts(today) {
+      const row = document.createElement('div');
+      row.className = 'today-shortcuts';
+
+      function add(label, text, onClick) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-ghost today-shortcut';
+        const caption = document.createElement('span');
+        caption.textContent = label;
+        const value = document.createElement('strong');
+        value.textContent = text;
+        button.append(caption, value);
+        button.onclick = onClick;
+        row.appendChild(button);
+      }
+
+      const lastId = loadSession().lastProjectId;
+      const projectData = HubStorage.get('project-hub-v1')?.projects;
+      const projects = Array.isArray(projectData) ? projectData.filter(p =>
+        !p.archived && !p._captureInbox && !/^(done|closed|completed|complete|cancelled|archived)$/i.test(p.status || '')) : [];
+      const project = projects.find(p => p.id === lastId)
+        || projects.find(p => (p.tasks || []).some(t => t.status === 'inprogress' && !t.done && !t.archived));
+      add(project ? 'Resume project' : 'Projects', project ? project.name || 'Untitled project' : 'Browse projects',
+        () => pulseNav('project-hub', project?.id));
+
+      const now = new Date();
+      const minutes = now.getHours() * 60 + now.getMinutes();
+      const meetingData = HubStorage.get('meetings-hub-v1')?.meetings;
+      const meetings = Array.isArray(meetingData) ? meetingData : [];
+      const next = meetings.filter(m => !m.archived).flatMap(m => {
+        const dates = m.recurring ? m.occurrenceDates || [] : [m];
+        return dates.map(occ => ({ ...occ, date: (occ.date || '').slice(0, 10) })).filter(({ date, time, durationMins }) => {
+          if (!date || date < today) return false;
+          if (date > today || !time) return true;
+          const [hours, mins] = time.split(':').map(Number);
+          return hours * 60 + mins + (Number(durationMins) || 30) > minutes;
+        }).map(({ date, time }) => ({ id: m.id, title: m.title, date, time }));
+      }).sort((a, b) => a.date.localeCompare(b.date) || (a.time || '99').localeCompare(b.time || '99'))[0];
+      if (next) {
+        const dateLabel = next.date === today ? 'Today' : new Date(next.date + 'T00:00:00').toLocaleDateString([], { month: 'short', day: 'numeric' });
+        const when = [dateLabel, next.time].filter(Boolean).join(' · ');
+        add('Next meeting · ' + when, next.title || 'Untitled meeting',
+          () => pulseNav('meetings-hub', { itemId: next.id, occurrenceDate: next.date }));
+      } else {
+        add('Meetings', 'Open meetings', () => openApp('meetings-hub'));
+      }
+
+      add('Capture', 'Write a thought', () => document.querySelector('#home-write [data-to="capture"]').click());
+      return row;
+    }
+
     function buildTodayView() {
       const container = document.getElementById('today-view');
       if (!container) return;
       const todayStr = HubUtils.todayLocal();
+      const shortcuts = buildTodayShortcuts(todayStr);
       const sections = [];
 
       try {
@@ -1985,7 +2041,7 @@
 
       try {
         const mh = JSON.parse(localStorage.getItem('meetings-hub-v1') || '{}');
-        const todayMeetings = (mh.meetings || []).filter(m => mhOccursOn(m, todayStr)).map(m => {
+        const todayMeetings = (mh.meetings || []).filter(m => !m.archived && mhOccursOn(m, todayStr)).map(m => {
           if (!m.recurring) return m;
           const occ = (m.occurrenceDates || []).find(o => o.date === todayStr);
           return { ...m, time: occ ? occ.time : m.time, durationMins: occ ? occ.durationMins : m.durationMins };
@@ -2029,6 +2085,7 @@
           <div style="font-weight:600;color:var(--text2)">You're all clear for today.</div>
           <div style="font-size:12px">Nothing in progress or due, no meetings, no open questions.</div>
         </div>`;
+        container.prepend(shortcuts);
         return;
       }
 
@@ -2117,8 +2174,7 @@
         grid.appendChild(card);
       });
 
-      container.innerHTML = '';
-      container.appendChild(grid);
+      container.replaceChildren(shortcuts, grid);
     }
 
     function _buildTodayCard(icon, title, count, body, more, toolId, urgent) {

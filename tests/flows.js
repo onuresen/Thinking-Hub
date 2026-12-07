@@ -797,12 +797,21 @@ function startServer() {
     await click(card('c3').locator('.ic-act', { hasText: 'Done' }));
     await click(card('c5').locator('.ic-act', { hasText: 'Keep' }));
     await click(card('c1').locator('.ic-act', { hasText: 'Promote' }));
-    const projectsInMenu = await page.evaluate(() => [...document.querySelectorAll('.pm-opt')].map((o) => o.textContent.trim()));
+    const projectsInMenu = await page.locator('.pm-opt[data-target^="project:"]').evaluateAll(options => options.map(option => option.dataset.target));
     await click(page.locator('.pm-opt', { hasText: 'CDI' }));
+    const preview = await page.evaluate(() => ({
+      destination: document.querySelector('.pm-destination').textContent,
+      stillInInbox: HubStorage.get('capture-hub-v1').inbox.some(item => item.id === 'c1'),
+      noTask: !HubStorage.get('project-hub-v1').projects.some(p => p.tasks.some(t => t.title === 'Update Digital Census with the feedback')),
+    }));
+    check('flow15: selecting a promotion destination previews it without writing', /Projects · CDI · New task/.test(preview.destination) && preview.stillInInbox && preview.noTask, JSON.stringify(preview));
+    await click(page.locator('#pm-promote'));
     await click(card('c2').locator('.ic-act', { hasText: 'Promote' }));
     await click(page.locator('.pm-opt', { hasText: 'Signal' }));
+    await click(page.locator('#pm-promote'));
     await click(card('c4').locator('.ic-act', { hasText: 'Promote' }));
     await click(page.locator('.pm-opt', { hasText: "Today's journal" }));
+    await click(page.locator('#pm-promote'));
     const r = await page.evaluate(() => {
       const cap = HubStorage.get('capture-hub-v1');
       const today = HubUtils.todayLocal();
@@ -815,7 +824,7 @@ function startServer() {
         badge: document.getElementById('inbox-badge').textContent, keptHead: !!document.querySelector('.ic-kept-head'),
       };
     });
-    check('flow15: Promote lists only active projects, no new project is made', projectsInMenu.some((x) => x.startsWith('✓ CDI')) && !projectsInMenu.some((x) => x.includes('Old')) && r.projects === 2, JSON.stringify(projectsInMenu));
+    check('flow15: Promote lists only active projects, no new project is made', JSON.stringify(projectsInMenu) === JSON.stringify(['project:p1']) && r.projects === 2, JSON.stringify(projectsInMenu));
     check('flow15: Promote to a project adds a stamped task there', JSON.stringify(r.tasks) === JSON.stringify([['Update Digital Census with the feedback', true]]), JSON.stringify(r.tasks));
     check('flow15: Promote to Signal and to the journal', r.signal === 'Geometry generation readiness as its own theme' && /^• \d\d:\d\d Good talk on IDS today$/.test(r.journal), r.journal);
     check('flow15: Done and Keep; the badge counts only waiting items', JSON.stringify(r.inbox) === JSON.stringify([['c5', true]]) && r.badge === '' && r.keptHead, JSON.stringify(r));

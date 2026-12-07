@@ -172,6 +172,14 @@
     </div>
   </div>
 
+  <dialog class="schedule-group" id="schedule-group" aria-labelledby="schedule-group-title">
+    <div class="schedule-group-head">
+      <h2 id="schedule-group-title"></h2>
+      <button type="button" class="btn btn-ghost" onclick="this.closest('dialog').close()">Close</button>
+    </div>
+    <div class="schedule-group-entries" id="schedule-group-entries"></div>
+  </dialog>
+
   <!-- Toast -->
   <div class="sch-toast" id="sch-toast"></div>
 
@@ -313,6 +321,7 @@
     // State
     // ═══════════════════════════════════════════════════════════════
     let state;
+    const calendarGroups = [];
     let ui = {
       activeView: 'calendar',
       calYear: new Date().getFullYear(),
@@ -366,7 +375,7 @@
     function renderLayerToggle() {
       const host = document.getElementById('sch-layer-toggle');
       host.innerHTML = Object.entries(LAYERS).map(([key, def]) =>
-        `<button class="sch-layer-btn${ui.visibleLayers.has(key) ? ' active' : ''}" onclick="toggleLayer('${key}')" title="${esc(def.hint)}">${esc(def.label)}</button>`
+        `<button class="sch-layer-btn${ui.visibleLayers.has(key) ? ' active' : ''}" onclick="toggleLayer('${key}')" aria-pressed="${ui.visibleLayers.has(key)}" title="${esc(def.hint)}">${esc(def.label)}</button>`
       ).join('');
     }
 
@@ -398,10 +407,41 @@
     // Calendar
     // ═══════════════════════════════════════════════════════════════
     function renderCalendar() {
+      calendarGroups.length = 0;
       document.getElementById('cal-month-btn').classList.toggle('active', !ui.calWeekMode);
       document.getElementById('cal-week-btn').classList.toggle('active', ui.calWeekMode);
       if (ui.calWeekMode) renderCalWeek();
       else renderCalMonth();
+    }
+
+    function showCalendarGroup(index) {
+      const group = calendarGroups[index];
+      if (!group) return;
+      const dialog = document.getElementById('schedule-group');
+      document.getElementById('schedule-group-title').textContent = isoToDate(group.date)
+        .toLocaleDateString([], { weekday: 'short', month: 'long', day: 'numeric' });
+      const list = document.getElementById('schedule-group-entries');
+      list.replaceChildren(...group.entries.map(({ m, it }) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-ghost schedule-group-entry';
+        const meta = document.createElement('span');
+        const time = m ? m.time : it.start === it.end ? it.startTime : '';
+        const category = m ? 'Commitment · Meeting' : {
+          commitment: 'Commitment', personal: 'Personal', observance: 'Observance', goal: 'Goal line', focus: 'Focus window',
+        }[itemLayer(it)];
+        meta.textContent = [time, category].filter(Boolean).join(' · ');
+        const title = document.createElement('strong');
+        title.textContent = (m || it).title || (m ? 'Meeting' : 'Untitled item');
+        button.append(meta, title);
+        button.onclick = () => {
+          dialog.close();
+          if (m) openMeetingPanel(m.id, group.date);
+          else selectAndEdit(it.id);
+        };
+        return button;
+      }));
+      dialog.showModal();
     }
 
     function getMeetingsByDate() {
@@ -494,6 +534,9 @@
         const remaining = shownLimit - shownMeetings.length;
         const shownItems = remaining > 0 ? dayItems.slice(0, remaining) : [];
         const overflow = total - shownMeetings.length - shownItems.length;
+        const groupIndex = overflow > 0 ? calendarGroups.push({
+          date: iso, entries: [...dayMeetings.map(m => ({ m })), ...dayItems.map(it => ({ it }))],
+        }) - 1 : -1;
 
         const pills = shownItems.map(it => {
           const bg = it.color + '28';
@@ -518,7 +561,7 @@
       </div>
       ${meetingPills}
       ${pills}
-      ${overflow > 0 ? `<span class="cal-more">+${overflow} more</span>` : ''}
+      ${groupIndex >= 0 ? `<button type="button" class="cal-more" onclick="event.stopPropagation(); showCalendarGroup(${groupIndex})">+${overflow} more</button>` : ''}
     </div>`;
       }).join('');
     }
@@ -658,7 +701,7 @@
           if (it.start === it.end && it.start === iso && it.startTime) {
             blocks.push({
               startMin: timeToMinutes(it.startTime),
-              endMin: timeToMinutes(it.endTime || addMinutesToTime(it.startTime, 30)),
+              endMin: it.endTime ? timeToMinutes(it.endTime) : timeToMinutes(it.startTime) + 30,
               type: 'item', it
             });
           }
@@ -670,27 +713,50 @@
           }
         });
 
-        const laneCount = layoutLanes(blocks);
-        const laneW = 100 / laneCount;
-        const blockHtml = blocks.map(b => {
-          const top = Math.max(0, (b.startMin - WG_START_MIN) * WG_PX_PER_MIN);
-          const height = Math.max((b.endMin - b.startMin) * WG_PX_PER_MIN, 16);
-          const left = b.lane * laneW;
-          if (b.type === 'meeting') {
-            const m = b.m;
-            const mc = m.projectId && colors[m.projectId] ? `;--mc:${esc(colors[m.projectId])}` : '';
-            return `<div class="wg-block meeting${iso < TODAY ? ' past' : ''}${height < 36 ? ' short' : ''}" style="top:${top}px;height:${height}px;left:${left}%;width:${laneW}%${mc}"
-        data-iso="${iso}"
-        onmousedown="wgBlockMouseDown(event, 'meeting', '${m.id}', '${iso}', ${b.startMin}, ${b.endMin})"
-        title="${esc(m.time + ' · ' + (m.title || 'Meeting'))}"><b class="pill-time">${esc(m.time)}</b>${m.recurring ? '🔁 ' : ''}${esc(m.title || 'Meeting')}<div class="wg-resize-handle" onmousedown="wgResizeMouseDown(event, 'meeting', '${m.id}', '${iso}', ${b.startMin}, ${b.endMin})"></div></div>`;
+        // Only overlapping events share lanes. An isolated event still uses the whole column.
+        const clusters = [];
+        blocks.sort((a, b) => a.startMin - b.startMin);
+        for (const block of blocks) {
+          let cluster = clusters[clusters.length - 1];
+          if (!cluster || block.startMin >= cluster.endMin) {
+            cluster = { blocks: [], endMin: block.endMin };
+            clusters.push(cluster);
           }
-          const it = b.it;
-          const bg = it.color + '28';
-          const bd = it.color + '88';
-          return `<div class="wg-block layer-${itemLayer(it)}${it.done ? ' done' : ''}" style="top:${top}px;height:${height}px;left:${left}%;width:${laneW}%; background:${bg}; border-color:${bd}; color:${it.color}"
-        data-iso="${iso}"
-        onmousedown="wgBlockMouseDown(event, 'item', '${it.id}', '${iso}', ${b.startMin}, ${b.endMin})"
-        title="${esc(it.title)}">${esc(it.title || '(untitled)')}<div class="wg-resize-handle" onmousedown="wgResizeMouseDown(event, 'item', '${it.id}', '${iso}', ${b.startMin}, ${b.endMin})"></div></div>`;
+          cluster.blocks.push(block);
+          cluster.endMin = Math.max(cluster.endMin, block.endMin);
+        }
+        const blockHtml = clusters.map(cluster => {
+          const laneCount = layoutLanes(cluster.blocks);
+          if (laneCount >= 3) {
+            const start = cluster.blocks[0].startMin;
+            const top = Math.max(0, (start - WG_START_MIN) * WG_PX_PER_MIN);
+            const height = Math.max(22, (Math.min(cluster.endMin, WG_END_MIN) - Math.max(start, WG_START_MIN)) * WG_PX_PER_MIN);
+            const groupIndex = calendarGroups.push({ date: iso, entries: cluster.blocks }) - 1;
+            return `<button type="button" class="wg-block wg-group" style="top:${top}px;height:${height}px"
+              onclick="event.stopPropagation(); showCalendarGroup(${groupIndex})"
+              title="${minutesToTime(start)} · ${cluster.blocks.length} overlapping entries">${cluster.blocks.length} items</button>`;
+          }
+          const laneW = 100 / laneCount;
+          return cluster.blocks.map(b => {
+            const top = Math.max(0, (b.startMin - WG_START_MIN) * WG_PX_PER_MIN);
+            const height = Math.max((b.endMin - b.startMin) * WG_PX_PER_MIN, 16);
+            const left = b.lane * laneW;
+            if (b.type === 'meeting') {
+              const m = b.m;
+              const mc = m.projectId && colors[m.projectId] ? `;--mc:${esc(colors[m.projectId])}` : '';
+              return `<div class="wg-block meeting${iso < TODAY ? ' past' : ''}${height < 36 ? ' short' : ''}" style="top:${top}px;height:${height}px;left:${left}%;width:${laneW}%${mc}"
+          data-iso="${iso}"
+          onmousedown="wgBlockMouseDown(event, 'meeting', '${m.id}', '${iso}', ${b.startMin}, ${b.endMin})"
+          title="${esc(m.time + ' · ' + (m.title || 'Meeting'))}"><b class="pill-time">${esc(m.time)}</b>${m.recurring ? '🔁 ' : ''}${esc(m.title || 'Meeting')}<div class="wg-resize-handle" onmousedown="wgResizeMouseDown(event, 'meeting', '${m.id}', '${iso}', ${b.startMin}, ${b.endMin})"></div></div>`;
+            }
+            const it = b.it;
+            const bg = it.color + '28';
+            const bd = it.color + '88';
+            return `<div class="wg-block layer-${itemLayer(it)}${it.done ? ' done' : ''}" style="top:${top}px;height:${height}px;left:${left}%;width:${laneW}%; background:${bg}; border-color:${bd}; color:${it.color}"
+          data-iso="${iso}"
+          onmousedown="wgBlockMouseDown(event, 'item', '${it.id}', '${iso}', ${b.startMin}, ${b.endMin})"
+          title="${esc(it.title)}">${esc(it.title || '(untitled)')}<div class="wg-resize-handle" onmousedown="wgResizeMouseDown(event, 'item', '${it.id}', '${iso}', ${b.startMin}, ${b.endMin})"></div></div>`;
+          }).join('');
         }).join('');
 
         return `<div class="wg-day-col${isWE ? ' weekend' : ''}${isToday ? ' today' : ''}"
@@ -1314,6 +1380,7 @@
     // Keyboard shortcuts
     // ═══════════════════════════════════════════════════════════════
     document.addEventListener('keydown', e => {
+      if (document.getElementById('schedule-group').open) return;
       if (e.key === 'Escape') {
         if (document.getElementById('sch-meeting-drawer').classList.contains('open')) {
           closeMeetingPanel();
@@ -1442,9 +1509,9 @@
 
     function openMeetingInHub() {
       if (!_meetingPanel) return;
-      const id = _meetingPanel.id;
+      const { id, date } = _meetingPanel;
       closeMeetingPanel();
-      parent.postMessage({ type: 'hub-navigate', tool: 'meetings-hub', itemId: id }, window.location.origin || '*');
+      parent.postMessage({ type: 'hub-navigate', tool: 'meetings-hub', itemId: id, occurrenceDate: date }, window.location.origin || '*');
     }
 
     // ═══════════════════════════════════════════════════════════════

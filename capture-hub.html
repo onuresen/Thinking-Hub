@@ -362,7 +362,7 @@
     }
     .qc-plus { font-size: 1rem; color: var(--text3); flex-shrink: 0; line-height: 1; }
     #qc-input {
-      flex: 1; background: none; border: none; outline: none;
+      flex: 1; min-width: 0; background: none; border: none; outline: none;
       color: var(--text); font-family: var(--font-body); font-size: 0.85rem;
     }
     #qc-input::placeholder { color: var(--text3); }
@@ -438,22 +438,41 @@
     .ic-kept-head { font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text3); margin: 0.7rem 0 0.2rem; }
     .ic-card.kept { opacity: 0.8; }
     .pm-menu {
-      position: fixed; z-index: 50; min-width: 230px; max-height: 360px; overflow-y: auto;
-      background: var(--surface2); border: 1px solid var(--border2); border-radius: var(--r-sm);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); padding: 0.3rem;
+      width: min(460px, calc(100% - 24px));
+      max-height: min(600px, calc(100dvh - 32px));
+      margin: auto;
+      padding: 0;
+      background: var(--surface2);
+      color: var(--text);
+      border: 1px solid var(--border2);
+      border-radius: var(--r);
     }
-    .pm-head { font-size: 0.64rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text3); padding: 0.45rem 0.55rem 0.2rem; }
-    .pm-opt { display: flex; gap: 0.45rem; align-items: center; padding: 0.38rem 0.55rem; border-radius: 6px; font-size: 0.8rem; color: var(--text); cursor: pointer; }
-    .pm-opt:hover, .pm-opt:focus { background: var(--accent-dim); outline: none; }
-    .pm-opt small { color: var(--text3); margin-left: auto; font-size: 0.68rem; }
-    .pm-none { font-size: 0.75rem; color: var(--text3); padding: 0.3rem 0.55rem; }
+    .pm-menu::backdrop { background: var(--overlay, rgba(0, 0, 0, 0.5)); }
+    .pm-menu[open] { display: flex; flex-direction: column; }
+    .pm-heading, .pm-confirm { padding: 12px; }
+    .pm-heading h2 { font: 600 1rem var(--font-display); }
+    .pm-thought { margin-top: 4px; font-size: 0.8rem; color: var(--text2); overflow-wrap: anywhere; max-height: 4.5em; overflow: auto; }
+    .pm-choices { min-height: 0; overflow: auto; padding: 0 8px 8px; }
+    .pm-head { font-size: 0.72rem; color: var(--text3); padding: 8px 8px 4px; }
+    .pm-opt {
+      display: flex; flex-wrap: wrap; width: 100%; gap: 4px 8px; align-items: center; padding: 6px 8px;
+      border: 1px solid transparent; border-radius: var(--r-sm); background: transparent;
+      font: 0.82rem var(--font-body); color: var(--text); text-align: left; cursor: pointer; overflow-wrap: anywhere;
+    }
+    .pm-opt:hover, .pm-opt:focus-visible { background: var(--accent-dim); }
+    .pm-opt[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-dim); }
+    .pm-opt small { color: var(--text3); margin-left: auto; font-size: 0.72rem; }
+    .pm-none { font-size: 0.75rem; color: var(--text3); padding: 4px 8px; }
+    .pm-confirm { border-top: 1px solid var(--border); }
+    .pm-destination { color: var(--text2); font-size: 0.8rem; overflow-wrap: anywhere; }
+    .pm-buttons { display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px; }
 
     /* Project hints + nicknames (P180) */
     .ic-likely { display: block; margin-top: 3px; font-size: 0.7rem; color: var(--text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .ic-meta-row { flex-wrap: wrap; }
     .ic-life, .ic-time { white-space: nowrap; }
     .ic-likely b { color: var(--text2); font-weight: 600; }
-    .pm-opt.likely { background: var(--accent-dim); }
+    .pm-opt.likely small { color: var(--accent); }
     .nick-btn { margin-left: auto; background: none; border: none; color: var(--text3); font-size: 0.7rem; cursor: pointer; font-family: var(--font-body); }
     .nick-btn:hover { color: var(--accent); }
     .nick-modal { max-width: 560px; max-height: 80vh; display: flex; flex-direction: column; gap: 12px; }
@@ -492,6 +511,26 @@
     .inbox-badge:empty { display: none; }
     @keyframes badge-pulse { 0%{transform:scale(1)} 40%{transform:scale(1.4)} 100%{transform:scale(1)} }
     .badge-pulse { animation: badge-pulse 0.35s ease; }
+
+    .col-dump, .col-inbox { min-width: 0; }
+    .ic-card:focus-within .ic-actions { opacity: 1; }
+
+    @media (max-width: 650px) {
+      body { height: auto; min-height: 100dvh; overflow: auto; }
+      .cap-header { flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; }
+      .cap-body { display: block; overflow: visible; }
+      .col-dump, .col-inbox, .dump-phase { overflow: visible; }
+      .col-dump { border-right: 0; border-bottom: 1px solid var(--border); }
+      .col-head, .dump-phase { padding-inline: 12px; }
+      .dump-area-wrap { min-height: 180px; }
+      .dump-footer { flex-wrap: wrap; }
+      .parsed-cards { overflow: visible; }
+      .pc-card { padding-inline: 8px; }
+      .ic-card { flex-wrap: wrap; gap: 4px; }
+      .ic-content { flex-basis: 100%; }
+      .ic-card .ic-actions { flex-wrap: wrap; opacity: 1; }
+      .nick-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    }
 
     /* Scrollbars */
     .parsed-cards::-webkit-scrollbar,
@@ -548,7 +587,7 @@
       <div class="review-header">
         <div>
           <div class="review-count" id="review-count"></div>
-          <div class="review-sub">Check the labels, then save to the Inbox. Nothing goes anywhere else.</div>
+          <div class="review-sub">Review the labels. Every thought will be saved to the Capture Inbox.</div>
         </div>
         <button class="btn btn-ghost btn-sm" onclick="backToWrite()">← Edit</button>
       </div>
@@ -1055,7 +1094,12 @@ HubStorage.subscribe && HubStorage.subscribe('project-hub-v1', () => { _hintCach
 // The only way a thought leaves Capture for another tool. Only to things
 // that exist; a task needs an existing project. Capture never creates one.
 let _promoteMenu = null;
-function closePromote() { if (_promoteMenu) { _promoteMenu.remove(); _promoteMenu = null; } }
+function closePromote() {
+  if (!_promoteMenu) return;
+  _promoteMenu.close();
+  _promoteMenu.remove();
+  _promoteMenu = null;
+}
 
 function activeProjects() {
   const ph = HubStorage.get('project-hub-v1') || {};
@@ -1064,43 +1108,64 @@ function activeProjects() {
     .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
 }
 
-function openPromote(itemId, btn) {
+function openPromote(itemId) {
   closePromote();
-  const raw = capData();
-  const item = raw.inbox.find(it => it.id === itemId);
+  const item = capData().inbox.find(it => it.id === itemId);
   if (!item) return;
   const likely = likelyProjects(item.text).map(h => h.project.id);
-  const projects = activeProjects().sort((a, b) => (likely.includes(b.id) ? 1 : 0) - (likely.includes(a.id) ? 1 : 0));
-  const opt = (target, icon, label, hint) =>
-    `<div class="pm-opt${likely.includes(target.slice(8)) && target.startsWith('project:') ? ' likely' : ''}" role="menuitem" tabindex="0" data-target="${HubUtils.esc(target)}">${icon} ${HubUtils.esc(label)}${hint ? `<small>${HubUtils.esc(hint)}</small>` : ''}</div>`;
-  const menu = document.createElement('div');
+  const projects = activeProjects().sort((a, b) => Number(likely.includes(b.id)) - Number(likely.includes(a.id)));
+  const opt = (target, label, destination, hint = '') =>
+    '<button type="button" class="pm-opt' + (hint ? ' likely' : '') + '" aria-pressed="false" data-target="' + HubUtils.esc(target) +
+    '" data-destination="' + HubUtils.esc(destination) + '">' + HubUtils.esc(label) +
+    (hint ? '<small>' + HubUtils.esc(hint) + '</small>' : '') + '</button>';
+
+  const menu = document.createElement('dialog');
   menu.className = 'pm-menu';
-  menu.setAttribute('role', 'menu');
+  menu.setAttribute('aria-labelledby', 'pm-title');
   menu.innerHTML = `
-    <div class="pm-head">Task in a project</div>
-    ${projects.length ? projects.slice(0, 30).map(p => opt('project:' + p.id, '✓', p.name || 'Untitled project', likely.includes(p.id) ? 'likely' : '')).join('') : '<div class="pm-none">No active project. Keep it here until one fits.</div>'}
-    <div class="pm-head">Somewhere else</div>
-    ${opt('signal', '📡', 'Signal', 'Signals · Mine')}
-    ${opt('decision', '⚖', item.cat === 'question' ? 'Open question' : 'Decision', 'Decisions')}
-    ${opt('risk', '⚠', 'Risk', 'Risks')}
-    ${opt('learning', '◎', 'Learning', 'Learning Log')}
-    ${opt('journal', '📓', "Today's journal", 'Daily Log')}`;
-  document.body.appendChild(menu);
-  const r = btn.getBoundingClientRect();
-  const h = Math.min(360, menu.offsetHeight);
-  menu.style.left = Math.max(8, Math.min(window.innerWidth - menu.offsetWidth - 8, r.right - menu.offsetWidth)) + 'px';
-  menu.style.top = (r.bottom + h + 8 > window.innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4) + 'px';
-  menu.querySelectorAll('.pm-opt').forEach(el => {
-    el.onclick = () => { closePromote(); promote(itemId, el.dataset.target); };
-    el.onkeydown = e => { if (e.key === 'Enter') el.click(); if (e.key === 'Escape') closePromote(); };
+    <div class="pm-heading">
+      <h2 id="pm-title">Promote capture</h2>
+      <div class="pm-thought">${HubUtils.esc(item.text)}</div>
+    </div>
+    <div class="pm-choices">
+      <div class="pm-head">Task in a project</div>
+      ${projects.length ? projects.slice(0, 30).map(p => opt('project:' + p.id, p.name || 'Untitled project', 'Projects · ' + (p.name || 'Untitled project') + ' · New task', likely.includes(p.id) ? 'Likely' : '')).join('') : '<div class="pm-none">No active project.</div>'}
+      <div class="pm-head">Other destinations</div>
+      ${opt('signal', 'Signal', 'Signals · Mine')}
+      ${opt('decision', item.cat === 'question' ? 'Open question' : 'Decision', 'Decisions')}
+      ${opt('risk', 'Risk', 'Risks')}
+      ${opt('learning', 'Learning', 'Learning')}
+      ${opt('journal', "Today's journal", 'Journal · Daily Log')}
+    </div>
+    <div class="pm-confirm">
+      <div class="pm-destination" aria-live="polite">Choose a destination.</div>
+      <div class="pm-buttons">
+        <button type="button" class="btn btn-ghost" id="pm-cancel">Cancel</button>
+        <button type="button" class="btn btn-primary" id="pm-promote" disabled>Promote</button>
+      </div>
+    </div>`;
+
+  const confirm = menu.querySelector('#pm-promote');
+  let selected = null;
+  menu.querySelectorAll('.pm-opt').forEach(option => {
+    option.onclick = () => {
+      selected?.setAttribute('aria-pressed', 'false');
+      selected = option;
+      selected.setAttribute('aria-pressed', 'true');
+      menu.querySelector('.pm-destination').textContent = 'Destination: ' + selected.dataset.destination;
+      confirm.disabled = false;
+    };
   });
+  menu.querySelector('#pm-cancel').onclick = closePromote;
+  menu.addEventListener('cancel', e => { e.preventDefault(); closePromote(); });
+  confirm.onclick = () => {
+    if (!selected) return;
+    closePromote();
+    promote(itemId, selected.dataset.target);
+  };
+  document.body.appendChild(menu);
   _promoteMenu = menu;
-  setTimeout(() => {
-    document.addEventListener('mousedown', function closer(e) {
-      if (_promoteMenu && !_promoteMenu.contains(e.target)) { closePromote(); }
-      document.removeEventListener('mousedown', closer);
-    }, true);
-  }, 0);
+  menu.showModal();
 }
 
 function promote(itemId, target) {
@@ -1112,7 +1177,8 @@ function promote(itemId, target) {
   try {
     if (target.startsWith('project:')) {
       const ph = HubStorage.get('project-hub-v1') || { projects: [] };
-      const proj = (ph.projects || []).find(p => p.id === target.slice(8));
+      const eligible = activeProjects().some(p => p.id === target.slice(8));
+      const proj = eligible && (ph.projects || []).find(p => p.id === target.slice(8));
       if (!proj) throw new Error('project gone');
       if (!Array.isArray(proj.tasks)) proj.tasks = [];
       const task = { id: 'task-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), title: item.text, status: 'open', priority: 'med' };
@@ -1216,7 +1282,7 @@ function inboxCard(item) {
     <div class="ic-actions">
       <button class="ic-act" type="button" title="Dealt with: clear it" onclick="markDone('${item.id}')">✓ Done</button>
       <button class="ic-act" type="button" title="${item.keptAt ? 'Back to waiting' : 'Keep it here on purpose'}" onclick="toggleKeep('${item.id}')">${item.keptAt ? 'Unkeep' : 'Keep'}</button>
-      <button class="ic-act" type="button" title="Move it into the hub" onclick="openPromote('${item.id}', this)">Promote ▾</button>
+      <button class="ic-act" type="button" title="Move it into the hub" onclick="openPromote('${item.id}')">Promote ▾</button>
       <button class="ic-del-btn" title="Delete" onclick="deleteFromInbox('${item.id}')">×</button>
     </div>`;
   return card;
