@@ -4,6 +4,13 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### ~~Priority 204 — Project detail layout~~ ✓ Done `[group: projects]`
+Project descriptions and board links use the width below the title. A labeled Actions menu holds the project commands, with Close beside it. Long descriptions open on demand and scroll within a bounded area so the project sections stay reachable. The panel docks on wide screens, overlays the project list on narrower desktops, and fills the Projects viewport on phones.
+
+**Verified:** Chromium at 320, 390, 1024, 1280 and 1440 px through the Hub shell with a long description and three Canvas boards. Checked description expansion, section reachability, Actions and One-pager, Settings save and project links.
+
+**Files:** `project-hub.html`, `styles/project-hub.css`, `sw.js`
+
 ### ~~Priority 203 — Sidebar in a new order, with plain group names~~ ✓ Done `[group: shell]`
 Onur gave the order: Projects, Schedule, Meetings, Tools, Learning, Canvas, Journal, Capture, Ideas, Dependency Graph, Machi, Signals, Cabinet, Decisions, Goals, Risks, People, Stakeholders, Profile, Tags, Help.
 - **Groups:** Work (Projects, Schedule, Meetings, Tools) · Think (Learning, Canvas, Journal, Capture, Ideas) · Overview (Dependency Graph, Machi, Signals, Cabinet) · Direction (Decisions, Goals, Risks) · People (People, Stakeholders) · You & help (Profile, Tags, Help).

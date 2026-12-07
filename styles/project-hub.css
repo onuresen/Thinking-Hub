@@ -861,90 +861,150 @@
     /* ── DETAIL PANEL ────────────────────────────────────────── */
     .detail-panel {
       width: 420px;
-      min-width: 420px;
+      flex: 0 0 auto;
       background: var(--surface);
       border-left: 1px solid var(--border);
       display: flex;
       flex-direction: column;
       height: 100vh;
       overflow: hidden;
-      transition: width 0.25s ease, min-width 0.25s ease;
     }
 
-    .detail-panel.hidden {
-      width: 0;
-      min-width: 0;
-    }
+    .detail-panel.hidden { display: none; }
 
     .panel-header {
-      padding: 16px 18px;
+      --panel-padding: 14px;
+      position: relative;
+      padding: var(--panel-padding) var(--panel-padding) var(--panel-padding) calc(var(--panel-padding) + 13px);
       border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 8px;
+      flex: 0 0 auto;
     }
 
     .panel-color-bar {
+      position: absolute;
+      inset: var(--panel-padding) auto var(--panel-padding) var(--panel-padding);
       width: 3px;
       border-radius: 2px;
-      min-height: 36px;
-      align-self: stretch;
-      flex-shrink: 0;
     }
 
-    .panel-header-info {
-      flex: 1;
-      min-width: 0;
+    .panel-title-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
     }
 
     .panel-project-name {
-      font-size: 15px;
-      font-weight: 700;
-      margin-bottom: 3px;
+      margin: 0;
+      padding-top: 5px;
+      font-size: 16px;
+      line-height: 1.25;
+      flex: 1;
+      min-width: 0;
+      max-height: 5lh;
+      overflow: auto;
+      overflow-wrap: anywhere;
+    }
+
+    .panel-actions {
+      position: relative;
+      flex: 0 0 auto;
+    }
+
+    .panel-actions > summary {
+      list-style: none;
+      white-space: nowrap;
+    }
+
+    .panel-actions > summary::-webkit-details-marker { display: none; }
+    .panel-actions > summary::after { content: '▾'; }
+
+    .panel-action-list {
+      position: absolute;
+      z-index: 20;
+      top: calc(100% + 6px);
+      right: 0;
+      display: grid;
+      width: max-content;
+      max-width: calc(100vw - 72px);
+      gap: 2px;
+      padding: 4px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--r-sm);
+    }
+
+    .panel-actions:not([open]) .panel-action-list { display: none; }
+    .panel-action-list .btn { justify-content: flex-start; text-align: left; }
+
+    .panel-close {
+      flex: 0 0 auto;
+      justify-content: center;
+      padding-inline: 9px;
     }
 
     .panel-project-desc {
-      font-size: 11.5px;
+      font-size: 13px;
       color: var(--text2);
       line-height: 1.5;
+      max-height: 3lh;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
     }
 
-    .panel-close {
-      background: var(--surface3);
-      border: none;
-      color: var(--text3);
-      cursor: pointer;
-      width: 24px;
-      height: 24px;
-      border-radius: 6px;
+    .panel-project-desc.expanded {
+      max-height: min(14lh, 32vh);
+      overflow: auto;
+    }
+
+    .panel-description-toggle {
+      justify-self: start;
+      padding: 4px 8px;
+      font-size: 12px;
+    }
+
+    .panel-description-toggle[hidden],
+    .panel-project-desc:empty,
+    #panel-project-links:empty { display: none; }
+
+    #panel-project-links {
       display: flex;
       align-items: center;
-      justify-content: center;
-      font-size: 12px;
-      transition: all 0.12s;
-      flex-shrink: 0;
+      flex-wrap: wrap;
+      gap: 6px;
+      min-width: 0;
     }
 
-    .panel-close:hover {
-      background: var(--border2);
-      color: var(--text);
+    #panel-project-links .hl-boards,
+    #panel-project-links .hl-boards-fold { margin-top: 0; max-width: 100%; }
+
+    #panel-project-links .hl-board-chip {
+      max-width: 100%;
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
 
     .panel-tabs {
       display: flex;
+      flex: 0 0 auto;
+      flex-wrap: wrap;
       border-bottom: 1px solid var(--border);
-      padding: 0 14px;
-      gap: 2px;
+      padding: 0 10px;
+      gap: 0 2px;
     }
 
     .panel-tab {
-      padding: 9px 12px;
-      font-size: 12px;
-      font-weight: 500;
+      padding: 10px 8px;
+      font: 500 12px var(--font-body);
       cursor: pointer;
       color: var(--text3);
+      background: transparent;
+      border: 0;
       border-bottom: 2px solid transparent;
-      transition: all 0.12s;
+      border-radius: 0;
       margin-bottom: -1px;
     }
 
@@ -1900,11 +1960,13 @@
   .op-desc, .op-row, .op-meta, .op-row-sub { color: #222 !important; }
 }
 
-    /* Phones: project panel header wraps so its buttons stay reachable (P149) */
+    @media (max-width: 860px) {
+      .detail-panel { position: fixed; inset: 0 0 0 auto; z-index: 90; }
+    }
+
     @media (max-width: 640px) {
-      .detail-panel { width: 100vw; min-width: 0; max-width: 100vw; }
-    .panel-header { flex-wrap: wrap; padding: 12px; }
-      .panel-header-info { flex: 1 1 160px; min-width: 0; }
+      .detail-panel { width: 100%; height: 100dvh; }
+      .panel-header { --panel-padding: 12px; }
     }
 
     /* ── P182: Compact display ─────────────────────────────────────────── */

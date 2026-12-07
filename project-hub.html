@@ -100,24 +100,30 @@
   <div class="detail-panel hidden" id="detail-panel">
     <div class="panel-header">
       <div class="panel-color-bar" id="panel-color-bar"></div>
-      <div class="panel-header-info">
-        <div class="panel-project-name" id="panel-project-name"></div>
-        <div class="panel-project-desc" id="panel-project-desc"></div>
-        <div id="panel-project-links"></div>
+      <div class="panel-title-row">
+        <h2 class="panel-project-name" id="panel-project-name"></h2>
+        <details class="panel-actions" id="panel-actions">
+          <summary class="btn btn-ghost">Actions</summary>
+          <div class="panel-action-list" id="panel-action-list">
+            <button type="button" class="btn btn-ghost" id="panel-onepager-btn" onclick="openOnePager()">One-pager</button>
+            <button type="button" class="btn btn-ghost" id="panel-goal-line-btn" onclick="openGoalLineModal(state.selectedProject)">Set a goal line</button>
+            <button type="button" class="btn btn-ghost" id="panel-vault-btn" onclick="openVaultTasks()">Vault note</button>
+            <button type="button" class="btn btn-ghost" id="panel-link-btn">Link to another tool</button>
+            <button type="button" class="btn btn-ghost" onclick="parent.postMessage({type:'hub-navigate',tool:'achievements-hub'},window.location.origin||'*')">Profile &amp; achievements</button>
+          </div>
+        </details>
+        <button type="button" class="btn btn-ghost panel-close" aria-label="Close project details" title="Close" onclick="closePanel()">✕</button>
       </div>
-      <button class="panel-close" id="panel-onepager-btn" title="One-Pager brief (print / copy)" onclick="openOnePager()" style="font-size:14px">📄</button>
-      <button class="panel-close" id="panel-goal-line-btn" title="Set a goal line" onclick="openGoalLineModal(state.selectedProject)" style="font-size:14px">◇</button>
-      <button class="panel-close" id="panel-vault-btn" title="Tasks from this project's vault note" onclick="openVaultTasks()" style="font-size:13px;width:auto;min-width:28px;padding:0 6px">⟡</button>
-      <button class="panel-close" id="panel-link-btn" title="Link to another tool" style="font-size:13px">🔗</button>
-      <button class="panel-close" title="View Profile &amp; Achievements" onclick="parent.postMessage({type:'hub-navigate',tool:'achievements-hub'},window.location.origin||'*')" style="font-size:14px">🏅</button>
-      <button class="panel-close" onclick="closePanel()">✕</button>
+      <div class="panel-project-desc" id="panel-project-desc"></div>
+      <button type="button" class="btn btn-ghost panel-description-toggle" id="panel-description-toggle" aria-controls="panel-project-desc" aria-expanded="false" hidden>Show more</button>
+      <div id="panel-project-links"></div>
     </div>
-    <div class="panel-tabs">
-      <div class="panel-tab active" onclick="setTab('tasks')" id="tab-tasks">Tasks</div>
-      <div class="panel-tab" onclick="setTab('milestones')" id="tab-milestones">Milestones</div>
-      <div class="panel-tab" onclick="setTab('goals')" id="tab-goals">Goals</div>
-      <div class="panel-tab" onclick="setTab('people')" id="tab-people">People</div>
-      <div class="panel-tab" onclick="setTab('settings')" id="tab-settings">Settings</div>
+    <div class="panel-tabs" role="group" aria-label="Project sections">
+      <button type="button" class="panel-tab active" aria-pressed="true" onclick="setTab('tasks')" id="tab-tasks">Tasks</button>
+      <button type="button" class="panel-tab" aria-pressed="false" onclick="setTab('milestones')" id="tab-milestones">Milestones</button>
+      <button type="button" class="panel-tab" aria-pressed="false" onclick="setTab('goals')" id="tab-goals">Goals</button>
+      <button type="button" class="panel-tab" aria-pressed="false" onclick="setTab('people')" id="tab-people">People</button>
+      <button type="button" class="panel-tab" aria-pressed="false" onclick="setTab('settings')" id="tab-settings">Settings</button>
     </div>
     <div class="panel-body" id="panel-body"></div>
   </div>
@@ -2177,17 +2183,51 @@
     function refreshVaultBadge(proj) {
       const btn = document.getElementById('panel-vault-btn');
       if (!btn || typeof HubVaultNotes === 'undefined') return;
-      btn.textContent = '⟡';
+      btn.textContent = 'Vault note';
       btn.title = proj.obsidianNote ? 'Tasks from ' + proj.obsidianNote : 'Link this project to its vault note';
       if (!proj.obsidianNote) return;
       HubVaultNotes.pending(vaultTaskCfg(proj)).then(n => {
         if (state.selectedProject !== proj.id || !n) return;
-        btn.textContent = '⟡ ' + n;
+        btn.textContent = 'Vault note · ' + n + ' new';
         btn.title = n + ' new from ' + proj.obsidianNote;
       }).catch(() => {});
     }
 
+    const panelActions = document.getElementById('panel-actions');
+    const panelDescription = document.getElementById('panel-project-desc');
+    const panelDescriptionToggle = document.getElementById('panel-description-toggle');
+
+    function setPanelDescriptionExpanded(expanded) {
+      panelDescription.classList.toggle('expanded', expanded);
+      panelDescriptionToggle.setAttribute('aria-expanded', String(expanded));
+      panelDescriptionToggle.textContent = expanded ? 'Show less' : 'Show more';
+      if (!expanded) panelDescription.scrollTop = 0;
+    }
+
+    new ResizeObserver(() => {
+      const previewHeight = parseFloat(getComputedStyle(panelDescription).lineHeight) * 3;
+      panelDescriptionToggle.hidden = panelDescription.scrollHeight <= Math.ceil(previewHeight);
+      if (panelDescriptionToggle.hidden && panelDescription.classList.contains('expanded')) {
+        setPanelDescriptionExpanded(false);
+      }
+    }).observe(panelDescription);
+
+    panelDescriptionToggle.onclick = () => setPanelDescriptionExpanded(!panelDescription.classList.contains('expanded'));
+    document.getElementById('panel-action-list').addEventListener('click', e => {
+      const action = e.target.closest('button');
+      if (!action) return;
+      panelActions.open = false;
+      if (document.activeElement === action) panelActions.querySelector('summary').focus();
+    });
+    document.addEventListener('pointerdown', e => {
+      if (!panelActions.contains(e.target)) panelActions.open = false;
+    });
+
     function openProject(projId) {
+      if (state.selectedProject !== projId) {
+        panelActions.open = false;
+        setPanelDescriptionExpanded(false);
+      }
       state.selectedProject = projId;
       document.getElementById('detail-panel').classList.remove('hidden');
       renderPanel(projId); renderContent();
@@ -2201,6 +2241,8 @@
     }
 
     function closePanel() {
+      panelActions.open = false;
+      setPanelDescriptionExpanded(false);
       state.selectedProject = null;
       document.getElementById('detail-panel').classList.add('hidden');
       renderContent();
@@ -2209,15 +2251,22 @@
 
     function setTab(tab) {
       state.currentTab = tab;
-      document.querySelectorAll('.panel-tab').forEach(t => t.classList.remove('active'));
-      document.getElementById('tab-' + tab).classList.add('active');
       if (state.selectedProject) renderPanel(state.selectedProject);
     }
 
     function renderPanel(projId) {
       const proj = getProject(projId); if (!proj) return;
       document.getElementById('panel-project-name').textContent = proj.name;
-      document.getElementById('panel-project-desc').textContent = proj.desc;
+      const description = proj.desc || '';
+      if (panelDescription.textContent !== description) {
+        setPanelDescriptionExpanded(false);
+        panelDescription.textContent = description;
+      }
+      document.querySelectorAll('.panel-tab').forEach(button => {
+        const active = button.id === 'tab-' + state.currentTab;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', String(active));
+      });
       const bar = document.getElementById('panel-color-bar');
       if (bar) bar.style.background = proj.color;
 
@@ -2225,7 +2274,7 @@
       linkBtn.onclick = () => HubLinks.openModal('project-hub', proj.id, proj.name || '');
       const linkCount = typeof HubLinks !== 'undefined' ? HubLinks.getLinksFor('project-hub', proj.id).length : 0;
       document.getElementById('panel-project-links').innerHTML = linkCount > 0
-        ? `<button class="hl-badge" style="margin-top:5px" onclick="event.stopPropagation();HubLinks.showLinksPopover('project-hub','${proj.id}',this)">🔗 ${linkCount}</button>`
+        ? `<button class="hl-badge" onclick="event.stopPropagation();HubLinks.showLinksPopover('project-hub','${proj.id}',this)">🔗 ${linkCount}</button>`
         : '';
       // P134: which Canvas boards show this project
       if (typeof HubLinks !== 'undefined' && HubLinks.canvasPlacementsEl) {
@@ -3074,6 +3123,11 @@
       if (e.key === 'Escape') {
         const open = document.querySelector('.ui-modal-overlay.is-open');
         if (open) { open.classList.remove('is-open'); return; }
+        if (panelActions.open) {
+          panelActions.open = false;
+          panelActions.querySelector('summary').focus();
+          return;
+        }
         closePanel();
       }
     });
@@ -3089,10 +3143,8 @@
       for (const p of state.projects) {
         const task = (p.tasks || []).find(t => t.id === itemId);
         if (task) {
-          state.selectedProject = p.id;
           state.currentTab = 'tasks';
-          renderContent();
-          renderPanel(p.id);
+          openProject(p.id);
           setTimeout(() => {
             const el = document.querySelector(`[data-task-id="${itemId}"]`);
             if (!el) return;
@@ -3107,11 +3159,7 @@
 
       // Try project ID
       const proj = state.projects.find(p => p.id === itemId);
-      if (proj) {
-        state.selectedProject = proj.id;
-        renderContent();
-        renderPanel(proj.id);
-      }
+      if (proj) openProject(proj.id);
     });
 
     // ─── CONCEPT MATRIX ──────────────────────────────────────────────────────────
