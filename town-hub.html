@@ -129,6 +129,11 @@
       .topbar-sub { display: none; }
       .mayor-hud { margin-left: 0; gap: 4px 10px; font-size: 11px; }
     }
+    .landmark-finder { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 10px; font-size:12px; }
+    .landmark-finder[hidden] { display:none; }
+    .landmark-finder select { width:min(220px,100%); min-width:0; }
+    .landmark-finder .btn { min-height:36px; }
+    #landmark-marker { position:absolute; z-index:5; pointer-events:none; outline:2px dashed var(--accent); outline-offset:3px; border-radius:var(--r-sm); }
   </style>
 </head>
 <body>
@@ -165,9 +170,15 @@
     <div class="lens-bar" id="lens-bar"></div>
     <div class="env-bar" id="env-bar"></div>
 
+    <div class="landmark-finder" id="landmark-finder" hidden>
+      <label for="landmark-select">Find a landmark</label>
+      <select class="select" id="landmark-select"></select>
+      <button type="button" class="btn btn-ghost" id="landmark-locate" onclick="locateLandmark()">Locate</button>
+    </div>
+
     <div id="view-town" class="view-panel">
       <div class="town-wrap">
-        <div class="town-scroll" id="town-scroll"><canvas id="town"></canvas><canvas id="town-iso" style="display:none"></canvas><div id="detail"></div></div>
+        <div class="town-scroll" id="town-scroll"><canvas id="town"></canvas><canvas id="town-iso" style="display:none"></canvas><div id="landmark-marker" hidden aria-hidden="true"></div><div id="detail"></div></div>
         <div class="legend" id="legend-park">
           <span>Tool Park:</span>
           <span>🌳 using</span>
@@ -821,7 +832,57 @@
       if (window.HubToast) HubToast.show('Logged — the lights are on ✨');
     }
 
-    function closeDetail() { detail.classList.remove('open'); }
+    const landmarkSelect = document.getElementById('landmark-select');
+    const landmarkMarker = document.getElementById('landmark-marker');
+
+    function closeDetail() {
+      detail.classList.remove('open');
+      landmarkMarker.hidden = true;
+    }
+
+    function renderLandmarkFinder(entities) {
+      const selected = landmarkSelect.value;
+      const landmarks = entities.filter(entity => entity.meta?.lens === 'hub-page');
+      document.getElementById('landmark-finder').hidden = landmarks.length === 0;
+      landmarkSelect.replaceChildren();
+      const groups = new Map();
+      landmarks.sort((a, b) => a.name.localeCompare(b.name)).forEach(entity => {
+        const name = entity.meta.group;
+        if (!groups.has(name)) {
+          const group = document.createElement('optgroup');
+          group.label = name;
+          groups.set(name, group);
+          landmarkSelect.appendChild(group);
+        }
+        const option = new Option((entity.meta.icon || '') + ' ' + entity.name, entity.id);
+        groups.get(name).appendChild(option);
+      });
+      if (landmarks.some(entity => entity.id === selected)) landmarkSelect.value = selected;
+    }
+
+    function locateLandmark() {
+      const hit = town?.hitboxes.find(box => box.entity.id === landmarkSelect.value);
+      if (!hit) return;
+      showDetail(hit.entity, hit);
+      const scale = town.scale;
+      landmarkMarker.style.left = hit.x * scale + 'px';
+      landmarkMarker.style.top = hit.y * scale + 'px';
+      landmarkMarker.style.width = hit.w * scale + 'px';
+      landmarkMarker.style.height = hit.h * scale + 'px';
+      landmarkMarker.hidden = false;
+      requestAnimationFrame(() => {
+        landmarkMarker.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        detail.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        (detail.querySelector('a') || detail.querySelector('.d-close'))?.focus({ preventScroll: true });
+      });
+    }
+
+    detail.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      const located = !landmarkMarker.hidden;
+      closeDetail();
+      if (located) document.getElementById('landmark-locate').focus();
+    });
 
     // box = the clicked entity's current buffer-space rect from the engine —
     // used to anchor the popover right next to the building/car/person.
@@ -843,13 +904,18 @@
     }
 
     function showDetail(e, box) {
+      landmarkMarker.hidden = true;
       detail.replaceChildren();
       const m = e.meta || {};
 
       const closeBtn = document.createElement('button');
       closeBtn.className = 'd-close';
       closeBtn.textContent = '✕';
-      closeBtn.addEventListener('click', closeDetail);
+      closeBtn.addEventListener('click', () => {
+        const located = !landmarkMarker.hidden;
+        closeDetail();
+        if (located) document.getElementById('landmark-locate').focus();
+      });
       detail.appendChild(closeBtn);
 
       MachiFun.sparkle(box);
@@ -984,6 +1050,7 @@
       }
       // buildings need achievement evaluation; other kinds pass through untouched
       entities = MachiAchievements.evaluate(entities.map(MachiHub.createEntity), hubRules);
+      renderLandmarkFinder(entities);
 
       const hasAnything = entities.length > 0;
       empty.style.display = hasAnything ? 'none' : '';

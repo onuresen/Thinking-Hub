@@ -4,6 +4,13 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### ~~Priority 209 — Overview and discovery pages~~ ✓ Done `[group: overview]`
+Tools Insights opens the projects and Learning items it cites. Selecting a Graph node shows its direct dependencies, affected items and other links alongside the focused highlight, with a Full graph action to clear the selection. Machi can locate and open existing tool landmarks in Street and Bird's-eye views.
+
+**Verified:** Chromium at 390 and 1440 px through the Hub shell for Tools deep links, Graph relationship direction and navigation, and Machi landmark location in both views. Smoke, flows and Vault Bridge pass.
+
+**Files:** `tool-portfolio.html`, `graph-hub.html`, `town-hub.html`, `sw.js`
+
 ### ~~Priority 208 — Decision and relationship pages~~ ✓ Done `[group: direction]`
 Decisions surfaces rationale, revisit details and outcomes. Goals shows the latest dated key-result update, Risks puts owner and mitigation on the register, People shows the projects behind each member's load, and Stakeholders displays waiting-on items and optional next follow-ups in the roster.
 

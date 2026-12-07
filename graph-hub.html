@@ -813,6 +813,10 @@
       .legend { top: 8px; right: 8px; padding: 4px 8px; }
       .gh-modal { min-height: 0; }
     }
+    .node-relationships { display:grid; gap:6px; max-height:28vh; overflow:auto; padding:4px 3px; }
+    .node-relationships h3 { margin:0 0 3px; font-size:11px; color:var(--text3); }
+    .node-relationships .gh-btn { display:block; width:100%; margin-bottom:3px; text-align:left; white-space:normal; overflow-wrap:anywhere; }
+    .node-relationships .gh-btn span { display:block; color:var(--text3); font-size:10px; }
   </style>
 </head>
 
@@ -842,7 +846,7 @@
 
   <div class="canvas-area">
     <div class="controls" role="group" aria-label="Graph controls">
-      <button class="btn" onclick="fitGraph()">Fit to Screen</button>
+      <button class="btn" id="graph-fit" onclick="fitGraph()">Fit to Screen</button>
       <button class="btn" onclick="openNewLinkModal()">+ New Link</button>
       <button class="btn graph-more" id="graph-more" aria-expanded="false" aria-controls="graph-secondary">Options</button>
       <div class="graph-secondary" id="graph-secondary">
@@ -955,12 +959,13 @@
   <!-- Node info panel -->
   <div class="edge-panel" id="node-panel">
     <div id="np-tool-tag" class="np-tool-tag"></div>
-    <div id="np-label" style="font-size:13px;font-weight:600;color:var(--text);line-height:1.4;margin-top:2px"></div>
+    <div id="np-label" tabindex="-1" style="font-size:13px;font-weight:600;color:var(--text);line-height:1.4;margin-top:2px"></div>
+    <div class="node-relationships" id="np-relationships" aria-label="Direct relationships"></div>
     <div id="np-meta" class="np-meta-row"></div>
     <div class="edge-panel-actions">
       <button class="gh-btn gh-btn-primary" style="flex:1" id="np-open-btn">Open</button>
       <button class="gh-btn" id="np-link-btn">+ Link</button>
-      <button class="gh-btn" onclick="closeNodePanel()">✕</button>
+      <button type="button" class="gh-btn" onclick="returnToFullGraph()">Full graph</button>
     </div>
     <div class="edge-panel-actions" style="margin-top:2px" title="Walk 'Depends on'/'Blocks' links (plus tag/host context edges) from this item">
       <button class="gh-btn" style="flex:1" id="np-reasoning-btn">⤺ Reasoning Path</button>
@@ -2665,6 +2670,56 @@
       return [];
     }
 
+    function renderNodeRelationships(nodeId) {
+      const host = document.getElementById('np-relationships');
+      host.replaceChildren();
+      const { forward, backward } = _impactAdjacency();
+      const incoming = backward.get(nodeId) || [];
+      const outgoing = forward.get(nodeId) || [];
+      const directional = edge => edge.relType === 'depends-on' || edge.relType === 'blocks';
+      const groups = [
+        ['Depends on', incoming.filter(directional)],
+        ['Affects', outgoing.filter(directional)],
+        ['Related items', outgoing.filter(edge => !directional(edge))],
+      ];
+      groups.forEach(([title, edges]) => {
+        const ids = [...new Set(edges.map(edge => edge.to))].filter(id =>
+          id !== nodeId && nodesMap.has(id) && !nodesDS.get(id)?.hidden && !network?.isCluster(id));
+        if (!ids.length) return;
+        const section = document.createElement('section');
+        const heading = document.createElement('h3');
+        heading.textContent = title;
+        section.appendChild(heading);
+        ids.forEach(id => {
+          const node = nodesMap.get(id);
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'gh-btn';
+          button.textContent = node.label;
+          const source = document.createElement('span');
+          source.textContent = TOOL_LABELS[node.tool] || node.tool;
+          button.appendChild(source);
+          button.onclick = () => {
+            showNodePanel(id);
+            network.selectNodes([id]);
+            applyNeighbourHighlight(id);
+            network.focus(id, { animation: !matchMedia('(prefers-reduced-motion: reduce)').matches });
+            document.getElementById('np-label').focus({ preventScroll: true });
+          };
+          section.appendChild(button);
+        });
+        host.appendChild(section);
+      });
+      if (!host.children.length) host.textContent = 'No direct relationships in this view.';
+    }
+
+    function returnToFullGraph() {
+      network?.unselectAll();
+      clearNeighbourHighlight();
+      closeNodePanel();
+      document.getElementById('graph-fit').focus({ preventScroll: true });
+    }
+
     function showNodePanel(nodeId) {
       const node = nodesMap.get(nodeId);
       if (!node) return;
@@ -2673,6 +2728,7 @@
 
       document.getElementById('np-tool-tag').textContent = TOOL_LABELS[node.tool] || node.tool;
       document.getElementById('np-label').textContent = node.label;
+      renderNodeRelationships(nodeId);
 
       const meta = fetchNodeMeta(node.tool, node.itemId);
       const blast = bottleneckBlastRadiusOf(nodeId);

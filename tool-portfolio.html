@@ -420,6 +420,8 @@
         .tp-mastery-dot { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--border2); background: var(--surface2); cursor: pointer; }
         .tp-mastery-dot.filled { background: var(--accent); border-color: var(--accent); }
         .tp-popover-link { font-size: 12px; color: var(--accent); cursor: pointer; text-decoration: none; display: block; margin-top: 8px; }
+        .tp-ins-link { color:var(--accent); text-underline-offset:2px; overflow-wrap:anywhere; }
+        .tp-ins-link:hover { text-decoration-thickness:2px; }
     </style>
 </head>
 
@@ -798,13 +800,15 @@
             const learning = (HubStorage.get('learning-hub-v1') || {}).items || [];
             const ins = computeToolInsights(tools, projects, readings, learning);
             const chip = t => `<span class="tp-chip tp-chip-${categoryPaletteKey(t.category)}" onclick="openChipPopover('${escapeAttr(t.id)}', this)">${escapeHtml(t.icon || '🛠')} ${escapeHtml(t.name)}</span>`;
-            const names = ps => ps.map(p => escapeHtml(p.name) + (p.status && p.status !== 'active' ? ` (${escapeHtml(p.status)})` : '')).join(', ');
+            const link = (tool, item, name) => `<a class="tp-ins-link" href="${tool}.html" data-insight-tool="${tool}" data-insight-item="${escapeAttr(item.id)}">${escapeHtml(name || 'Untitled')}</a>`;
+            const names = ps => ps.map(p => link('project-hub', p, p.name) + (p.status && p.status !== 'active' ? ` (${escapeHtml(p.status)})` : '')).join(', ');
+            const readingLinks = items => items.map(item => link('learning-hub', item, item.title)).join(', ');
             const card = (title, sub, rows, none) => `<div class="tp-ins-card"><div class="tp-ins-title">${title}</div><div class="tp-ins-sub">${sub}</div>${rows.length ? rows.join('') : `<div class="tp-ins-none">${none}</div>`}</div>`;
             const n = ins.readingCount;
             let html = `<div class="tp-ins-intro">Links your tools to active projects, ${n} Signals reading${n === 1 ? '' : 's'} and Learning. Status, ring and mastery are not changed.</div>`;
             if (!n) html += `<div class="tp-ins-card"><div class="tp-ins-none">No Signals readings yet. Load readings in Signals to see tools the news keeps naming.</div></div>`;
             html += card('Signals strong, mastery low', `Named in ${INS_MIN_READINGS}+ readings, mastery Novice or Comfortable.`,
-                ins.notReady.map(i => `<div class="tp-ins-row">${chip(i.tool)}<span class="tp-ins-why">In ${i.readings} of ${n} readings · ${i.active.length ? 'active in ' + names(i.active) : 'no active project'} · ${i.learning.length ? 'Learning: ' + escapeHtml(i.learning[0].title) : 'nothing in Learning'}</span></div>`),
+                ins.notReady.map(i => `<div class="tp-ins-row">${chip(i.tool)}<span class="tp-ins-why">In ${i.readings} of ${n} readings · ${i.active.length ? 'active in ' + names(i.active) : 'no active project'} · ${i.learning.length ? 'Learning: ' + readingLinks(i.learning) : 'nothing in Learning'}</span></div>`),
                 'None.');
             html += card('Signals strong, your work on it is paused', 'Named in readings, but every linked project is on hold or in maintenance.',
                 ins.parked.map(i => `<div class="tp-ins-row">${chip(i.tool)}<span class="tp-ins-why">In ${i.readings} of ${n} readings · linked to ${names(i.parked)}</span></div>`),
@@ -813,11 +817,18 @@
                 ins.missing.map(x => `<div class="tp-ins-row"><span class="tp-ins-why"><b>${escapeHtml(x.name)}</b> · in ${x.readings} readings</span><button class="btn btn-ghost" style="font-size:12px;padding:4px 10px" onclick="addToolFromInsight(${escapeAttr(JSON.stringify(x.name))})">+ Add to Tools</button></div>`),
                 n ? 'None.' : 'Needs Signals readings.');
             html += card('Active projects on tools you rarely use', 'Tools linked to an active project with mastery Novice or Comfortable.',
-                ins.weakByProject.map(x => `<div class="tp-ins-row"><span style="font-weight:600;color:var(--text)">${escapeHtml(x.project.name)}</span>${x.tools.map(chip).join('')}</div>`),
+                ins.weakByProject.map(x => `<div class="tp-ins-row">${link('project-hub', x.project, x.project.name)}${x.tools.map(chip).join('')}</div>`),
                 'None.');
             html += card('Quiet', `No active project, no Signals mention, no use in ${INS_QUIET_DAYS} days.`,
                 ins.quiet.length ? [`<div class="tp-ins-row">${ins.quiet.map(chip).join('')}</div>`] : [], 'None.');
             el.innerHTML = html;
+            el.querySelectorAll('[data-insight-tool]').forEach(anchor => {
+                anchor.onclick = event => {
+                    if (parent === window || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    HubLinks.navigateTo(anchor.dataset.insightTool, anchor.dataset.insightItem);
+                };
+            });
         }
 
         function load() {
