@@ -55,13 +55,12 @@
     .tg-chip.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
 
     .tag-list-head {
-      display: grid; grid-template-columns: 220px 90px 1fr auto; align-items: center; gap: 14px; margin-bottom: 10px; padding: 0 14px;
+      display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 10px; padding: 0 14px;
       font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--text3);
     }
-    .tag-list-head span:last-child { grid-column: -1; text-align: right; }
 
     .tag-row {
-      display: grid; grid-template-columns: 220px 90px 1fr auto; align-items: center; gap: 14px; padding: 11px 14px;
+      display: grid; grid-template-columns: minmax(0, 220px) max-content minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 11px 14px;
       border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); margin-bottom: 6px; transition: border-color .12s, background .12s;
     }
     .tag-row:hover { background: var(--surface2); }
@@ -97,6 +96,20 @@
     .tag-act:disabled { opacity: .25; cursor: default; }
     .tag-act:disabled:hover { background: transparent; color: var(--text3); }
 
+    .topbar .field, .add-row .field { min-width: 0; }
+    .tag-name-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+    @media (max-width: 620px) {
+      .topbar { padding: 8px 12px; gap: 8px; flex-wrap: wrap; }
+      .topbar .field { flex-basis: 100%; margin-left: 0; max-width: none; }
+      .content { padding: 12px; }
+      .tag-row { grid-template-columns: minmax(0, 1fr) max-content auto; padding: 8px; gap: 6px; }
+      .tag-sources { grid-row: 2; grid-column: 1 / -1; }
+      .tag-source-chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+      .tag-act { width: 40px; height: 40px; }
+      .tg-chip { min-height: 36px; }
+    }
+
     .empty-state-main { padding: 60px 24px; text-align: center; max-width: 460px; margin: 40px auto; }
     .empty-state-main .es-icon { font-size: 46px; opacity: .8; }
     .empty-state-main .es-title { font-family: var(--font-display); font-size: 22px; font-weight: 700; margin: 14px 0 8px; }
@@ -108,7 +121,7 @@
 <body>
   <div class="topbar">
     <div class="topbar-title">🏷 Tags <span class="topbar-sub">CENTRAL REGISTRY</span></div>
-    <input class="field" id="tag-search" placeholder="Search tags…" oninput="renderList()">
+    <input class="field" id="tag-search" aria-label="Search tags" placeholder="Search tags…" oninput="renderList()">
   </div>
 
   <div class="content">
@@ -216,21 +229,18 @@
       const countLabel = t.count > 0 ? `${t.count}` : '0';
       return `
         <div class="tag-row" data-tag="${HubUtils.esc(t.name)}">
-          <div class="tag-name" id="tn-${rowId(t.name)}">${HubUtils.esc(t.name)}</div>
+          <div class="tag-name">${HubUtils.esc(t.name)}</div>
           <div class="tag-count ${t.count === 0 ? 'unused' : ''}">${countLabel} use${t.count === 1 ? '' : 's'}</div>
           <div class="tag-sources">${sourcesHtml}</div>
           <div class="tag-actions">
-            <button class="tag-act" title="Rename / merge" onclick="startRename('${jsStr(t.name)}')">✎</button>
-            <button class="tag-act danger" title="${t.count > 0 ? 'Delete tag everywhere' : 'Remove'}" onclick="deleteTopic('${jsStr(t.name)}')">✕</button>
+            <button type="button" class="tag-act" aria-label="Rename or merge tag" title="Rename or merge" onclick="startRename(this.closest('.tag-row').dataset.tag)">✎</button>
+            <button type="button" class="tag-act danger" aria-label="Delete tag" title="${t.count > 0 ? 'Delete tag everywhere' : 'Remove tag'}" onclick="deleteTopic(this.closest('.tag-row').dataset.tag)">✕</button>
           </div>
         </div>`;
     }
 
-    function rowId(name) {
-      return name.replace(/[^a-zA-Z0-9]/g, '_');
-    }
-    function jsStr(s) {
-      return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    function getTagRow(name) {
+      return document.querySelector('.tag-row[data-tag="' + CSS.escape(name) + '"]');
     }
 
     function addTopic() {
@@ -251,14 +261,21 @@
     }
 
     function startRename(name) {
-      const el = document.getElementById('tn-' + rowId(name));
+      const el = getTagRow(name)?.querySelector('.tag-name');
       if (!el) return;
       const input = document.createElement('input');
       input.className = 'tag-name-input';
+      input.setAttribute('aria-label', 'Tag name');
       input.value = name;
-      input.onkeydown = (e) => {
-        if (e.key === 'Enter') { e.preventDefault(); confirmRename(name, input.value); }
-        if (e.key === 'Escape') { e.preventDefault(); renderList(); }
+      input.onkeydown = e => {
+        if (e.key !== 'Enter' && e.key !== 'Escape') return;
+        e.preventDefault();
+        input.onblur = null;
+        if (e.key === 'Enter') confirmRename(name, input.value);
+        else renderList();
+        const target = e.key === 'Enter' ? HubTags.findCanonical(input.value.trim()) || name : name;
+        const row = getTagRow(target) || getTagRow(name);
+        (row?.querySelector('.tag-act') || document.getElementById('tag-search')).focus();
       };
       input.onblur = () => confirmRename(name, input.value);
       el.replaceWith(input);
@@ -295,7 +312,7 @@
 
     function flashRow(name) {
       requestAnimationFrame(() => {
-        const row = document.querySelector(`.tag-row[data-tag="${cssEsc(name)}"]`);
+        const row = getTagRow(name);
         if (row) {
           row.classList.add('flash');
           row.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -303,10 +320,6 @@
         }
       });
     }
-    function cssEsc(s) {
-      return String(s).replace(/["\\]/g, '\\$&');
-    }
-
     function showToastSafe(msg, type) {
       if (typeof HubToast !== 'undefined' && HubToast.show) HubToast.show(msg, type);
     }

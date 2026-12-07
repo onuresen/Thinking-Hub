@@ -581,7 +581,7 @@ function appFiles(ext) {
   // "Today" must be the local calendar day. toISOString() is UTC, so in Tokyo
   // before 09:00 it gave yesterday's date (P126). Pin the clock to 07:30 JST.
   {
-    // Canvas on a phone (P147): fits the screen, bottom bar scrolls, one finger pans,
+    // Canvas on a phone: controls fit, secondary commands are reachable, one finger pans,
   // two fingers zoom, a tap selects, hold opens the menu, double-tap makes a note.
   {
     const mctx = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -598,6 +598,11 @@ function appFiles(ext) {
     const T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
     const swipe = async (x1, y1, x2, y2) => { await T('touchStart', [{ x: x1, y: y1 }]); for (let i = 1; i <= 6; i++) await T('touchMove', [{ x: x1 + (x2 - x1) * i / 6, y: y1 + (y2 - y1) * i / 6 }]); await T('touchEnd', []); await mp.waitForTimeout(150); };
     const lay = await mp.evaluate(() => { const c = document.querySelector('.controls'); return { sw: document.documentElement.scrollWidth, cr: c.getBoundingClientRect().right, scrolls: c.scrollWidth > c.clientWidth }; });
+    await mp.locator('#canvas-more').tap();
+    await mp.locator('#layout-btn').tap();
+    const layoutOpened = await mp.locator('#layout-menu').isVisible();
+    await mp.keyboard.press('Escape');
+    const moreRegainedFocus = await mp.evaluate(() => document.activeElement.id === 'canvas-more');
     const p0 = await mp.evaluate(() => ({ x: db.panX, y: db.panY, z: db.zoom }));
     await swipe(300, 700, 220, 640);
     const p1 = await mp.evaluate(() => ({ x: db.panX, y: db.panY, z: db.zoom }));
@@ -612,9 +617,9 @@ function appFiles(ext) {
     const sel = await mp.evaluate(() => [...selectedIds].join(','));
     await T('touchStart', [{ x: 20, y: 700 }]); await mp.waitForTimeout(800); await T('touchEnd', []); await mp.waitForTimeout(250);
     const menu = await mp.evaluate(() => document.getElementById('add-menu').style.display);
-    check('canvas works on a phone: fits, bar scrolls, one-finger pan, pinch zoom, tap select, hold menu',
-      lay.sw <= 390 && lay.cr <= 390 && lay.scrolls && Math.abs(p1.x - (p0.x - 80)) < 3 && Math.abs(p1.y - (p0.y - 60)) < 3 &&
-      p2 > p1.z * 1.3 && sel === 'b' && menu === 'flex', JSON.stringify({ lay, p0, p1, p2, sel, menu }));
+    check('canvas works on a phone: toolbar commands, one-finger pan, pinch zoom, tap select, hold menu',
+      lay.sw <= 390 && lay.cr <= 390 && !lay.scrolls && layoutOpened && moreRegainedFocus && Math.abs(p1.x - (p0.x - 80)) < 3 && Math.abs(p1.y - (p0.y - 60)) < 3 &&
+      p2 > p1.z * 1.3 && sel === 'b' && menu === 'flex', JSON.stringify({ lay, layoutOpened, moreRegainedFocus, p0, p1, p2, sel, menu }));
     await mctx.close();
   }
   {

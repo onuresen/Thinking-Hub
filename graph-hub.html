@@ -145,6 +145,9 @@
       border-color: var(--accent-glow);
     }
 
+    .graph-secondary { display: flex; gap: inherit; align-items: center; }
+    .graph-more, .graph-filter-toggle { display: none; }
+
     /* ── Legend ─────────────────────────────────────────────── */
     .legend {
       position: absolute;
@@ -761,14 +764,53 @@
       max-width: 280px;
       line-height: 1.6;
     }
-    /* Phones: header wraps, bottom bar scrolls sideways, dialog fits (P149) */
+    .graph-disclosure {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      padding: 0;
+      background: transparent;
+      border: 0;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    @media (max-width: 1020px) {
+      .controls { left: 10px; right: 10px; bottom: 10px; gap: 5px; flex-wrap: wrap; }
+      .controls > .btn, .graph-filter-toggle { min-height: 40px; }
+      .graph-more { display: inline-block; }
+      .graph-secondary {
+        display: none;
+        position: absolute;
+        right: 0;
+        bottom: calc(100% + 6px);
+        width: min(300px, 100%);
+        max-height: min(60vh, calc(100dvh - 74px));
+        padding: 8px;
+        overflow: auto;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--r);
+      }
+      .graph-secondary.open { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .graph-secondary > .btn { min-width: 0; min-height: 40px; }
+      .graph-secondary select { grid-column: 1 / -1; }
+      .view-opts { left: 10px; bottom: 60px; }
+    }
+
+    /* Compact filter panel keeps the graph visible on phones. */
     @media (max-width: 700px) {
       .header { padding: 10px 12px 8px; }
       .header-row { flex-wrap: wrap; gap: 6px; }
       .header-row > div[style] { flex-wrap: wrap; margin-left: 0 !important; }
       #graph-search { width: 120px !important; }
-      .controls { left: 10px; right: 10px; bottom: 12px; overflow-x: auto; scrollbar-width: none; }
-      .controls > * { flex: 0 0 auto; white-space: nowrap; }
+      .graph-filter-toggle { display: inline-block; }
+      .filter-bar { display: none; }
+      .filter-bar.open { display: flex; margin-top: 8px; max-height: 28vh; overflow: auto; padding: 3px; }
+      .filter-chip, .graph-disclosure { min-height: 36px; }
+      .legend { top: 8px; right: 8px; padding: 4px 8px; }
       .gh-modal { min-height: 0; }
     }
   </style>
@@ -780,9 +822,9 @@
     <div class="header-row">
       <div class="header-title">Graph</div>
       <div style="display:flex;align-items:center;gap:8px;margin-left:auto">
-        <input type="text" id="graph-search" class="gh-search-input" placeholder="Search nodes… (/)"
+        <input type="text" id="graph-search" aria-label="Search nodes" class="gh-search-input" placeholder="Search nodes… (/)"
           oninput="searchNodes(this.value)" style="width:160px;font-size:11.5px;padding:4px 9px">
-        <button id="graph-search-clear" class="gh-btn" style="display:none;padding:3px 8px;font-size:11px"
+        <button id="graph-search-clear" aria-label="Clear node search" class="gh-btn" style="display:none;padding:3px 8px;font-size:11px"
           onclick="clearNodeSearch()">✕</button>
         <select id="new-since-select" class="gh-select" style="width:auto;padding:4px 6px;font-size:11px;margin:0"
           title="Only show links created since…" onchange="setNewSinceFilter(this.value)">
@@ -794,37 +836,40 @@
         <div class="header-subtitle" id="stats">0 nodes · 0 links</div>
       </div>
     </div>
-    <div class="filter-bar" id="filter-bar"></div>
+    <button class="btn graph-filter-toggle" id="graph-filter-toggle" aria-expanded="false" aria-controls="filter-bar">Node filters</button>
+    <div class="filter-bar" id="filter-bar" role="group" aria-label="Node filters"></div>
   </div>
 
   <div class="canvas-area">
-    <div class="controls">
+    <div class="controls" role="group" aria-label="Graph controls">
       <button class="btn" onclick="fitGraph()">Fit to Screen</button>
-      <button class="btn" id="physics-btn" onclick="togglePhysics()">Freeze Layout</button>
-      <button class="btn" id="leaves-btn" onclick="toggleLeaves()">Leaves</button>
-      <button class="btn" id="orphans-btn" onclick="toggleOrphans()">Orphans</button>
-      <button class="btn frozen" id="auto-btn" onclick="toggleAutoLinks()">Auto Links</button>
-      <button class="btn" id="cpath-btn" onclick="toggleCriticalPath()" title="Highlight the longest chain of 'Blocks'/'Depends on' links between dated tasks">⛓ Critical Path</button>
-      <button class="btn" id="bottlenecks-btn" onclick="toggleBottlenecks()" title="Ring nodes whose failure would break 2+ downstream items (via 'Blocks'/'Depends on' links only)">⚠ Bottlenecks</button>
-      <select id="cluster-select" class="btn" style="padding:6px 8px" title="Collapse nodes into groups"
-        onchange="setClusterMode(this.value)">
-        <option value="none">No clustering</option>
-        <option value="project">Cluster by project</option>
-        <option value="tool">Cluster by tool</option>
-      </select>
-      <button class="btn" onclick="exportGraphPNG()">⬇ PNG</button>
       <button class="btn" onclick="openNewLinkModal()">+ New Link</button>
-      <button class="btn" id="suggest-btn" onclick="openSuggestModal()" title="Items that name a project but aren't linked to it">💡 Suggested</button>
+      <button class="btn graph-more" id="graph-more" aria-expanded="false" aria-controls="graph-secondary">Options</button>
+      <div class="graph-secondary" id="graph-secondary">
+        <button class="btn" id="physics-btn" onclick="togglePhysics()">Freeze Layout</button>
+        <button class="btn" id="leaves-btn" onclick="toggleLeaves()">Leaves</button>
+        <button class="btn" id="orphans-btn" onclick="toggleOrphans()">Orphans</button>
+        <button class="btn frozen" id="auto-btn" onclick="toggleAutoLinks()">Auto Links</button>
+        <button class="btn" id="cpath-btn" onclick="toggleCriticalPath()" title="Highlight the longest chain of 'Blocks'/'Depends on' links between dated tasks">⛓ Critical Path</button>
+        <button class="btn" id="bottlenecks-btn" onclick="toggleBottlenecks()" title="Ring nodes whose failure would break 2+ downstream items (via 'Blocks'/'Depends on' links only)">⚠ Bottlenecks</button>
+        <select id="cluster-select" class="btn" aria-label="Clustering" style="padding:6px 8px" title="Collapse nodes into groups"
+          onchange="setClusterMode(this.value)">
+          <option value="none">No clustering</option>
+          <option value="project">Cluster by project</option>
+          <option value="tool">Cluster by tool</option>
+        </select>
+        <button class="btn" id="graph-export" onclick="exportGraphPNG()">⬇ PNG</button>
+        <button class="btn" id="suggest-btn" onclick="openSuggestModal()" title="Items that name a project but aren't linked to it">💡 Suggested</button>
+      </div>
     </div>
 
     <div class="legend" id="legend"></div>
 
     <div class="view-opts visible collapsed" id="view-opts">
-      <div class="legend-title" onclick="const p = this.closest('.view-opts'); p.classList.toggle('collapsed'); document.getElementById('view-opts-arrow').textContent = p.classList.contains('collapsed') ? '▸' : '▾';"
-        style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px">
-        <span>VIEW OPTIONS</span><span class="legend-toggle" id="view-opts-arrow">▸</span>
-      </div>
-      <div class="view-opts-body">
+      <button class="legend-title graph-disclosure" type="button" aria-expanded="false" aria-controls="view-opts-body" onclick="toggleGraphDisclosure(this)">
+        <span>View options</span><span class="legend-toggle" aria-hidden="true">▸</span>
+      </button>
+      <div class="view-opts-body" id="view-opts-body">
         <label class="view-opt-row">
           <input type="checkbox" id="opt-ambient-drift" checked onchange="toggleAmbientDrift(this.checked)">
           Ambient drift
@@ -1330,6 +1375,7 @@
         const colors = _tcBar[tool] || { border: _isDarkBar ? '#555' : '#8888a0' };
         const chip = document.createElement('button');
         chip.className = 'filter-chip active';
+        chip.setAttribute('aria-pressed', 'true');
         chip.dataset.tool = tool;
         chip.style.setProperty('--chip-color', colors.border);
         const count = toolCounts[tool] || 0;
@@ -1347,11 +1393,12 @@
       legend.classList.add('visible');
       const collapsed = legend.classList.contains('collapsed');
       legend.innerHTML = `
-        <div class="legend-title" onclick="this.closest('.legend').classList.toggle('collapsed')" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px">
-          <span>TOOLS</span><span class="legend-toggle">${collapsed ? '▸' : '▾'}</span>
-        </div>`;
+        <button class="legend-title graph-disclosure" type="button" aria-expanded="${!collapsed}" aria-controls="legend-body" onclick="toggleGraphDisclosure(this)">
+          <span>Tools</span><span class="legend-toggle" aria-hidden="true">${collapsed ? '▸' : '▾'}</span>
+        </button>`;
       const body = document.createElement('div');
       body.className = 'legend-body';
+      body.id = 'legend-body';
       tools.forEach(tool => {
         const _isDarkLeg = (document.documentElement.getAttribute('data-theme') || 'dark') === 'dark';
         const c = (_isDarkLeg ? TOOL_COLORS_DARK : TOOL_COLORS_LIGHT)[tool] || (_isDarkLeg ? { bg: '#333', border: '#555' } : { bg: '#e4e4ea', border: '#8888a0' });
@@ -2677,7 +2724,11 @@
       }
       // Sync filter chip
       const chip = document.querySelector(`.filter-chip[data-tool="${tool}"]`);
-      if (chip) chip.classList.toggle('active', !hiddenTools.has(tool));
+      if (chip) {
+        const visible = !hiddenTools.has(tool);
+        chip.classList.toggle('active', visible);
+        chip.setAttribute('aria-pressed', String(visible));
+      }
       applyLeaves();
     }
 
@@ -2824,8 +2875,49 @@
       nodesDS.update(updates);
     }
 
+    function toggleGraphDisclosure(button) {
+      const expanded = !button.parentElement.classList.toggle('collapsed');
+      button.setAttribute('aria-expanded', String(expanded));
+      button.querySelector('.legend-toggle').textContent = expanded ? '▾' : '▸';
+    }
+
+    const graphMore = document.getElementById('graph-more');
+    const graphSecondary = document.getElementById('graph-secondary');
+    const graphFilterToggle = document.getElementById('graph-filter-toggle');
+    const graphFilters = document.getElementById('filter-bar');
+
+    function setGraphOptions(open, restoreFocus = false) {
+      graphSecondary.classList.toggle('open', open);
+      graphMore.setAttribute('aria-expanded', String(open));
+      if (restoreFocus) graphMore.focus({ preventScroll: true });
+    }
+
+    graphMore.onclick = () => setGraphOptions(!graphSecondary.classList.contains('open'));
+    graphSecondary.addEventListener('click', e => {
+      if (e.target.closest('#cpath-btn, #bottlenecks-btn, #suggest-btn, #graph-export') && graphMore.getClientRects().length) {
+        setGraphOptions(false, graphSecondary.contains(document.activeElement));
+      }
+    });
+    graphFilterToggle.onclick = () => {
+      const open = graphFilters.classList.toggle('open');
+      graphFilterToggle.setAttribute('aria-expanded', String(open));
+    };
+    document.addEventListener('pointerdown', e => {
+      if (!e.target.closest('#graph-secondary, #graph-more')) setGraphOptions(false);
+    });
+    if (matchMedia('(max-width: 700px)').matches) document.getElementById('legend').classList.add('collapsed');
+
     // ── Keyboard shortcuts ────────────────────────────────────
     document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && graphSecondary.classList.contains('open') && graphMore.getClientRects().length) {
+        setGraphOptions(false, true);
+        return;
+      }
+      if (e.key === 'Escape' && graphFilters.classList.contains('open') && graphFilterToggle.getClientRects().length) {
+        graphFilterToggle.click();
+        graphFilterToggle.focus();
+        return;
+      }
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
       if (e.key === 'f' || e.key === 'F') { e.preventDefault(); fitGraph(); }
       if (e.key === 'n' || e.key === 'N') { e.preventDefault(); openNewLinkModal(); }

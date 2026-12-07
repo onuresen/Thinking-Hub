@@ -115,9 +115,9 @@
       pointer-events: none;
     }
 
-    .controls > button {
-      pointer-events: auto;
-    }
+    .controls button { pointer-events: auto; }
+    .controls .toolbar-more { display: none; }
+    .canvas-secondary { display: flex; gap: inherit; }
 
     .controls > button:disabled {
       opacity: 0.4;
@@ -273,21 +273,38 @@
       outline-offset: 3px;
     }
 
-    /* Phones (P147): the bottom bar scrolls sideways instead of running off
-       the screen, the help line is hidden, and touch targets get bigger. */
-    @media (max-width: 700px) {
+    @media (max-width: 760px) {
       .controls {
-        left: 10px;
-        right: 10px;
-        bottom: 12px;
-        overflow-x: auto;
-        scrollbar-width: none;
-        padding-bottom: 2px;
+        left: 8px;
+        right: 8px;
+        bottom: 10px;
+        gap: 4px;
+        flex-wrap: wrap;
       }
-      .controls::-webkit-scrollbar { display: none; }
-      .controls > button { flex: 0 0 auto; white-space: nowrap; min-height: 40px; }
-      .help-text { display: none; }
+      .controls button { min-width: 40px; min-height: 40px; padding: 6px 8px; }
+      .controls .zoom-label, .help-text { display: none; }
+      .controls .toolbar-more { display: inline-block; }
+      .canvas-secondary {
+        display: none;
+        position: absolute;
+        left: 0;
+        bottom: calc(100% + 6px);
+        width: min(240px, 100%);
+        max-height: calc(100dvh - 70px);
+        overflow: auto;
+        padding: 6px;
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        border-radius: var(--r);
+        pointer-events: auto;
+      }
+      .canvas-secondary.open { display: grid; grid-template-columns: 1fr 1fr; }
       .board-bar { max-width: calc(100vw - 20px); }
+    }
+    #layout-menu, #tag-menu, #jump-menu, #export-menu {
+      max-width: calc(100vw - 16px);
+      max-height: min(60vh, calc(100dvh - 16px));
+      overflow: auto;
     }
     @media (pointer: coarse) {
       .bb-btn { min-width: 36px; min-height: 36px; }
@@ -1320,31 +1337,35 @@
     <canvas id="minimap-canvas" width="160" height="100"></canvas>
   </div>
 
-  <div class="controls">
-    <button class="btn" id="undo-btn" onclick="undo()" title="Undo (Ctrl+Z)" disabled>↶</button>
-    <button class="btn" id="redo-btn" onclick="redo()" title="Redo (Ctrl+Y)" disabled>↷</button>
-    <button class="btn" onclick="zoomIn()">＋ Zoom</button>
-    <button class="btn" onclick="zoomOut()">－ Zoom</button>
-    <button class="btn" onclick="resetView()">Reset View</button>
-    <button class="btn" id="connect-btn" onclick="toggleConnectMode()"
+  <div class="controls" role="group" aria-label="Canvas controls">
+    <button class="btn" id="undo-btn" onclick="undo()" aria-label="Undo" title="Undo (Ctrl+Z)" disabled>↶</button>
+    <button class="btn" id="redo-btn" onclick="redo()" aria-label="Redo" title="Redo (Ctrl+Y)" disabled>↷</button>
+    <button class="btn" onclick="zoomIn()" aria-label="Zoom in">＋<span class="zoom-label"> Zoom</span></button>
+    <button class="btn" onclick="zoomOut()" aria-label="Zoom out">−<span class="zoom-label"> Zoom</span></button>
+    <button class="btn" id="connect-btn" onclick="toggleConnectMode()" aria-pressed="false"
       title="Draw connections between nodes">Connect</button>
-    <button class="btn" id="layout-btn" onclick="toggleLayoutMenu()"
-      title="Align and arrange nodes">Layout ▾</button>
-    <button class="btn" id="tag-btn" onclick="toggleTagMenu()"
-      title="Highlight cards by tag — nothing is hidden">🏷 Tags</button>
-    <button class="btn" id="jump-btn" onclick="toggleJumpMenu()"
-      title="Jump to a frame, layer or saved view · Present">Jump ▾</button>
-    <button class="btn" id="export-btn" onclick="toggleExportMenu()" title="PNG, slides, HTML, Markdown, board file, Obsidian">Export ▾</button>
+    <button class="btn toolbar-more" id="canvas-more" aria-expanded="false" aria-controls="canvas-secondary" onclick="toggleCanvasMore()">More</button>
+    <div class="canvas-secondary" id="canvas-secondary">
+      <button class="btn" onclick="setCanvasMore(false); resetView()">Reset View</button>
+      <button class="btn" id="layout-btn" onclick="toggleLayoutMenu()" aria-expanded="false" aria-controls="layout-menu"
+        title="Align and arrange nodes">Layout ▾</button>
+      <button class="btn" id="tag-btn" onclick="toggleTagMenu()" aria-expanded="false" aria-controls="tag-menu"
+        title="Highlight cards by tag">🏷 Tags</button>
+      <button class="btn" id="jump-btn" onclick="toggleJumpMenu()" aria-expanded="false" aria-controls="jump-menu"
+        title="Jump to a frame, layer or saved view">Jump ▾</button>
+      <button class="btn" id="export-btn" onclick="toggleExportMenu()" aria-expanded="false" aria-controls="export-menu"
+        title="PNG, slides, HTML, Markdown, board file, Obsidian">Export ▾</button>
+    </div>
   </div>
   <!-- P154: every export in one menu -->
   <div class="quick-menu" id="export-menu">
-    <button class="qm-item" onmousedown="event.stopPropagation(); closeExportMenu(); exportPNG()"><span>🖼</span><span>PNG — whole board</span></button>
-    <button class="qm-item" onmousedown="event.stopPropagation(); closeExportMenu(); exportSlides()"><span>▶</span><span>Slides — one PNG per frame (.zip)</span></button>
-    <button class="qm-item" onmousedown="event.stopPropagation(); closeExportMenu(); exportInteractiveHtml()"><span>🌐</span><span>Interactive HTML</span></button>
+    <button class="qm-item" onclick=" closeExportMenu(); exportPNG()"><span>🖼</span><span>PNG — whole board</span></button>
+    <button class="qm-item" onclick=" closeExportMenu(); exportSlides()"><span>▶</span><span>Slides — one PNG per frame (.zip)</span></button>
+    <button class="qm-item" onclick=" closeExportMenu(); exportInteractiveHtml()"><span>🌐</span><span>Interactive HTML</span></button>
     <div class="qm-sep"></div>
-    <button class="qm-item" onmousedown="event.stopPropagation(); closeExportMenu(); exportBoardMarkdown()"><span>⇩</span><span>Markdown</span></button>
-    <button class="qm-item" onmousedown="event.stopPropagation(); closeExportMenu(); exportObsidianCanvas()"><span>⇩</span><span>Obsidian Canvas (.canvas)</span></button>
-    <button class="qm-item" onmousedown="event.stopPropagation(); closeExportMenu(); exportBoardFile()"><span>⇩</span><span>Board file (.json)</span></button>
+    <button class="qm-item" onclick=" closeExportMenu(); exportBoardMarkdown()"><span>⇩</span><span>Markdown</span></button>
+    <button class="qm-item" onclick=" closeExportMenu(); exportObsidianCanvas()"><span>⇩</span><span>Obsidian Canvas (.canvas)</span></button>
+    <button class="qm-item" onclick=" closeExportMenu(); exportBoardFile()"><span>⇩</span><span>Board file (.json)</span></button>
   </div>
 
   <!-- Jump menu (P132): saved views, frames, layers, present mode -->
@@ -1774,6 +1795,7 @@
       selectedNodeId = null; selectedIds = new Set();
       connectMode = false; connectSource = null; hideConnectPreview();
       document.getElementById('connect-btn')?.classList.remove('active');
+      document.getElementById('connect-btn')?.setAttribute('aria-pressed', 'false');
       viewport.classList.remove('connect-mode');
       renderAll(); renderMinimap(); renderBoardBar();
       pulseSave();
@@ -1842,6 +1864,7 @@
       selectedNodeId = null; selectedIds = new Set();
       connectMode = false; connectSource = null; hideConnectPreview(); focusId = null; activeLaneId = null; keyHi = null;
       document.getElementById('connect-btn')?.classList.remove('active');
+      document.getElementById('connect-btn')?.setAttribute('aria-pressed', 'false');
       viewport.classList.remove('connect-mode');
       fullState.activeBoardId = id;
       pulseSave();
@@ -2054,6 +2077,47 @@
     }, { passive: false });
 
     // Keep a popover fully on screen (phones are narrower than the menus).
+    function setCanvasMore(open) {
+      const more = document.getElementById('canvas-more');
+      const panel = document.getElementById('canvas-secondary');
+      const restoreFocus = !open && panel.classList.contains('open') && panel.contains(document.activeElement);
+      panel.classList.toggle('open', open);
+      more.setAttribute('aria-expanded', String(open));
+      if (restoreFocus) more.focus();
+    }
+
+    function toggleCanvasMore() {
+      setCanvasMore(!document.getElementById('canvas-secondary').classList.contains('open'));
+    }
+
+    function openCanvasControl(menu, triggerId) {
+      const trigger = document.getElementById(triggerId);
+      const more = document.getElementById('canvas-more');
+      setCanvasMore(false);
+      const rect = (more.getClientRects().length ? more : trigger).getBoundingClientRect();
+      menu.style.display = 'flex';
+      menu.style.left = rect.left + 'px';
+      menu.style.top = Math.max(8, rect.top - menu.offsetHeight - 8) + 'px';
+      clampIntoView(menu);
+      trigger.classList.add('active');
+      trigger.setAttribute('aria-expanded', 'true');
+      menu.querySelector('button:not(:disabled), input:not(:disabled)')?.focus({ preventScroll: true });
+    }
+
+    function closeCanvasControl(menuId, triggerId) {
+      const menu = document.getElementById(menuId);
+      if (menu.style.display !== 'flex') return;
+      const restoreFocus = menu.contains(document.activeElement);
+      menu.style.display = 'none';
+      const trigger = document.getElementById(triggerId);
+      trigger.classList.remove('active');
+      trigger.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) {
+        const target = trigger.getClientRects().length ? trigger : document.getElementById('canvas-more');
+        target.focus({ preventScroll: true });
+      }
+    }
+
     function clampIntoView(menu) {
       const w = menu.offsetWidth, h = menu.offsetHeight;
       const left = Math.max(8, Math.min(parseFloat(menu.style.left) || 0, window.innerWidth - w - 8));
@@ -2209,7 +2273,7 @@
           return;
         }
       }
-      if (e.code === 'Space' && !isTyping()) {
+      if (e.code === 'Space' && !isTyping() && !e.target.closest('button, a[href], summary')) {
         e.preventDefault();
         spacePressed = true;
         if (!connectMode) viewport.style.cursor = 'grab';
@@ -2224,6 +2288,7 @@
         if (document.getElementById('tag-menu').style.display === 'flex') { closeTagMenu(); return; }
         if (document.getElementById('jump-menu').style.display === 'flex') { closeJumpMenu(); return; }
         if (document.getElementById('export-menu').style.display === 'flex') { closeExportMenu(); return; }
+        if (document.getElementById('canvas-secondary').classList.contains('open')) { setCanvasMore(false); return; }
         if (document.getElementById('edge-popover').style.display === 'flex') { closeEdgePopover(); return; }
         if (document.getElementById('find-box').style.display === 'flex') { closeFind(); return; }
         if (document.getElementById('board-menu').style.display === 'flex') { closeBoardMenu(); return; }
@@ -2330,6 +2395,7 @@
       document.querySelectorAll('.node').forEach(el => el.classList.remove('connect-source'));
       const btn = document.getElementById('connect-btn');
       btn.classList.toggle('active', connectMode);
+      btn.setAttribute('aria-pressed', String(connectMode));
       viewport.classList.toggle('connect-mode', connectMode);
       const help = document.getElementById('help-text');
       help.textContent = connectMode
@@ -2665,6 +2731,7 @@
       if (!e.target.closest('#jump-menu') && !e.target.closest('#jump-btn')) closeJumpMenu();
       if (!e.target.closest('#export-menu') && !e.target.closest('#export-btn')) closeExportMenu();
       if (!e.target.closest('#tag-menu') && !e.target.closest('#tag-btn')) closeTagMenu();
+      if (!e.target.closest('#canvas-more, #canvas-secondary')) setCanvasMore(false);
     }, true);
 
     // ── Node CRUD ────────────────────────────────────────────
@@ -2932,7 +2999,9 @@
     function armConnectFrom(nodeId) {
       if (!connectMode) {
         connectMode = true;
-        document.getElementById('connect-btn').classList.add('active');
+        const button = document.getElementById('connect-btn');
+        button.classList.add('active');
+        button.setAttribute('aria-pressed', 'true');
         viewport.classList.add('connect-mode');
       }
       document.querySelectorAll('.node').forEach(el => el.classList.remove('connect-source'));
@@ -3672,9 +3741,7 @@
     const frameOrder = (a, b) => (Math.abs(a.y - b.y) > 40 ? a.y - b.y : a.x - b.x);
 
     function closeJumpMenu() {
-      const m = document.getElementById('jump-menu');
-      if (m) m.style.display = 'none';
-      document.getElementById('jump-btn')?.classList.remove('active');
+      closeCanvasControl('jump-menu', 'jump-btn');
     }
 
     function toggleJumpMenu() {
@@ -3688,11 +3755,11 @@
         b.innerHTML = `<span>${icon}</span><span></span>`;
         b.lastChild.textContent = label;
         if (key) { const k = document.createElement('span'); k.className = 'jm-key'; k.textContent = key; b.insertBefore(k, b.lastChild); }
-        b.onmousedown = e => { e.stopPropagation(); closeJumpMenu(); action(); };
+        b.onclick = () => { closeJumpMenu(); action(); };
         row.appendChild(b);
         if (del) {
           const x = document.createElement('button'); x.className = 'jm-del'; x.textContent = '✕'; x.title = 'Delete view';
-          x.onmousedown = e => { e.stopPropagation(); del(); closeJumpMenu(); toggleJumpMenu(); };
+          x.onclick = () => { del(); closeJumpMenu(); toggleJumpMenu(); };
           row.appendChild(x);
         }
         menu.appendChild(row);
@@ -3711,12 +3778,7 @@
       const rows = lanes().filter(l => l.axis === 'row').sort((a, b) => a.start - b.start);
       if (cols.length) { head('Columns'); cols.forEach(l => item('⫼', l.label, () => goLane(l))); }
       if (rows.length) { head('Rows'); rows.forEach(l => item('☰', l.label, () => goLane(l))); }
-      menu.style.display = 'flex';
-      const r = document.getElementById('jump-btn').getBoundingClientRect();
-      menu.style.left = r.left + 'px';
-      menu.style.top = Math.max(8, r.top - menu.offsetHeight - 8) + 'px';
-      clampIntoView(menu);
-      document.getElementById('jump-btn').classList.add('active');
+      openCanvasControl(menu, 'jump-btn');
     }
 
     // Present: frames in reading order; without frames, saved views.
@@ -4469,12 +4531,15 @@
       if (!counts.length) {
         list.innerHTML = '<div class="tm-empty">No tags on this board yet. Tags come from Projects (project Settings), Decisions and Meetings.</div>';
       }
-      counts.forEach(t => {
-        const row = document.createElement('div');
+      counts.forEach((t, index) => {
+        const row = document.createElement('label');
         row.className = 'tm-row' + (tagHi.has(t.key) ? ' on' : '');
-        row.innerHTML = `<input type="checkbox" ${tagHi.has(t.key) ? 'checked' : ''} tabindex="-1"><span></span><span class="tm-n">${t.count}</span>`;
+        row.innerHTML = `<input type="checkbox" ${tagHi.has(t.key) ? 'checked' : ''}><span></span><span class="tm-n">${t.count}</span>`;
         row.children[1].textContent = t.name;
-        row.onmousedown = e => { e.preventDefault(); e.stopPropagation(); toggleTagHi(t.key); };
+        row.firstElementChild.onchange = () => {
+          toggleTagHi(t.key);
+          list.querySelectorAll('input')[index]?.focus({ preventScroll: true });
+        };
         list.appendChild(row);
       });
       const hit = tagHitIds();
@@ -4488,16 +4553,11 @@
       if (menu.style.display === 'flex') { closeTagMenu(); return; }
       closeLayoutMenu();
       renderTagMenu();
-      menu.style.display = 'flex';
-      const r = document.getElementById('tag-btn').getBoundingClientRect();
-      menu.style.left = r.left + 'px';
-      menu.style.top = Math.max(8, r.top - menu.offsetHeight - 8) + 'px';
-      clampIntoView(menu);
+      openCanvasControl(menu, 'tag-btn');
     }
 
     function closeTagMenu() {
-      const m = document.getElementById('tag-menu');
-      if (m) m.style.display = 'none';
+      closeCanvasControl('tag-menu', 'tag-btn');
     }
 
     // Layout → By tag: one block per tag shared by 2+ cards. A card with
@@ -6041,17 +6101,11 @@
       const menu = document.getElementById('layout-menu');
       if (menu.style.display === 'flex') { closeLayoutMenu(); return; }
       refreshLayoutMenu();
-      menu.style.display = 'flex';
-      const r = document.getElementById('layout-btn').getBoundingClientRect();
-      menu.style.left = r.left + 'px';
-      menu.style.top = Math.max(8, r.top - menu.offsetHeight - 8) + 'px';
-      clampIntoView(menu);
-      document.getElementById('layout-btn').classList.add('active');
+      openCanvasControl(menu, 'layout-btn');
     }
 
     function closeLayoutMenu() {
-      document.getElementById('layout-menu').style.display = 'none';
-      document.getElementById('layout-btn')?.classList.remove('active');
+      closeCanvasControl('layout-menu', 'layout-btn');
     }
 
     // Marquee: drag on empty canvas selects the boxed nodes; Shift adds to the selection.
@@ -6752,18 +6806,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); c
     function toggleExportMenu() {
       const menu = document.getElementById('export-menu');
       if (menu.style.display === 'flex') { closeExportMenu(); return; }
-      menu.style.display = 'flex';
-      const btn = document.getElementById('export-btn');
-      btn.classList.add('active');
-      const r = btn.getBoundingClientRect();
-      menu.style.left = r.left + 'px';
-      menu.style.top = Math.max(8, r.top - menu.offsetHeight - 8) + 'px';
-      clampIntoView(menu);
+      openCanvasControl(menu, 'export-btn');
     }
     function closeExportMenu() {
-      const m = document.getElementById('export-menu');
-      if (m) m.style.display = 'none';
-      document.getElementById('export-btn')?.classList.remove('active');
+      closeCanvasControl('export-menu', 'export-btn');
     }
 
     async function exportPNG() {

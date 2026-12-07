@@ -47,7 +47,8 @@
     .sidebar { width: 260px; min-width: 260px; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
     .sidebar-body { flex: 1; overflow-y: auto; padding: 12px 0; }
     .sidebar-group-label { padding: 8px 16px 4px; font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text3); font-family: var(--font-mono); }
-    .sidebar-item { display: flex; align-items: center; gap: 10px; padding: 8px 16px; cursor: pointer; transition: background 0.12s; border-radius: 0; font-size: 13px; color: var(--text2); border-left: 3px solid transparent; }
+    .sidebar-item { width: 100%; background: transparent; border: 0; font-family: inherit; text-align: left; display: flex; align-items: center; gap: 10px; padding: 8px 16px; cursor: pointer; transition: background 0.12s; border-radius: 0; font-size: 13px; color: var(--text2); border-left: 3px solid transparent; }
+    .sidebar-item:focus-visible { outline-offset: -3px; }
     .sidebar-item:hover { background: var(--surface2); color: var(--text); }
     .sidebar-item.active { background: var(--accent-dim); color: var(--accent); border-left-color: var(--accent); font-weight: 600; }
     .sidebar-item-icon { font-size: 15px; flex-shrink: 0; width: 20px; text-align: center; }
@@ -159,6 +160,7 @@
     .sidebar-backdrop.open { display: block; }
     .mob-nav-btn { display: none; background: transparent; border: none; color: var(--text2); cursor: pointer; font-size: 18px; padding: 6px 8px; border-radius: var(--r-sm); flex-shrink: 0; line-height: 1; transition: background 0.1s; }
     .mob-nav-btn:hover { background: var(--surface2); }
+    .sidebar-close { display: none; }
 
     @media (max-width: 640px) {
       .sidebar {
@@ -170,9 +172,26 @@
         width: 240px; min-width: 240px;
       }
       .sidebar.open { transform: translateX(0); }
-      .mob-nav-btn { display: flex; align-items: center; }
-      .topbar { padding: 0 8px; gap: 6px; flex-wrap: nowrap; overflow-x: auto; }
-      .search-wrap { display: none; }
+      .mob-nav-btn { display: flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; }
+      .mob-nav-btn[hidden] { display: none; }
+      .topbar {
+        display: grid;
+        grid-template-columns: auto auto minmax(0, 1fr);
+        grid-template-areas: "browse logo search" "views views views";
+        height: auto;
+        padding: 8px;
+        gap: 6px;
+      }
+      .mob-nav-btn { grid-area: browse; }
+      .topbar-sep, .logo-mark { display: none; }
+      .topbar-logo { grid-area: logo; }
+      .search-wrap { grid-area: search; max-width: none; min-width: 0; }
+      .view-toggle { grid-area: views; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .view-btn { min-height: 40px; padding: 4px 2px; white-space: normal; }
+      .sidebar-close { display: block; align-self: flex-end; margin: 8px; min-height: 40px; }
+      .sidebar-item { min-height: 40px; }
+      .detail-panel { padding: 20px 12px; }
+      .detail-header-info { min-width: 0; overflow-wrap: anywhere; }
     }
   </style>
 </head>
@@ -181,20 +200,20 @@
 
   <!-- Top bar -->
   <div class="topbar">
-    <button class="mob-nav-btn" onclick="toggleSidebar()" aria-label="Open navigation">☰</button>
+    <button class="mob-nav-btn" id="hh-browse" onclick="openSidebar(this)" aria-controls="sidebar" aria-expanded="false" aria-label="Browse help">☰</button>
     <div class="topbar-logo">
       <div class="logo-mark">?</div>
       <span class="logo-text">Help &amp; Guide</span>
     </div>
     <div class="topbar-sep"></div>
-    <div class="view-toggle">
-      <button class="view-btn active" id="btn-tools"      onclick="setView('tools')">📌 Tools</button>
-      <button class="view-btn"        id="btn-frameworks" onclick="setView('frameworks')">📐 Frameworks</button>
-      <button class="view-btn"        id="btn-workflows"  onclick="setView('workflows')">⟳ Workflows</button>
+    <div class="view-toggle" role="group" aria-label="Help view">
+      <button class="view-btn active" aria-pressed="true" id="btn-tools"      onclick="setView('tools', this)">📌 Tools</button>
+      <button class="view-btn" aria-pressed="false"        id="btn-frameworks" onclick="setView('frameworks', this)">📐 Frameworks</button>
+      <button class="view-btn" aria-pressed="false"        id="btn-workflows"  onclick="setView('workflows')">⟳ Workflows</button>
     </div>
     <div class="search-wrap">
       <span class="search-icon">🔎</span>
-      <input class="search-input" id="search-input" type="text" placeholder="Search tools, frameworks…" oninput="onSearch()" />
+      <input class="search-input" id="search-input" type="search" aria-label="Search help" placeholder="Search help…" oninput="onSearch()" onkeydown="if(event.key === 'Enter'){event.preventDefault(); openSidebar(this);}" />
     </div>
   </div>
 
@@ -202,10 +221,11 @@
   <div class="content-area">
     <!-- Sidebar -->
     <div class="sidebar" id="sidebar">
+      <button type="button" class="btn btn-ghost sidebar-close" id="hh-close" onclick="closeSidebar()">Close</button>
       <div class="sidebar-body" id="sidebar-body"></div>
     </div>
     <!-- Main panel -->
-    <div class="main" id="main-panel"></div>
+    <div class="main" id="main-panel" tabindex="-1"></div>
   </div>
 
 <script>
@@ -498,6 +518,9 @@ const WORKFLOWS = [
 let view = 'tools';       // 'tools' | 'frameworks' | 'workflows'
 let selectedId = null;
 let searchQuery = '';
+const compactHelp = matchMedia('(max-width: 640px)');
+let sidebarTrigger = null;
+let releaseSidebarFocus = null;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // RENDER
@@ -505,19 +528,34 @@ let searchQuery = '';
 
 function esc(s) { return HubUtils ? HubUtils.esc(s) : String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
-function setView(v) {
-  view = v;
-  selectedId = null;
-  searchQuery = '';
-  document.getElementById('search-input').value = '';
-  document.querySelectorAll('.view-btn').forEach(b => b.classList.toggle('active', b.id === 'btn-' + v));
-  render();
+function updateViewButtons() {
+  document.querySelectorAll('.view-btn').forEach(button => {
+    const active = button.id === 'btn-' + view;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+  document.getElementById('hh-browse').hidden = view === 'workflows';
+}
+
+function setView(v, trigger) {
+  if (v !== view) {
+    view = v;
+    selectedId = null;
+    searchQuery = '';
+    document.getElementById('search-input').value = '';
+    render();
+  }
+  if (trigger && view !== 'workflows') openSidebar(trigger);
 }
 
 function onSearch() {
   searchQuery = document.getElementById('search-input').value.toLowerCase().trim();
-  // Auto-switch view to match search intent
-  if (searchQuery && view === 'workflows') setView('tools');
+  if (searchQuery && view === 'workflows') {
+    view = 'tools';
+    selectedId = null;
+    render();
+    return;
+  }
   renderSidebar();
   if (selectedId && !filteredItems().find(x => x.id === selectedId)) {
     selectedId = null;
@@ -548,6 +586,7 @@ function filteredItems() {
 }
 
 function render() {
+  updateViewButtons();
   renderSidebar();
   renderMain();
 }
@@ -579,10 +618,10 @@ function renderSidebar() {
     body.innerHTML = sorted.map(g => `
       <div class="sidebar-group-label">${esc(g)}</div>
       ${groups[g].map(t => `
-        <div class="sidebar-item ${t.id === selectedId ? 'active' : ''}" onclick="selectItem('${t.id}')">
+        <button type="button" class="sidebar-item ${t.id === selectedId ? 'active' : ''}" aria-current="${t.id === selectedId}" onclick="selectItem('${t.id}')">
           <span class="sidebar-item-icon">${t.icon}</span>
           <span class="sidebar-item-label">${esc(t.label)}</span>
-        </div>`).join('')}
+        </button>`).join('')}
     `).join('');
   }
 
@@ -595,29 +634,48 @@ function renderSidebar() {
     body.innerHTML = DOMAIN_ORDER.filter(d => groups[d]).map(d => `
       <div class="sidebar-group-label">${esc(d)}</div>
       ${groups[d].map(f => `
-        <div class="sidebar-item ${f.id === selectedId ? 'active' : ''}" onclick="selectItem('${f.id}')">
+        <button type="button" class="sidebar-item ${f.id === selectedId ? 'active' : ''}" aria-current="${f.id === selectedId}" onclick="selectItem('${f.id}')">
           <span class="sidebar-item-dot" style="background:var(--border-${COLOR_MAP[f.domain]||'blue'})"></span>
           <span class="sidebar-item-label">${esc(f.label)}</span>
-        </div>`).join('')}
+        </button>`).join('')}
     `).join('');
   }
 }
 
-function toggleSidebar() {
-  const s = document.getElementById('sidebar');
-  const b = document.getElementById('hh-backdrop');
-  b.classList.toggle('open', s.classList.toggle('open'));
+function openSidebar(trigger) {
+  if (!compactHelp.matches || view === 'workflows') return;
+  const sidebar = document.getElementById('sidebar');
+  if (sidebar.classList.contains('open')) return;
+  sidebarTrigger = trigger;
+  sidebar.inert = false;
+  sidebar.classList.add('open');
+  document.getElementById('hh-backdrop').classList.add('open');
+  document.getElementById('hh-browse').setAttribute('aria-expanded', 'true');
+  releaseSidebarFocus = HubUtils.trapFocus(sidebar);
+  (sidebar.querySelector('.sidebar-item') || document.getElementById('hh-close')).focus();
 }
-function closeSidebar() {
-  document.getElementById('sidebar').classList.remove('open');
+
+function closeSidebar(restoreFocus = true) {
+  const sidebar = document.getElementById('sidebar');
+  const wasOpen = sidebar.classList.contains('open');
+  sidebar.classList.remove('open');
+  sidebar.inert = compactHelp.matches;
   document.getElementById('hh-backdrop').classList.remove('open');
+  document.getElementById('hh-browse').setAttribute('aria-expanded', 'false');
+  releaseSidebarFocus?.();
+  releaseSidebarFocus = null;
+  if (wasOpen && restoreFocus) sidebarTrigger?.focus();
+  sidebarTrigger = null;
 }
 
 function selectItem(id) {
-  closeSidebar();
+  const mobileSelection = compactHelp.matches && document.getElementById('sidebar').classList.contains('open');
+  closeSidebar(false);
   selectedId = id;
   renderSidebar();
   renderMain();
+  if (mobileSelection) document.getElementById('main-panel').focus();
+  else document.querySelector('.sidebar-item.active')?.focus();
 }
 
 function renderMain() {
@@ -657,7 +715,6 @@ function switchToFramework(fwId) {
   selectedId = fwId;
   searchQuery = '';
   document.getElementById('search-input').value = '';
-  document.querySelectorAll('.view-btn').forEach(b => b.classList.toggle('active', b.id === 'btn-frameworks'));
   render();
 }
 
@@ -668,7 +725,6 @@ function switchToTool(toolId) {
   selectedId = tool.id;
   searchQuery = '';
   document.getElementById('search-input').value = '';
-  document.querySelectorAll('.view-btn').forEach(b => b.classList.toggle('active', b.id === 'btn-tools'));
   render();
 }
 
@@ -812,6 +868,11 @@ function renderWelcome(panel) {
 
 document.addEventListener('DOMContentLoaded', () => {
   render();
+  document.getElementById('sidebar').inert = compactHelp.matches;
+  compactHelp.addEventListener('change', () => closeSidebar(false));
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.getElementById('sidebar').classList.contains('open')) closeSidebar();
+  });
   HubBootstrap.start('help-hub');
 });
 </script>

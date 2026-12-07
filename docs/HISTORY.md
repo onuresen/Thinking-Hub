@@ -4,6 +4,13 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### ~~Priority 206 — Toolbars, filters and narrow screens~~ ✓ Done `[group: polish]`
+Canvas keeps Undo, Redo, Zoom and Connect in reach and groups other commands under More on narrow screens. Graph keeps Fit to Screen and New Link visible, with Options for secondary commands and a compact node-filter panel. Profile wraps all categories into view, Tags keeps row actions inside the viewport, and Help gives its view buttons and search dedicated space on phones.
+
+**Verified:** Chromium at 320, 390, 640, 761, 1024 and 1440 px. Checked Canvas Layout and keyboard export, Graph Options and node filters, all Profile categories, tag rename, and Help search and navigation. Smoke, flows and Vault Bridge pass.
+
+**Files:** `canvas-hub.html`, `graph-hub.html`, `achievements-hub.html`, `tags-hub.html`, `help-hub.html`, `sw.js`, `tests/smoke.js`
+
 ### ~~Priority 205 — Daily work and quick capture~~ ✓ Done `[group: work]`
 Home opens the last project or one with work underway, the next meeting occurrence, and the existing quick-capture field. Schedule groups crowded week slots and opens the full list of entries when a month cell overflows. Meetings adds direct links to notes, decisions, and open actions for the selected occurrence. Capture fits narrow screens and previews the chosen promotion destination before writing.
 

@@ -196,6 +196,17 @@
       background: var(--accent-dim); color: var(--accent); border-color: var(--accent-glow);
     }
 
+    @media (max-width: 640px) {
+      .ach-filter-tabs {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        padding: 8px 12px;
+        overflow: visible;
+      }
+      .ach-tab { min-height: 40px; padding: 4px 3px; white-space: normal; }
+      .ach-scroll-area { min-height: 0; padding-inline: 12px; }
+    }
+
     /* ── Scroll area ── */
     .ach-scroll-area { flex: 1; overflow-y: auto; padding: 20px 24px 0; }
 
@@ -347,13 +358,13 @@
   </div>
 
   <!-- Filter tabs -->
-  <div class="ach-filter-tabs">
-    <button class="ach-tab active" data-cat="all">All</button>
-    <button class="ach-tab" data-cat="explorer">🗺️ Explorer</button>
-    <button class="ach-tab" data-cat="thinker">💡 Thinker</button>
-    <button class="ach-tab" data-cat="builder">🏗️ Builder</button>
-    <button class="ach-tab" data-cat="reflector">📓 Reflector</button>
-    <button class="ach-tab" data-cat="connector">🔗 Connector</button>
+  <div class="ach-filter-tabs" role="group" aria-label="Achievement category">
+    <button class="ach-tab active" aria-pressed="true" data-cat="all">All</button>
+    <button class="ach-tab" aria-pressed="false" data-cat="explorer">🗺️ Explorer</button>
+    <button class="ach-tab" aria-pressed="false" data-cat="thinker">💡 Thinker</button>
+    <button class="ach-tab" aria-pressed="false" data-cat="builder">🏗️ Builder</button>
+    <button class="ach-tab" aria-pressed="false" data-cat="reflector">📓 Reflector</button>
+    <button class="ach-tab" aria-pressed="false" data-cat="connector">🔗 Connector</button>
   </div>
 
   <!-- Scroll area: grid + heatmap -->
@@ -893,8 +904,10 @@
 
   document.querySelectorAll('.ach-tab').forEach(tab => {
     tab.addEventListener('click', () => {
-      document.querySelectorAll('.ach-tab').forEach(t => t.classList.remove('active'));
-      tab.classList.add('active');
+      document.querySelectorAll('.ach-tab').forEach(button => {
+        button.classList.toggle('active', button === tab);
+        button.setAttribute('aria-pressed', String(button === tab));
+      });
       renderGrid(tab.dataset.cat);
     });
   });
