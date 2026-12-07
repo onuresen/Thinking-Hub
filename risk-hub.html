@@ -190,6 +190,9 @@
       .topbar { height: auto; min-height: 54px; flex-wrap: wrap; padding: 6px 12px; }
       .topbar-spacer { flex: 1 1 0; min-width: 0; }
     }
+    .risk-followup { display:flex; flex-wrap:wrap; gap:4px 10px; margin-top:6px; font-size:12px; color:var(--text2); overflow-wrap:anywhere; }
+    .risk-followup b { color:var(--text3); }
+    .risk-mitigation-preview { flex-basis:100%; }
   </style>
 </head>
 <body>
@@ -503,6 +506,11 @@
             <span class="status-badge ${r.status||'open'}">${r.status||'open'}</span>
             ${r.projectName ? `<span class="proj-badge">📁 ${_esc(r.projectName)}</span>` : ''}
           </div>
+          ${r.owner || r.mitigation || r.reviewDate ? `<div class="risk-followup">
+            ${r.owner ? `<span><b>Owner</b> ${HubUtils.esc(r.owner)}</span>` : ''}
+            ${r.reviewDate ? `<span><b>Review</b> ${HubUtils.esc(r.reviewDate)}</span>` : ''}
+            ${r.mitigation ? `<span class="risk-mitigation-preview"><b>Mitigation</b> ${HubUtils.esc(r.mitigation.trim().split(/\r?\n/)[0])}</span>` : ''}
+          </div>` : ''}
         </div>
         <div class="risk-score" style="color:${color}">${s}</div>
       </div>`;

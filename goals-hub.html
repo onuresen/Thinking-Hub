@@ -272,6 +272,8 @@
       .topbar { height: auto; min-height: 54px; flex-wrap: wrap; padding: 6px 12px; }
       .topbar-spacer { flex: 1 1 0; min-width: 0; }
     }
+    .obj-evidence { margin-top:6px; font-size:12px; line-height:1.4; color:var(--text2); overflow-wrap:anywhere; }
+    .obj-evidence span { color:var(--text3); }
   </style>
 </head>
 <body>
@@ -589,6 +591,10 @@
     const pct = objProgress(obj);
     const color = obj.color || OBJ_COLORS[0];
     const fillColor = color;
+    const latest = (obj.keyResults || []).filter(kr => HubUtils.isoToLocalDay(kr.updatedAt))
+      .reduce((recent, kr) => !recent || kr.updatedAt > recent.updatedAt ? kr : recent, null);
+    const evidence = latest?.type === 'number' ? [parseFloat(latest.current) || 0, '/', parseFloat(latest.target) || 0, latest.unit || ''].join(' ').trim()
+      : latest ? (latest.done ? 'Complete' : 'Open') : '';
     // Risk count (COSO-ERM linkage)
     let riskCount = 0;
     if (obj.projectId) {
@@ -640,6 +646,7 @@
             <div class="obj-progress-bar"><div class="obj-progress-fill" style="width:${pct}%;background:${color}"></div></div>
             <div class="obj-progress-pct">${pct}%</div>
           </div>
+          ${latest ? `<div class="obj-evidence"><span>Latest key result update · ${HubUtils.isoToLocalDay(latest.updatedAt)}</span><br>${_esc(latest.title || 'Key result')} · ${_esc(evidence)}</div>` : ''}
         </div>
         <div class="obj-card-actions">
           <button class="obj-action-btn" onclick="openObjModal('${obj.id}')" title="Edit">✎</button>

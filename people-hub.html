@@ -256,6 +256,10 @@
     .ph-cap-val { font-size: 12px; font-family: var(--font-mono); min-width: 36px; }
     .ph-check-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
     .ph-modal-footer { display: flex; gap: 8px; justify-content: flex-end; }
+    .load-sources { margin-top:6px; font-size:11px; color:var(--text2); }
+    .load-sources summary { cursor:pointer; }
+    .load-sources ul { margin:4px 0 0; padding-left:16px; }
+    .load-sources li { overflow-wrap:anywhere; }
   </style>
 </head>
 <body>
@@ -391,19 +395,35 @@
       for (const proj of (ph.projects || [])) {
         for (const t of (proj.tasks || [])) {
           if (t.assigneeId === memberId) {
-            out.push({ ...t, projectName: proj.name, projectId: proj.id });
+            out.push({ ...t, projectName: proj.name, projectId: proj.id, projectArchived: !!proj.archived });
           }
         }
       }
       return out;
     }
 
-    function getOpenTasksFor(memberId) {
-      return getTasksFor(memberId).filter(t => !t.done && t.status !== 'done');
+    function isOpenTask(task) {
+      return !task.archived && !task.done && task.status !== 'done';
     }
 
-    function calcLoad(member) {
-      const open = getOpenTasksFor(member.id).length;
+    function getOpenTasksFor(memberId) {
+      return getTasksFor(memberId).filter(t => !t.projectArchived && isOpenTask(t));
+    }
+
+    function loadSources(tasks) {
+      if (!tasks.length) return '';
+      const projects = new Map();
+      tasks.forEach(task => {
+        const project = projects.get(task.projectId) || { name: task.projectName, count: 0 };
+        project.count += 1;
+        projects.set(task.projectId, project);
+      });
+      const rows = [...projects.values()].sort((a, b) => b.count - a.count);
+      return '<details class="load-sources"><summary>Open tasks across ' + projects.size + (projects.size === 1 ? ' project' : ' projects') + '</summary><ul>' +
+        rows.map(project => '<li>' + esc(project.name || 'Untitled project') + ' · ' + project.count + '</li>').join('') + '</ul></details>';
+    }
+
+    function calcLoad(member, open = getOpenTasksFor(member.id).length) {
       const cap = member.capacity || 100;
       return Math.min(100, Math.round(open / Math.max(1, cap / 10) * 100));
     }
@@ -519,8 +539,9 @@
     }
 
     function renderSectionCard(m) {
-      const load = calcLoad(m);
-      const open = getOpenTasksFor(m.id).length;
+      const tasks = getOpenTasksFor(m.id);
+      const open = tasks.length;
+      const load = calcLoad(m, open);
       const indent = (m.depth || 0) * 20;
       const dept = m.department ? `<span class="org-dept"> · ${esc(m.department)}</span>` : '';
 
@@ -540,12 +561,14 @@
           <span class="load-pct">${load}%</span>
           <span class="load-tasks">${open} tasks</span>
         </div>` : ''}
+        ${loadSources(tasks)}
       </div>`;
     }
 
     function renderLeafCard(m) {
-      const load = calcLoad(m);
-      const open = getOpenTasksFor(m.id).length;
+      const tasks = getOpenTasksFor(m.id);
+      const open = tasks.length;
+      const load = calcLoad(m, open);
       const muted = open === 0;
       const skillsHtml = (m.skills || []).slice(0, 3).map(s => `<span class="skill-pill">${esc(s)}</span>`).join('');
 
@@ -566,6 +589,7 @@
         </div>
         ${skillsHtml ? `<div class="skills-row">${skillsHtml}</div>` : ''}
         ${m.availability ? `<div class="avail-note">⏱ ${esc(m.availability)}</div>` : ''}
+        ${loadSources(tasks)}
       </div>`;
     }
 
@@ -585,7 +609,7 @@
       }
 
       const ph = getPHData();
-      const projects = ph.projects || [];
+      const projects = (ph.projects || []).filter(project => !project.archived);
       // Rows = projects; Columns = members (up to 10, hierarchically sorted)
       const sorted = orderedMembers(members).slice(0, 10);
 
@@ -601,11 +625,11 @@
 
       const dataRows = projects.map(proj => {
         const cells = sorted.map(m => {
-          const n = (proj.tasks || []).filter(t => t.assigneeId === m.id && !t.done && t.status !== 'done').length;
+          const n = (proj.tasks || []).filter(t => t.assigneeId === m.id && isOpenTask(t)).length;
           return `<td class="mx-cell${n > 0 ? ' has' : ''}">${n || '—'}</td>`;
         }).join('');
         const projTotal = sorted.reduce((s, m) =>
-          s + (proj.tasks || []).filter(t => t.assigneeId === m.id && !t.done && t.status !== 'done').length, 0);
+          s + (proj.tasks || []).filter(t => t.assigneeId === m.id && isOpenTask(t)).length, 0);
         const nameShort = proj.name.length > 32 ? proj.name.slice(0, 31) + '…' : proj.name;
         return `<tr><td class="mx-proj-cell" title="${esc(proj.name)}">${esc(nameShort)}</td>${cells}<td class="mx-total">${projTotal || '—'}</td></tr>`;
       }).join('');

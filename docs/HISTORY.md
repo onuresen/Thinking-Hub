@@ -4,6 +4,13 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### ~~Priority 208 — Decision and relationship pages~~ ✓ Done `[group: direction]`
+Decisions surfaces rationale, revisit details and outcomes. Goals shows the latest dated key-result update, Risks puts owner and mitigation on the register, People shows the projects behind each member's load, and Stakeholders displays waiting-on items and optional next follow-ups in the roster.
+
+**Verified:** Chromium at 390 and 1440 px for decision summaries, key-result updates, risk details, assignment counts and follow-up editing. Smoke, flows and Vault Bridge pass.
+
+**Files:** `decision-hub.html`, `goals-hub.html`, `risk-hub.html`, `people-hub.html`, `stakeholder-hub.html`, `sw.js`
+
 ### ~~Priority 207 — Reading and reflection~~ ✓ Done `[group: think]`
 Learning offers a Resume shortcut for recent in-progress work. Signals places the reading summary, comments and actions ahead of file setup, with Take forward still recording the explicit choice. Cabinet highlights the text that connects past entries to current work. Journal puts writing first with prompts and rituals folded below it. Saved Ideas can open as selected notes in Idea Canvas and return to their original text and History.
 

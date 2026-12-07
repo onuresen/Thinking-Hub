@@ -72,7 +72,8 @@
     .sh-info { flex: 1; min-width: 0; }
     .sh-name { font-size: 12.5px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sh-role { font-size: 10.5px; color: var(--text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .waiting-badge { font-size: 12px; flex-shrink: 0; cursor: help; }
+    .sh-followup { display:grid; gap:3px; margin-top:5px; font-size:12px; line-height:1.35; color:var(--text2); overflow-wrap:anywhere; }
+    .sh-followup b { color:var(--text3); }
     .q-add-btn {
       background: none; border: 1px dashed var(--border); border-radius: var(--r-sm);
       color: var(--text3); font-size: 11px; padding: 4px; cursor: pointer;
@@ -207,6 +208,10 @@
       <div>
         <div class="field-label">Waiting on / current ask</div>
         <textarea class="field-textarea" id="dp-waiting" oninput="dpChange()" placeholder="What do you need from them right now? Leave blank once it's resolved."></textarea>
+      </div>
+      <div>
+        <label class="field-label" for="dp-follow-up">Next follow-up</label>
+        <input class="field-input" id="dp-follow-up" placeholder="e.g. Send the revised drawings Tuesday">
       </div>
       <div>
         <div class="field-label">Notes</div>
@@ -475,7 +480,6 @@
 
       if (isSelfNamedOrg(g)) {
         const sh = g.members[0];
-        const waitBadge = sh.waitingOn ? `<span class="waiting-badge" title="Waiting on: ${_esc(sh.waitingOn)}">⏳</span>` : '';
         return `<div class="org-card" ${dragAttrs}
           ondragover="onOrgCardDragOver(event,'${nameJs}')" ondragleave="onOrgCardDragLeave(event)" ondrop="onOrgCardDrop(event,'${nameJs}','${orgTypeJs}')"
           onclick="openDetail('${sh.id}')" style="cursor:pointer">
@@ -483,9 +487,9 @@
             <span class="org-drag-handle">⠿</span>
             <div class="sh-avatar" style="width:22px;height:22px;font-size:10px">${shAvatarHtml(sh)}</div>
             <div class="org-name">${_esc(orgName)}</div>
-            ${waitBadge}
             <span class="org-type-badge ${badgeClass}">${_esc(badgeLabel)}</span>
           </div>
+          ${stakeholderFollowUp(sh)}
           ${projChips}
         </div>`;
       }
@@ -507,8 +511,13 @@
 
   // ── Render ───────────────────────────────────────────────────────────────────
 
+  function stakeholderFollowUp(sh) {
+    if (!sh.waitingOn && !sh.nextFollowUp) return '';
+    const row = (label, value) => value ? '<div><b>' + label + '</b> ' + HubUtils.esc(value) + '</div>' : '';
+    return '<div class="sh-followup">' + row('Waiting on', sh.waitingOn) + row('Next follow-up', sh.nextFollowUp) + '</div>';
+  }
+
   function renderCard(sh, draggable) {
-    const waitBadge = sh.waitingOn ? `<span class="waiting-badge" title="Waiting on: ${_esc(sh.waitingOn)}">⏳</span>` : '';
     const dragAttrs = draggable
       ? `draggable="true" ondragstart="onPersonDragStart(event,'${sh.id}')" ondragend="onPersonDragEnd(event)"`
       : '';
@@ -517,8 +526,8 @@
       <div class="sh-info">
         <div class="sh-name">${_esc(sh.name||'Unnamed')}</div>
         ${sh.role ? `<div class="sh-role">${_esc(sh.role)}</div>` : ''}
+        ${stakeholderFollowUp(sh)}
       </div>
-      ${waitBadge}
     </div>`;
   }
 
@@ -540,6 +549,7 @@
     document.getElementById('dp-org').value = sh.org || '';
     document.getElementById('dp-orgtype').value = sh.orgType || '';
     document.getElementById('dp-waiting').value = sh.waitingOn || '';
+    document.getElementById('dp-follow-up').value = sh.nextFollowUp || '';
     document.getElementById('dp-notes').value = sh.notes || '';
     _dpProjectIds = (sh.projectIds || []).slice();
     _dpProjectRoles = { ...(sh.projectRoles || {}) };
@@ -626,6 +636,9 @@
     sh.org = document.getElementById('dp-org').value.trim();
     sh.orgType = document.getElementById('dp-orgtype').value;
     sh.waitingOn = document.getElementById('dp-waiting').value.trim();
+    const followUp = document.getElementById('dp-follow-up').value.trim();
+    if (followUp) sh.nextFollowUp = followUp;
+    else delete sh.nextFollowUp;
     sh.notes = document.getElementById('dp-notes').value.trim();
     sh.projectIds = _dpProjectIds.slice();
     sh.projectRoles = { ..._dpProjectRoles };

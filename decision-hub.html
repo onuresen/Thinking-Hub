@@ -443,6 +443,13 @@
       .topbar { height: auto; min-height: 52px; flex-wrap: wrap; padding: 6px 8px; }
       .topbar-title { min-width: 0; flex: 1 1 140px; }
     }
+    .decision-at-a-glance {
+      display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 190px),1fr)); gap:8px; margin:0 0 12px;
+    }
+    .decision-at-a-glance > div { min-width:0; padding:10px; background:var(--surface2); border:1px solid var(--border); border-radius:var(--r-sm); }
+    .decision-at-a-glance dt { font-size:11px; font-weight:700; color:var(--text3); }
+    .decision-at-a-glance dd { margin:4px 0 0; color:var(--text); font-size:13px; overflow-wrap:anywhere; white-space:pre-wrap; }
+    .decision-at-a-glance .decision-review-due { color:var(--accent-super); }
   </style>
 </head>
 
@@ -838,9 +845,20 @@
       if (currentTab === 'log') {
         const projOpts = HubData.getProjects().slice().sort((a, b) => (a.name || '').localeCompare(b.name || '')).map(p => `<option value="${p.id}" ${dec.projectId === p.id ? 'selected' : ''}>${p.name}</option>`).join('');
 
+        const labels = { held: 'Held', partly: 'Partly held', didnt: 'Did not hold', tooearly: 'Too early to tell' };
+        const outcome = [labels[dec.outcome?.result], dec.outcome?.note].filter(Boolean).join(' · ');
+        const reviewDue = dec.revisitDate && dec.revisitDate <= HubUtils.todayLocal() && !dec.outcome;
+        const checkIn = [dec.revisitDate, dec.revisitWhen].filter(Boolean).join(' · ');
+        const rationale = dec.reason || dec.reasoning || '';
+        const showSummary = outcome || checkIn || rationale;
         const logHasExtra = !!(dec.projectId || dec.type !== 'decision' || dec.confidence !== 'medium' || dec.tags || dec.reason || dec.obsidianNote || dec.cynefin || dec.alternative || dec.revisitWhen || dec.revisitDate || dec.outcome);
         const obsidianLink = (() => { const v = (HubStorage.get('hub-settings-v1') || {}).obsidianVault || ''; return (dec.obsidianNote && v) ? `<a href="obsidian://open?vault=${encodeURIComponent(v)}&file=${encodeURIComponent(dec.obsidianNote)}" style="display:inline-flex;align-items:center;gap:4px;padding:8px 12px;background:var(--surface3);border:1px solid var(--border2);border-radius:var(--r-sm);color:var(--text2);text-decoration:none;font-size:12px;font-weight:500;white-space:nowrap;transition:background 0.12s" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background='var(--surface3)'">⟡ Open</a>` : ''; })();
         c.innerHTML = `
+          ${showSummary ? `<dl class="decision-at-a-glance" aria-label="Decision at a glance">
+            ${rationale ? `<div><dt>Rationale</dt><dd>${HubUtils.esc(rationale)}</dd></div>` : ''}
+            ${checkIn ? `<div><dt class="${reviewDue ? 'decision-review-due' : ''}">${reviewDue ? 'Revisit due' : 'Revisit'}</dt><dd>${HubUtils.esc(checkIn)}</dd></div>` : ''}
+            <div><dt>Outcome</dt><dd>${HubUtils.esc(outcome || 'Not scored yet')}</dd></div>
+          </dl>` : ''}
           <div class="card">
             <div class="form-group">
               <label class="form-label">Title</label>
