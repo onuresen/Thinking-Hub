@@ -4,6 +4,16 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### ~~Priority 211 — Signals reads the month files of the mailbox~~ ✓ Done `[group: signals]`
+The Signals Hub mailbox now keeps one file per month (`readings-YYYY-MM.json`, `news-YYYY-MM.json`) instead of one file per day. Signals reads them from a linked folder or by Import files, and still reads the old `reviews/`, `requests/`, `news/` and `state/` folders. A linked `signals-hub` folder resolves to its `mailbox/`. Taps are written to `hub-state.json` in the mailbox.
+
+Key decisions:
+- **Decision:** split a month file into the single readings and news days the page already knows. **Why:** import dedupe (`hasReading`, `newsFiles` keyed `news-<day>.json`) keeps working, so nothing imports twice. **Alternative:** a new store shape, rejected as churn. **Confidence:** high.
+
+**Verified:** flows (new flow12 month-file check; the flow12 Library count check fails before this change too) and smoke.
+
+**Files:** `signals-hub.html`, `tests/flows.js`
+
 ### ~~Priority 210 — Ready to review on Home~~ ✓ Done `[group: prepared work]`
 Home shows one source-backed prepared item beside the Resume project shortcuts. It opens the matching reading and action in Signals, carries the estimated review time, and leaves approval to Take forward. Prepared work travels as optional metadata on the existing reading exchange.
 

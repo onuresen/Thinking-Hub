@@ -25,7 +25,7 @@
 
     Data in: a linked folder (read on every open, like the vault folder) or
     files imported by hand. Data out: a state file written into the linked
-    folder (state/hub-state.json), or saved by hand, and the full backup
+    folder (mailbox/hub-state.json), or saved by hand, and the full backup
     (`signals-hub-v1`). The page sends nothing anywhere and needs no server.
   -->
   <style>
@@ -606,11 +606,35 @@
     }
     const supported = () => typeof window.showDirectoryPicker === 'function';
     async function child(dir, name) { try { return await dir.getDirectoryHandle(name); } catch { return null; } }
+    // The reading files sit in signals-hub/mailbox: one file per month
+    // (readings-YYYY-MM.json, news-YYYY-MM.json). Older mailboxes kept
+    // reviews/, requests/, news/ and state/ folders; both are read.
+    async function hasMonthFiles(dir) {
+      for await (const [name, h] of dir.entries()) if (h.kind === 'file' && /^(readings|news)-\d{4}-\d{2}\.json$/.test(name)) return true;
+      return false;
+    }
     async function resolveFolder(handle) {
       const inner = await child(handle, 'signals-hub');
-      if (inner) return inner;
-      if (await child(handle, 'reviews') || await child(handle, 'news')) return handle;
+      if (inner) return (await child(inner, 'mailbox')) || inner;
+      const mailbox = await child(handle, 'mailbox');
+      if (mailbox) return mailbox;
+      if (await child(handle, 'reviews') || await child(handle, 'news') || await hasMonthFiles(handle)) return handle;
       return null;
+    }
+    // A month file holds many days or readings; split it into the single files the page knows.
+    function addMonth(d) {
+      let readings = 0, news = 0;
+      if (d && d.schema === 'signals-hub-readings-month-v1') {
+        (d.readings || []).forEach((entry) => {
+          if (entry && entry.review && !hasReading(entry.requestId)) readings += addReading(entry.review, entry.request || null) ? 1 : 0;
+        });
+      } else if (d && d.schema === 'signals-hub-news-month-v1') {
+        Object.keys(d.days || {}).sort().forEach((day) => {
+          const one = d.days[day] || {};
+          news += addNews({ schema: 'signals-hub-news-v1', createdAt: one.createdAt, items: one.items }, `news-${day}.json`);
+        });
+      }
+      return { readings, news };
     }
     async function readJson(fileHandle) {
       try { return JSON.parse(await (await fileHandle.getFile()).text()); } catch { return null; }
@@ -659,8 +683,16 @@
         if (addReading(review, request)) readings += 1;
       }
       for (const [name, h] of await jsonFiles(await child(folder, 'news'))) news += addNews(await readJson(h), name);
+      for (const [name, h] of await jsonFiles(folder)) {
+        if (!/^(readings|news)-\d{4}-\d{2}\.json$/.test(name)) continue;
+        const added = addMonth(await readJson(h));
+        readings += added.readings; news += added.news;
+      }
+      let pcState = null;
+      try { pcState = await readJson(await folder.getFileHandle('pc-state.json')); } catch { }
       const stateDir = await child(folder, 'state');
-      if (stateDir) { try { adoptPcState(await readJson(await stateDir.getFileHandle('pc-state.json'))); } catch { } }
+      if (!pcState && stateDir) { try { pcState = await readJson(await stateDir.getFileHandle('pc-state.json')); } catch { } }
+      if (pcState) adoptPcState(pcState);
       save(false);
       if (readings) shownIndex = 0;
       render();
@@ -675,8 +707,7 @@
           try { perm = await linkHandle.requestPermission({ mode: 'readwrite' }); } catch { }
         }
         if (perm !== 'granted') throw new Error('write permission not granted');
-        const dir = await folder.getDirectoryHandle('state', { create: true });
-        const fh = await dir.getFileHandle('hub-state.json', { create: true });
+        const fh = await folder.getFileHandle('hub-state.json', { create: true });
         const w = await fh.createWritable();
         await w.write(JSON.stringify(stateFile(), null, 2));
         await w.close();
@@ -693,7 +724,7 @@
     }
     function saveTapsFile() {
       download('hub-state.json', JSON.stringify(stateFile(), null, 2), 'application/json');
-      showToast('Saved hub-state.json. Put it in the state folder.');
+      showToast('Saved hub-state.json. Put it in the mailbox folder.');
     }
     async function importFiles(files) {
       const parsed = [];
@@ -705,6 +736,10 @@
         if (d && d.schema === 'signals-hub-review-v1') readings += addReading(d, requests[d.requestId]) ? 1 : 0;
         else if (d && d.schema === 'signals-hub-news-v1') news += addNews(d, name);
         else if (d && d.schema === 'signals-hub-pc-state-v1') adoptPcState(d);
+        else if (d && /^signals-hub-(readings|news)-month-v1$/.test(d.schema)) {
+          const added = addMonth(d);
+          readings += added.readings; news += added.news;
+        }
         else if (!(d && d.schema === 'signals-hub-review-request-v1')) other += 1;
       });
       save(false);

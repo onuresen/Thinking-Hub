@@ -675,6 +675,22 @@ function startServer() {
     const comment = await page.evaluate(() => { SignalsHubTool.addNote('This deserves a closer look.', { kind: 'insight', ref: 'req:0', title: 'Checking is the bottleneck' }); return SignalsHubTool.stateFile().notes[0]; });
     check('flow12: natural comments travel in the state file', comment.text === 'This deserves a closer look.' && comment.about.kind === 'insight', JSON.stringify(comment));
     check('flow12: no page errors', errors.length === 0, errors.join(' | '));
+    const month = await page.evaluate(async () => {
+      const review = { schema: 'signals-hub-review-v1', requestId: 'req-2026-12-01-month', weekPlan: 'Plan.', followUps: [], newEvidence: [],
+        continuity: [], news: [], companies: [], solutions: [], trends: [], projectReadings: [], feedback: [], ideas: [],
+        insights: [{ headline: 'Month files carry readings', summary: 's', citations: ['item:9'] }], directions: [] };
+      const readings = { schema: 'signals-hub-readings-month-v1', month: '2026-12', readings: [{ requestId: review.requestId,
+        request: { id: review.requestId, createdAt: '2026-12-01T22:00:00Z', evidence: [{ id: 'item:9', title: 'T', url: 'https://d.example/9' }],
+          projects: [{ projectId: 'p1', name: 'CDI' }] }, review }] };
+      const news = { schema: 'signals-hub-news-month-v1', month: '2026-12', days: {
+        '2026-12-01': { createdAt: '2026-12-01T22:00:00Z', items: [{ title: 'Month news', url: 'https://e.example/1', sourceName: 'E', publishedAt: '2026-12-01' }] } } };
+      const file = (name, obj) => new File([JSON.stringify(obj)], name, { type: 'application/json' });
+      const first = await SignalsHubTool.importFiles([file('readings-2026-12.json', readings), file('news-2026-12.json', news)]);
+      const again = await SignalsHubTool.importFiles([file('readings-2026-12.json', readings), file('news-2026-12.json', news)]);
+      return { first, again, has: SignalsHubTool.data.readings.some((r) => r.requestId === review.requestId) };
+    });
+    check('flow12: month files of the mailbox import once', month.first.readings === 1 && month.first.news === 1
+      && month.again.readings === 0 && month.again.news === 0 && month.has, JSON.stringify(month));
     await page.close();
   }
 
