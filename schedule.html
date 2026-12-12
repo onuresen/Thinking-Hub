@@ -292,8 +292,11 @@
       seminar: { icon: '🎤', label: 'Seminar',         bg: 'var(--node-purple)', fg: 'var(--border-purple)' },
       training:{ icon: '🎓', label: 'Training',        bg: 'var(--node-gray)',   fg: 'var(--border-gray)' },
       holiday: { icon: '🎌', label: 'Public Holiday',  bg: 'var(--node-red)',    fg: 'var(--border-red)' },
-      off:     { icon: '🌴', label: 'Day Off',         bg: 'var(--node-green)',  fg: 'var(--border-green)' },
+      off:     { icon: '🌴', label: 'Day Off (Full Day)',         bg: 'var(--node-green)',  fg: 'var(--border-green)' },
     };
+
+    DAY_TAGS['off-am'] = { ...DAY_TAGS.off, label: 'Day Off (Morning)', fill: 'top', marker: 'AM' };
+    DAY_TAGS['off-pm'] = { ...DAY_TAGS.off, label: 'Day Off (Afternoon)', fill: 'bottom', marker: 'PM' };
 
     // Week-grid layout constants
     const WG_START_MIN = 6 * 60;   // 06:00
@@ -505,6 +508,7 @@
       // Reset week-mode artifacts in case we're switching back from week view
       const header = document.getElementById('cal-week-header');
       header.classList.remove('week-mode');
+      header.querySelectorAll('.cal-week-label').forEach(label => { label.style.backgroundImage = ''; });
       document.getElementById('cwl-gutter').style.display = 'none';
       const monthLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
       for (let i = 0; i < 7; i++) {
@@ -550,14 +554,13 @@
 
         const dayTag = (state.dayTags || {})[iso];
         const tagDef = dayTag ? DAY_TAGS[dayTag] : null;
-        const cellStyle = tagDef ? ` style="background:${tagDef.bg}"` : '';
+        const cellStyle = calendarTagStyle(tagDef);
 
         return `<div class="cal-day-cell${isToday ? ' today' : ''}${!isThisMonth ? ' out-of-month' : ''}${isWE ? ' weekend' : ''}"${cellStyle}
       onclick="openDrawer(null, '${iso}')">
       <div class="cal-day-head">
         <div class="cal-day-num">${d.getDate()}</div>
-        <div class="cal-day-tag${tagDef ? '' : ' cal-day-tag-empty'}"${tagDef ? ` style="color:${tagDef.fg}" title="${esc(tagDef.label)}"` : ' title="Tag this day"'}
-          onclick="event.stopPropagation(); openDayTagPicker(event,'${iso}')">${tagDef ? tagDef.icon : '+'}</div>
+${calendarTagButton(iso, tagDef)}
       </div>
       ${meetingPills}
       ${pills}
@@ -566,12 +569,34 @@
       }).join('');
     }
 
-    // ── Day-tag picker (Out of Office / Business Trip / Telework / Seminar / Training / Public Holiday / Day Off) ──
+    function calendarHalfTagFill(tag) {
+      return `linear-gradient(to ${tag.fill}, transparent 50%, ${tag.bg} 50%)`;
+    }
+
+    function calendarTagStyle(tag) {
+      if (!tag) return '';
+      return tag.fill
+        ? ` style="background-image:${calendarHalfTagFill(tag)}"`
+        : ` style="background:${tag.bg}"`;
+    }
+
+    function calendarTagButton(iso, tag) {
+      const label = tag?.label || 'Tag this day';
+      return `<button type="button" class="cal-day-tag${tag ? '' : ' cal-day-tag-empty'}"
+          ${tag ? `style="color:${tag.fg}"` : ''} title="${esc(label)}" aria-label="${esc(label)}"
+          onclick="event.stopPropagation(); openDayTagPicker(event,'${iso}')">${tag ? tag.icon + (tag.marker ? ' ' + tag.marker : '') : '+'}</button>`;
+    }
+
+    // ── Day-tag picker ──
     let _dayTagPopover = null;
 
     function closeDayTagPicker() {
       if (_dayTagPopover) { _dayTagPopover.remove(); _dayTagPopover = null; }
-      document.removeEventListener('click', closeDayTagPicker, true);
+      document.removeEventListener('click', dismissDayTagPicker, true);
+    }
+
+    function dismissDayTagPicker(event) {
+      if (!_dayTagPopover?.contains(event.target) && !event.target.closest('.cal-day-tag')) closeDayTagPicker();
     }
 
     function openDayTagPicker(event, iso) {
@@ -596,8 +621,7 @@
       pop.style.top = Math.max(8, top) + 'px';
 
       _dayTagPopover = pop;
-      // Deferred so the triggering click (which is already bubbling) doesn't immediately close it.
-      setTimeout(() => document.addEventListener('click', closeDayTagPicker, true), 0);
+      document.addEventListener('click', dismissDayTagPicker, true);
     }
 
     function setDayTag(iso, key) {
@@ -633,8 +657,8 @@
         const lbl = document.getElementById('cwl-' + i);
         const dayTag = (state.dayTags || {})[iso];
         const tagDef = dayTag ? DAY_TAGS[dayTag] : null;
-        const tagBadge = `<span class="cal-day-tag${tagDef ? '' : ' cal-day-tag-empty'}"${tagDef ? ` style="color:${tagDef.fg}" title="${esc(tagDef.label)}"` : ' title="Tag this day"'}
-          onclick="event.stopPropagation(); openDayTagPicker(event,'${iso}')">${tagDef ? tagDef.icon : '+'}</span>`;
+        const tagBadge = calendarTagButton(iso, tagDef);
+        lbl.style.backgroundImage = tagDef?.fill ? calendarHalfTagFill(tagDef) : '';
         lbl.innerHTML = `<span>${DAY_NAMES[i]} ${d.getDate()}</span>${tagBadge}`;
         lbl.classList.toggle('today', iso === TODAY);
       }

@@ -4,6 +4,18 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### Priority 215 — Resume project context on Home
+Home shows the latest decision or past meeting and one open meeting follow-up for the project selected by Resume project. Each opens the original record, including the occurrence for a recurring meeting. Ready to review continues to prefer prepared Signals work for that project.
+
+### Priority 214 — Reuse Graph positions on reopen
+Graph saves positions after its initial layout pass in session storage. An exact node and link match can open from those positions without repeating hidden stabilization. The network continues to run physics after opening. A cold start or a changed graph runs the normal layout.
+
+### Priority 213 — Skip redundant Graph rebuilds
+Graph relies on its existing link-storage subscription instead of also rebuilding after the same link change callback. The shell's theme message triggers a rebuild only when the theme changes. Graph construction and layout retain their existing inputs.
+
+### Priority 212 — Morning and afternoon leave in Schedule
+Day Off supports full day, morning and afternoon. Month cells and week headers tint the corresponding half for partial leave. The existing `off` value still means full day, and partial leave uses two new day-tag values in the existing backup format.
+
 ### ~~Priority 211 — Signals reads the month files of the mailbox~~ ✓ Done `[group: signals]`
 The Signals Hub mailbox now keeps one file per month (`readings-YYYY-MM.json`, `news-YYYY-MM.json`) instead of one file per day. Signals reads them from a linked folder or by Import files, and still reads the old `reviews/`, `requests/`, `news/` and `state/` folders. A linked `signals-hub` folder resolves to its `mailbox/`. Taps are written to `hub-state.json` in the mailbox.
 

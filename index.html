@@ -1993,6 +1993,7 @@
 
       const card = document.createElement('section');
       card.className = 'today-ready';
+      card.dataset.projectId = ready.project.id;
       card.setAttribute('aria-label', 'Ready to review');
       const body = document.createElement('div');
       body.className = 'today-ready-body';
@@ -2019,11 +2020,53 @@
       return card;
     }
 
+    function projectResumeContext(project, meetings, today, minutes) {
+      const context = [];
+      const followUps = [];
+      const decisions = HubStorage.get('decision-hub-v1');
+      const entries = Array.isArray(decisions) ? decisions : decisions?.entries || [];
+      entries.forEach(decision => {
+        if (decision.archived || !decision.id || decision.projectId !== project.id ||
+          ['open', 'question'].includes(decision.type)) return;
+        const date = HubUtils.isoToLocalDay(decision.createdAt || '');
+        if (!date || date > today) return;
+        context.push({
+          label: 'Latest decision', text: decision.title || 'Untitled decision', date,
+          open: () => pulseNav('decision-hub', decision.id)
+        });
+      });
+      meetings.forEach(meeting => {
+        if (meeting.archived || !meeting.id || meeting.projectId !== project.id) return;
+        const occurrences = meeting.recurring ? meeting.occurrenceDates || [] : [meeting];
+        const open = date => pulseNav('meetings-hub', { itemId: meeting.id, occurrenceDate: date });
+        occurrences.forEach(occurrence => {
+          const date = (occurrence.date || '').slice(0, 10);
+          if (!date || date > today) return;
+          if (date === today) {
+            if (!occurrence.time) return;
+            const [hours, mins] = occurrence.time.split(':').map(Number);
+            const end = hours * 60 + mins + (Number(occurrence.durationMins) || 30);
+            if (!(end <= minutes)) return;
+          }
+          context.push({ label: 'Latest meeting', text: meeting.title || 'Untitled meeting', date, open: () => open(date) });
+        });
+        const logs = meeting.recurring ? meeting.log || [] : [meeting];
+        logs.forEach(log => {
+          const date = (log.date || '').slice(0, 10);
+          const action = (log.actionItems || []).find(a => a.text && !a.done && !a.taskCreated);
+          if (!action || date > today) return;
+          followUps.push({ label: 'Open follow-up', text: action.text, date, open: () => open(date || undefined) });
+        });
+      });
+      const newest = items => items.sort((a, b) => b.date.localeCompare(a.date))[0];
+      return [newest(context), newest(followUps)].filter(Boolean);
+    }
+
     function buildTodayShortcuts(today) {
       const row = document.createElement('div');
       row.className = 'today-shortcuts';
 
-      function add(label, text, onClick) {
+      function add(label, text, onClick, target = row) {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'btn btn-ghost today-shortcut';
@@ -2033,7 +2076,7 @@
         value.textContent = text;
         button.append(caption, value);
         button.onclick = onClick;
-        row.appendChild(button);
+        target.appendChild(button);
       }
 
       const lastId = loadSession().lastProjectId;
@@ -2068,8 +2111,20 @@
       }
 
       add('Capture', 'Write a thought', () => document.querySelector('#home-write [data-to="capture"]').click());
+      const resume = project ? projectResumeContext(project, meetings, today, minutes) : [];
       const ready = buildReadyReview(projects, project);
-      if (ready) row.appendChild(ready);
+      const preparedForResume = ready && ready.dataset.projectId === project?.id;
+      if (resume.length || preparedForResume) {
+        const context = document.createElement('section');
+        context.className = 'today-resume';
+        const heading = document.createElement('h2');
+        heading.textContent = project.name || 'Untitled project';
+        context.appendChild(heading);
+        for (const item of resume) add(item.label + (item.date ? ' · ' + item.date : ''), item.text, item.open, context);
+        if (preparedForResume) context.appendChild(ready);
+        row.appendChild(context);
+      }
+      if (ready && !preparedForResume) row.appendChild(ready);
       return row;
     }
 

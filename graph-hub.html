@@ -1569,7 +1569,9 @@
 
     // ── Build graph ───────────────────────────────────────────
 
+    let renderedTheme;
     function buildGraph() {
+      renderedTheme = document.documentElement.getAttribute('data-theme') || 'dark';
       const isDark = (document.documentElement.getAttribute('data-theme') || 'dark') === 'dark';
       const TC = isDark ? TOOL_COLORS_DARK : TOOL_COLORS_LIGHT;
       const nodeFontColor = isDark ? '#e8e8f0' : '#1a1a2e';
@@ -1703,18 +1705,45 @@
       else updateNetworkIncremental(nodes, edges);
     }
 
+    const GRAPH_LAYOUT_KEY = 'thinking-hub-graph-layout-v1';
+
+    function graphLayoutSignature(nodes, edges) {
+      return JSON.stringify([
+        nodes.map(node => JSON.stringify(node.id)).sort(),
+        edges.map(edge => JSON.stringify([edge.id, edge.from, edge.to])).sort()
+      ]);
+    }
+
+    function readGraphPositions(signature, nodes) {
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(GRAPH_LAYOUT_KEY));
+        if (saved?.signature === signature && nodes.every(({ id }) =>
+          Number.isFinite(saved.positions?.[id]?.x) && Number.isFinite(saved.positions?.[id]?.y))) {
+          return saved.positions;
+        }
+      } catch { }
+      return null;
+    }
+
     function createNetwork(nodes, edges) {
       if (animFrameId) { cancelAnimationFrame(animFrameId); animFrameId = null; }
       activeClusterIds = [];
 
-      nodesDS = new vis.DataSet(nodes);
+      const signature = graphLayoutSignature(nodes, edges);
+      const positions = readGraphPositions(signature, nodes);
+      nodesDS = new vis.DataSet(positions ? nodes.map(node => ({
+        ...node, x: positions[node.id].x, y: positions[node.id].y
+      })) : nodes);
       edgesDS = new vis.DataSet(edges);
 
       network = new vis.Network(
         document.getElementById('mynetwork'),
         { nodes: nodesDS, edges: edgesDS },
         {
-          physics: physicsOptionsFor(physicsEnabled, ambientDriftEnabled),
+          physics: {
+            ...physicsOptionsFor(physicsEnabled, ambientDriftEnabled),
+            stabilization: { enabled: !positions }
+          },
           interaction: {
             hover: true,
             tooltipDelay: 150,
@@ -1724,6 +1753,21 @@
           }
         }
       );
+
+      if (!positions) {
+        const initialNetwork = network;
+        const saveLayout = () => {
+          if (network !== initialNetwork || activeClusterIds.length ||
+            graphLayoutSignature(nodesDS.get(), edgesDS.get()) !== signature) return;
+          try {
+            sessionStorage.setItem(GRAPH_LAYOUT_KEY, JSON.stringify({
+              signature, positions: initialNetwork.getPositions(nodes.map(node => node.id))
+            }));
+          } catch { }
+        };
+        network.once('stabilizationIterationsDone', saveLayout);
+        network.once('stabilized', saveLayout);
+      }
 
       network.on('afterDrawing', drawAnimationOverlay);
       if (edgeFlowEnabled || breathingEnabled) startAnimationLoop();
@@ -2994,11 +3038,9 @@
     ['hub-links-v1', 'project-hub-v1', 'decision-hub-v1', 'risk-hub-v1', 'goals-hub-v1', 'meetings-hub-v1',
       'learning-hub-v1', 'stakeholder-hub-v1', 'hub-tags-v1']
       .forEach(k => HubStorage.subscribe(k, buildGraph));
-    window.__hl_onLinkChange = buildGraph;
-
     window.addEventListener('message', e => {
       if (e.origin !== window.location.origin) return;
-      if (e.data?.type === 'hub-theme') {
+      if (e.data?.type === 'hub-theme' && e.data.theme !== renderedTheme) {
         document.documentElement.setAttribute('data-theme', e.data.theme);
         buildGraph();
       }

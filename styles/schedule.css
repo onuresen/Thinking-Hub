@@ -355,6 +355,9 @@
     }
 
     .cal-day-tag {
+      background: transparent;
+      border: 0;
+      font: inherit;
       font-size: 11px;
       line-height: 1;
       cursor: pointer;
@@ -376,6 +379,7 @@
       opacity: 0.5;
     }
 
+    .cal-day-tag-empty:focus-visible,
     .cal-day-tag-empty:hover {
       opacity: 1 !important;
       color: var(--accent);
