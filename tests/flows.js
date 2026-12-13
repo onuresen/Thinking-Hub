@@ -1244,7 +1244,13 @@ function startServer() {
     await page.addInitScript(() => {
       localStorage.setItem('cabinet-v1', JSON.stringify({ items: [{ id: 'c-old', text: 'A Systems constellation from long ago', source: '', createdAt: '2025-01-01T00:00:00.000Z', updatedAt: '2025-01-01T00:00:00.000Z' }] }));
       localStorage.setItem('log-hub-v1', JSON.stringify({ entries: { '2025-02-03': { text: 'Asked Revizto about rule skills.', learning: 'Leave more room.' } } }));
-      localStorage.setItem('decision-hub-v1', JSON.stringify([{ id: 'd-old', title: 'Keep Quiet Systems small', summary: 'Fewer controls made the work clearer.', createdAt: '2025-03-01T00:00:00.000Z' }]));
+      localStorage.setItem('decision-hub-v1', JSON.stringify([
+        { id: 'd-old', title: 'Keep Quiet Systems small', summary: 'Fewer controls made the work clearer.', createdAt: '2025-03-01T00:00:00.000Z' },
+        { id: 'd-linked', projectId: 'quiet', title: 'Test the small version first', createdAt: '2025-04-01T00:00:00Z' }
+      ]));
+      localStorage.setItem('learning-hub-v1', JSON.stringify({ items: [
+        { id: 'book', title: 'Field Notes', highlights: [{ text: 'Patterns repeat at different scales.', createdAt: '2025-09-01T00:00:00Z' }] }
+      ] }));
       localStorage.setItem('signals-hub-v1', JSON.stringify({ readings: [{ v: 3, requestId: 'r1', projects: {}, docs: {}, insights: [{ headline: 'Skills carry the method' }], companies: [{ name: 'Revizto' }] }] }));
       const old = '2025-01-05T00:00:00.000Z';
       localStorage.setItem('project-hub-v1', JSON.stringify({ members: [], concepts: [], projects: [
@@ -1264,6 +1270,14 @@ function startServer() {
       };
       switchRoom('echoes');
       const echoes = [...document.querySelectorAll('#echo-grid .echo-card')].map(card => card.textContent);
+      const drawerText = () => document.querySelector('.drawer-text').textContent;
+      const first = drawerText();
+      const drawn = [];
+      for (let i = 0; i < 5; i++) {
+        drawn.push(drawerText());
+        document.getElementById('drawer-next').click();
+      }
+      const drawerCycles = new Set(drawn).size === drawn.length && drawerText() === first;
       switchRoom('museum');
       const museum = document.getElementById('room-museum').textContent;
       switchRoom('symphony');
@@ -1275,12 +1289,15 @@ function startServer() {
         journal: JSON.stringify(HubStorage.get('log-hub-v1')),
         decisions: JSON.stringify(HubStorage.get('decision-hub-v1')),
       };
-      return { echoes, museum, symphony, movements, unchanged: JSON.stringify(before) === JSON.stringify(after), room: activeRoom };
+      return { echoes, museum, symphony, movements, drawn, drawerCycles, unchanged: JSON.stringify(before) === JSON.stringify(after), room: activeRoom };
     });
-    check('flow25: Then & now shows only past records that name an active project or a recent Signals name, with the reason',
-      r.echoes.length === 2 && r.echoes.some(text => /Decision/.test(text) && /Names Quiet Systems, an active project/.test(text))
+    check('flow25: Then & now explains named and directly linked connections',
+      r.echoes.length === 3 && r.echoes.some(text => /Decision/.test(text) && /Names Quiet Systems, an active project/.test(text))
       && r.echoes.some(text => /Journal/.test(text) && /Names Revizto, in recent Signals readings/.test(text))
+      && r.echoes.some(text => /Linked to Quiet Systems/.test(text) && /Test the small version first/.test(text))
       && !r.echoes.some(text => /constellation from long ago/.test(text)), JSON.stringify(r.echoes));
+    check('flow25: Surprise me cycles through distinct records including Learning and unmatched saved notes',
+      r.drawerCycles && r.drawn.includes('Patterns repeat at different scales.') && r.drawn.includes('A Systems constellation from long ago'));
     check('flow25: Museum remembers completed projects and reached milestones',
       /Finished Atlas/.test(r.museum) && /First exhibition/.test(r.museum) && !/Resting Garden/.test(r.museum), r.museum);
     check('flow25: Symphony includes resting and known long-quiet work, never unknown-age work or debt language',

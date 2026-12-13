@@ -38,6 +38,15 @@
     .memory-hero { padding: 26px; border: 1px solid var(--border); border-radius: calc(var(--r) + 4px); background: var(--surface); }
     .memory-hero h1 { max-width: 760px; }
     .memory-hero .intro { margin-bottom: 0; }
+    .drawer {
+      display: grid; gap: 14px; margin-bottom: 20px; padding: clamp(16px, 4vw, 28px);
+      border: 1px solid var(--accent-glow); border-radius: var(--r);
+      background: linear-gradient(140deg, var(--accent-dim), transparent 72%), var(--surface);
+    }
+    .drawer-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .drawer h1 { margin: 0; font-size: clamp(23px, 4vw, 32px); }
+    .drawer-source { color: var(--text3); font-size: 12px; overflow-wrap: anywhere; }
+    .drawer-text { margin: 6px 0 0; font: 500 clamp(16px, 3vw, 21px)/1.5 var(--font-display); overflow-wrap: anywhere; }
     .memory-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 18px; }
     .memory-card { min-width: 0; padding: 18px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); }
     .memory-card h2 { margin: 8px 0 10px; font-size: 18px; line-height: 1.3; }
@@ -107,10 +116,16 @@
 
   <main>
     <section class="room" id="room-echoes">
+      <section class="drawer" aria-labelledby="drawer-title">
+        <div class="drawer-head">
+          <h1 id="drawer-title">From the drawer</h1>
+          <button class="btn btn-ghost" id="drawer-next" type="button">Surprise me</button>
+        </div>
+        <div id="drawer-content" aria-live="polite"></div>
+      </section>
       <div class="memory-hero">
-        <div class="eyebrow">Then &amp; now</div>
-        <h1>Past notes that touch today's work.</h1>
-        <p class="intro">Journal entries and Decisions older than a week that name an active project or something recent Signals readings name. Each card says why it is here.</p>
+        <h2>Then &amp; now</h2>
+        <p class="intro">Older entries connected to an active project or a recent Signals reading.</p>
       </div>
       <div class="memory-grid" id="echo-grid"></div>
     </section>
@@ -339,9 +354,10 @@
         if (text) archive.push({ id: date, kind: 'Journal', text, date, tool: 'journal-hub' });
       });
       const decisions = HubStorage.get('decision-hub-v1');
-      (Array.isArray(decisions) ? decisions : []).forEach(decision => {
-        const text = compactText([decision.title, decision.summary || decision.reasoning].filter(Boolean).join(' — '), limit);
-        if (text) archive.push({ id: decision.id, kind: 'Decision', text, date: memoryDate(decision.createdAt || decision.updatedAt), tool: 'decision-hub' });
+      (Array.isArray(decisions) ? decisions : decisions?.entries || []).forEach(decision => {
+        if (decision.archived) return;
+        const text = compactText([decision.title, decision.summary || decision.reason || decision.reasoning].filter(Boolean).join(' — '), limit);
+        if (text) archive.push({ id: decision.id, projectId: decision.projectId, kind: 'Decision', text, date: memoryDate(decision.createdAt || decision.updatedAt), tool: 'decision-hub' });
       });
       return archive;
     }
@@ -376,6 +392,8 @@
 
     function dailyEchoes() {
       const terms = echoTerms();
+      const activeProjects = new Map(projectState().filter(p => p.status === 'active' && !p.archived)
+        .map(p => [p.id, p.name]));
       return memoryArchive(Infinity).filter(item => { const age = daysAgo(item.date); return age === null || age >= 7; })
         .map(item => {
           const matches = new Map();
@@ -390,6 +408,10 @@
             });
           });
           const reasons = [...matches.values()].sort((a, b) => a.start - b.start);
+          const projectName = activeProjects.get(item.projectId);
+          if (projectName && !matches.has('p:' + item.projectId)) {
+            reasons.push({ reason: `Linked to ${projectName}, an active project` });
+          }
           return { ...item, reasons, score: reasons.length * 10 + Math.min((daysAgo(item.date) || 0) / 60, 5) };
         })
         .filter(item => item.reasons.length)
@@ -397,13 +419,14 @@
     }
 
     function echoExcerpt(item) {
-      const firstMatch = item.reasons[0];
+      const firstMatch = item.reasons.find(match => Number.isInteger(match.start));
+      if (!firstMatch) return escapeHtml(compactText(item.text, 280));
       const start = Math.max(0, firstMatch.start - 95);
       const end = Math.min(item.text.length, Math.max(start + 280, firstMatch.end + 60));
       let cursor = start;
       let excerpt = start ? '…' : '';
       item.reasons.forEach(match => {
-        if (match.start < cursor || match.end > end) return;
+        if (!Number.isInteger(match.start) || match.start < cursor || match.end > end) return;
         excerpt += escapeHtml(item.text.slice(cursor, match.start));
         excerpt += '<mark>' + escapeHtml(item.text.slice(match.start, match.end)) + '</mark>';
         cursor = match.end;
@@ -411,16 +434,77 @@
       return excerpt + escapeHtml(item.text.slice(cursor, end)) + (end < item.text.length ? '…' : '');
     }
 
+    let drawer = [];
+    let drawerIndex = 0;
+
+    function prepareDrawer(echoes) {
+      const day = HubUtils.todayLocal();
+      const archive = memoryArchive().filter(item => {
+        const age = daysAgo(item.date);
+        return item.id && item.text && (age === null || age >= 7);
+      });
+      const learning = HubStorage.get('learning-hub-v1');
+      for (const item of learning?.items || []) {
+        if (!item.id || item.archived || item.archivedAt) continue;
+        const excerpts = (item.highlights || []).map(h => ({ text: h.text, date: memoryDate(h.createdAt) }));
+        excerpts.push({ text: item.keyInsight, date: memoryDate(item.updatedAt || item.createdAt) });
+        for (const excerpt of excerpts) {
+          const text = compactText(excerpt.text);
+          if (text) archive.push({
+            id: item.id, kind: 'Learning', title: item.title, text, date: excerpt.date, tool: 'learning-hub'
+          });
+        }
+      }
+      const key = item => JSON.stringify([item.tool, item.id, item.text]);
+      const reasons = new Map(echoes.map(item => [JSON.stringify([item.tool, item.id]), item.reasons[0].reason]));
+      const unique = new Map(archive.map(item => [key(item), item]));
+      drawer = [...unique.values()].sort((a, b) => seededNumber(day + key(a)) - seededNumber(day + key(b)));
+      drawer.forEach(item => { item.reason = reasons.get(JSON.stringify([item.tool, item.id])); });
+      const firstConnection = drawer.findIndex(item => item.reason);
+      if (firstConnection > 0) drawer.unshift(...drawer.splice(firstConnection, 1));
+      drawerIndex = 0;
+      renderDrawer();
+    }
+
+    function renderDrawer() {
+      const el = document.getElementById('drawer-content');
+      const next = document.getElementById('drawer-next');
+      const item = drawer[drawerIndex];
+      next.hidden = drawer.length < 2;
+      if (!item) {
+        el.textContent = 'Older Journal entries, decisions, and reading highlights will appear here as you add them.';
+        return;
+      }
+      const source = [item.kind, item.title, item.date && dateLabel(item.date + 'T12:00')].filter(Boolean).join(' · ');
+      el.innerHTML = `<div class="drawer-source">${escapeHtml(source)}</div>
+        <p class="drawer-text">${escapeHtml(item.text)}</p>
+        ${item.reason ? `<div class="memory-meta memory-origin">${escapeHtml(item.reason)}</div>` : ''}
+        ${item.tool === 'cabinet-hub'
+          ? '<details class="echo-note"><summary>Full note</summary><p></p></details>'
+          : `<button class="memory-open" type="button">Open ${escapeHtml(item.kind)} →</button>`}`;
+      if (item.tool === 'cabinet-hub') {
+        el.querySelector('details p').textContent = state.items.find(note => note.id === item.id)?.text || item.text;
+      } else {
+        el.querySelector('button').onclick = () => openMemory(item.tool, item.id);
+      }
+    }
+
+    document.getElementById('drawer-next').onclick = () => {
+      drawerIndex = (drawerIndex + 1) % drawer.length;
+      renderDrawer();
+    };
+
     function renderEchoes() {
       const grid = document.getElementById('echo-grid');
       const echoes = dailyEchoes();
+      if (!drawer.length) prepareDrawer(echoes);
       grid.innerHTML = echoes.length ? echoes.map(item => `<article class="memory-card echo-card">
         <div class="memory-meta"><span class="memory-origin">${escapeHtml(item.kind)}</span><span>${escapeHtml(item.date || 'date unknown')}</span></div>
         <ul class="echo-why" aria-label="Why this came back">${item.reasons.map(({ reason }) => `<li>${escapeHtml(reason)}</li>`).join('')}</ul>
         <p class="echo-excerpt">${echoExcerpt(item)}</p>
         ${item.tool === 'cabinet-hub' ? `<details class="echo-note"><summary>Full note</summary><p>${escapeHtml(item.text)}</p></details>`
           : `<button class="memory-open" type="button" data-memory-tool="${escapeHtml(item.tool)}" data-memory-id="${escapeHtml(item.id)}">Open ${escapeHtml(item.kind)} →</button>`}
-      </article>`).join('') : '<div class="empty memory-empty">No past entry names an active project or a name from recent Signals readings.</div>';
+      </article>`).join('') : '<div class="empty memory-empty">No older entries connect to active projects or recent Signals readings yet.</div>';
       grid.querySelectorAll('[data-memory-tool]').forEach(button => {
         button.onclick = () => openMemory(button.dataset.memoryTool, button.dataset.memoryId);
       });

@@ -4,6 +4,9 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### Priority 216 — Rediscover past work in Cabinet
+From the drawer starts with a connected entry when available. Surprise me cycles through a daily shuffle of older Journal entries, Decisions, saved notes, and Learning highlights, with direct links back to their sources. Then & now also recognizes decisions explicitly linked to an active project. Browsing adds no records or tracking.
+
 ### Priority 215 — Resume project context on Home
 Home shows the latest decision or past meeting and one open meeting follow-up for the project selected by Resume project. Each opens the original record, including the occurrence for a recurring meeting. Ready to review continues to prefer prepared Signals work for that project.
 
