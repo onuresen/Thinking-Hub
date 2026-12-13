@@ -320,8 +320,13 @@
         }
 
         /* ── Compare split view ─────────────────────── */
+        .compare-project { padding: 12px 20px; border-bottom: 1px solid var(--border); }
+        .compare-project .select { width: min(100%, 320px); }
+        .compare-project p { margin: 6px 0 0; color: var(--text2); font-size: 12px; overflow-wrap: anywhere; }
+        .compare-pilot { display: grid; gap: 6px; }
+        .compare-pilot button { justify-self: start; }
         .compare-split {
-            display: grid; grid-template-columns: 1fr 1fr; gap: 0;
+            display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0;
             flex: 1; overflow: hidden;
         }
         .compare-col {
@@ -465,6 +470,7 @@
         let currentId = null;
         let compareMode = false;
         let compareId = null;
+        let compareProjectId = "";
 
         // Drag state
         let dragId = null;
@@ -1267,23 +1273,45 @@
             const tB = tools.find(t => t.id === compareId);
             if (!tA) return;
 
+            const projects = HubData.getProjects();
+            const projectOptions = projects.filter(p => !p.archived && !p._captureInbox)
+                .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+            const project = projectOptions.find(p => p.id === compareProjectId);
+            const linked = tool => !!project && (tool.projectIds || []).includes(project.id);
+            const candidates = tools.filter(tool => tool.id !== currentId)
+                .sort((a, b) => Number(linked(b)) - Number(linked(a)));
+            const formatTool = tool => escapeHtml(tool.name) + (linked(tool) ? ' · linked' : '')
+                + (tool.status === 'piloting' ? ' · piloting' : '');
+            const candidateOptions = candidates.map(tool => `<option value="${escapeHtml(tool.id)}"
+                ${tool.id === compareId ? 'selected' : ''}>${formatTool(tool)}</option>`).join('');
+            const projectTools = project ? tools.filter(linked).map(formatTool).join(', ') : '';
+            const projectPicker = projectOptions.length ? `<div class="compare-project">
+                <label for="compare-project">Compare for a project</label>
+                <select class="select" id="compare-project">
+                    <option value="">All projects</option>
+                    ${projectOptions.map(p => `<option value="${escapeHtml(p.id)}"
+                        ${p.id === project?.id ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('')}
+                </select>
+                ${project ? `<p>${projectTools ? 'Project tools · ' + projectTools : 'No tools linked to this project yet.'}</p>` : ''}
+            </div>` : '';
+
             const statusColors = { exploring:'var(--text3)', piloting:'#38bdf8', using:'var(--accent)', retired:'var(--text3)' };
 
             function toolCol(t, isB) {
                 if (!t) return `<div class="compare-col">
                     ${isB ? `<div class="compare-picker-label">Compare with</div>
                     <select class="select" onchange="compareId=this.value;renderCompare()" style="margin-bottom:12px">
-                        ${tools.filter(x=>x.id!==currentId).map(x=>`<option value="${escapeHtml(x.id)}">${escapeHtml(x.icon||'🛠')} ${escapeHtml(x.name)}</option>`).join('')}
+                        ${candidateOptions}
                     </select>` : ''}
                     <div class="empty-state" style="padding:40px 0">No tool selected</div>
                 </div>`;
 
-                const linkedProjects = (() => {
-                    try {
-                        const ph = JSON.parse(localStorage.getItem('project-hub-v1')||'{}');
-                        return (ph.projects||[]).filter(p=>(t.projectIds||[]).includes(p.id)).map(p=>p.name);
-                    } catch { return []; }
-                })();
+                const linkedProjects = projects.filter(p => (t.projectIds || []).includes(p.id)).map(p => p.name);
+                const pilot = project && t.status === 'piloting' ? `<form class="compare-pilot" data-tool-id="${escapeHtml(t.id)}">
+                    <label for="pilot-${isB ? 'b' : 'a'}">What to test next (optional)</label>
+                    <textarea class="textarea" id="pilot-${isB ? 'b' : 'a'}" rows="2">${escapeHtml(t.pilotNextByProject?.[project.id] || '')}</textarea>
+                    <button class="btn btn-ghost" type="submit">Save pilot note</button>
+                </form>` : '';
 
                 const rows = [
                     ['Category',   t.category  || ''],
@@ -1291,7 +1319,8 @@
                     ['SoR · SoE · SoI', [t.sor && 'SoR', t.soe && 'SoE', t.soi && 'SoI'].filter(Boolean).join(' · ')],
                     ['URL',        t.url       ? `<a href="${escapeHtml(t.url)}" target="_blank" style="color:var(--accent);font-size:12px">${escapeHtml(t.url)}</a>` : ''],
                     ['Projects',   linkedProjects.length ? linkedProjects.map(n=>`<span style="font-size:12px;background:var(--surface3);border-radius:3px;padding:1px 5px">${escapeHtml(n)}</span>`).join(' ') : ''],
-                    ['Notes',      t.note      || ''],
+                    ...(project ? [['Project link', linked(t) ? 'Linked to this project' : 'No link to this project']] : []),
+                    ['Notes', escapeHtml(t.note || '')],
                 ].map(([label, val]) => `
                     <div class="compare-row">
                         <div class="compare-row-label"${label.startsWith('SoR') ? ' style="text-transform:none"' : ''}>${label}</div>
@@ -1301,7 +1330,7 @@
                 const pickerHtml = isB ? `
                     <div class="compare-picker-label">Compare with</div>
                     <select class="select" onchange="compareId=this.value;renderCompare()" style="margin-bottom:4px">
-                        ${tools.filter(x=>x.id!==currentId).map(x=>`<option value="${escapeHtml(x.id)}" ${x.id===compareId?'selected':''}>${escapeHtml(x.icon||'🛠')} ${escapeHtml(x.name)}</option>`).join('')}
+                        ${candidateOptions}
                     </select>` : '';
 
                 return `<div class="compare-col">
@@ -1311,10 +1340,27 @@
                         <div class="compare-col-name">${escapeHtml(t.name)}</div>
                     </div>
                     ${rows}
+                    ${pilot}
                 </div>`;
             }
 
-            c.innerHTML = `<div class="compare-split">${toolCol(tA, false)}${toolCol(tB, true)}</div>`;
+            c.innerHTML = projectPicker + `<div class="compare-split">${toolCol(tA, false)}${toolCol(tB, true)}</div>`;
+            c.querySelector('#compare-project')?.addEventListener('change', event => {
+                compareProjectId = event.target.value;
+                renderCompare();
+                c.querySelector('#compare-project')?.focus();
+            });
+            c.querySelectorAll('.compare-pilot').forEach(form => form.addEventListener('submit', event => {
+                event.preventDefault();
+                const tool = tools.find(tool => tool.id === form.dataset.toolId);
+                if (!tool || !project) return;
+                const notes = { ...tool.pilotNextByProject };
+                const text = form.querySelector('textarea').value.trim();
+                delete notes[project.id];
+                tool.pilotNextByProject = text ? { ...notes, [project.id]: text } : notes;
+                HubUtils.stampUpdate(tool);
+                save();
+            }));
         }
 
         function renderDetail() {

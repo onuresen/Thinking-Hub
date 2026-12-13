@@ -1603,6 +1603,18 @@
         <button class="action-del-btn" onclick="deleteAction('${a.id}')" title="Remove">✕</button>
       </div>`).join('');
 
+    const previousDate = m.recurring ? m.occurrenceDates.map(o => o.date)
+      .filter(date => date < target.date).sort().pop() : null;
+    const previous = previousDate ? m.log.find(entry => entry.date === previousDate) : null;
+    const followUps = (previous?.actionItems || []).filter(action => !action.done && !action.taskCreated);
+    const followUpHtml = followUps.length ? `<div class="previous-followups">
+      <div class="previous-followups-head">
+        <strong>Open follow-ups · ${fmtShortDate(previousDate)}</strong>
+        <button type="button" class="btn btn-ghost" id="open-previous-notes">Open previous notes</button>
+      </div>
+      <ul>${followUps.map(action => `<li>${esc(action.text)}</li>`).join('')}</ul>
+    </div>` : '';
+
     const todayStr = HubUtils.todayLocal();
     const metaDateHtml = m.recurring
       ? `<span class="meta-field"><span class="meta-label">Repeats</span>
@@ -1706,6 +1718,7 @@
                 <button class="add-action-btn" onclick="openActionModal()">+ Action</button>
               </div>
               <div class="actions-list" id="actions-list">
+                ${followUpHtml}
                 ${actionsHtml || '<div class="d-empty">No action items yet.</div>'}
               </div>
             </section>
@@ -1723,6 +1736,10 @@
         </div>
       </div>`;
 
+    content.querySelector('#open-previous-notes')?.addEventListener('click', () => {
+      selectOccurrence(previousDate);
+      document.getElementById('dt-notes')?.focus();
+    });
     content.dataset.detailKey = detailKey;
     content.querySelector('.detail-scroll').scrollTop = previousScroll || 0;
     content.querySelectorAll('.detail-jumps button').forEach(button => {

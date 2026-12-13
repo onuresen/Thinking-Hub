@@ -2685,7 +2685,9 @@
       if (isFirst) window.parent.postMessage({ type: 'hub-first-project' }, window.location.origin || '*');
     }
 
+    let taskLearningSource = null;
     function showAddTask(preProjectId, preStatus) {
+      taskLearningSource = null;
       _editingTaskId = null; _editingTaskProjId = null;
       document.querySelector('#modal-task .modal-title').textContent = 'New Task';
       document.querySelector('#modal-task .modal-sub').textContent = 'Add a task to the project';
@@ -2829,7 +2831,17 @@
         const nowTs = new Date().toISOString();
         proj.tasks.push({ id: newId, title, milestoneId: document.getElementById('task-milestone').value, assigneeId: document.getElementById('task-assignee').value, priority: document.getElementById('task-priority').value, due: document.getElementById('task-due').value, done: statusVal === 'done', status: statusVal, completedAt: statusVal === 'done' ? nowTs : '', blockedReason, taskCode, taskType, obsidianNote: document.getElementById('task-obsidian').value.trim(), createdAt: nowTs, updatedAt: nowTs, archivedAt: '' });
         touchProject(projId);
-        saveState(); closeModal('modal-task'); showToast('Task added');
+        saveState();
+        if (taskLearningSource) {
+          const { source, insight } = taskLearningSource;
+          HubLinks.addLink(
+            { tool: 'project-hub', itemId: newId, label: title },
+            { tool: 'learning-hub', itemId: source.id, label: source.title || 'Saved insight' },
+            { relType: 'relates', note: insight }
+          );
+          taskLearningSource = null;
+        }
+        closeModal('modal-task'); showToast('Task added');
         renderContent();
         if (state.selectedProject === projId) renderPanel(projId);
         requestAnimationFrame(() => {
@@ -3138,6 +3150,23 @@
       if (!e.data || e.data.type !== 'hub-highlight' || !e.data.itemId) return;
       if (e.origin !== window.location.origin) return;
       const itemId = e.data.itemId;
+
+      if (e.data.learningSourceId && e.source === parent && getProject(itemId)) {
+        const source = (HubStorage.get('learning-hub-v1')?.items || []).find(item =>
+          item.id === e.data.learningSourceId && !item.archived && !item.archivedAt);
+        const insight = source?.keyInsight?.trim();
+        if (insight) {
+          openProject(itemId);
+          showAddTask(itemId);
+          taskLearningSource = { source, insight };
+          const input = document.getElementById('task-title');
+          input.value = source.title ? 'Apply insight from ' + source.title : 'Apply saved insight';
+          document.querySelector('#modal-task .modal-sub').textContent = insight;
+          input.focus();
+          input.select();
+          return;
+        }
+      }
 
       // Try task ID first
       for (const p of state.projects) {

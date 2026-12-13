@@ -2062,6 +2062,58 @@
       return [newest(context), newest(followUps)].filter(Boolean);
     }
 
+    function buildProjectInsight(project) {
+      const items = HubStorage.get('learning-hub-v1')?.items || [];
+      const linked = new Set(HubLinks.getLinksFor('project-hub', project.id).flatMap(link =>
+        [link.a, link.b].filter(side => side.tool === 'learning-hub').map(side => side.itemId)));
+      const tags = new Set((project.tags || []).map(tag => tag.trim().toLowerCase()).filter(Boolean));
+      const name = (project.name || '').trim();
+      const namePattern = name.length >= 3 ? new RegExp(
+        '(^|[^\\p{L}\\p{N}])' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}])',
+        name.length <= 3 ? 'u' : 'iu'
+      ) : null;
+      const matches = [];
+      for (const item of items) {
+        const insight = item.keyInsight?.trim();
+        if (!item.id || !insight || item.archived || item.archivedAt) continue;
+        const sharedTag = (item.tags || []).find(tag => tags.has(tag.trim().toLowerCase()));
+        if (linked.has(item.id)) matches.push({ item, insight, reason: 'Linked to this project', rank: 3 });
+        else if (namePattern?.test([item.title, insight].join(' '))) matches.push({ item, insight, reason: 'Names this project', rank: 2 });
+        else if (sharedTag) matches.push({ item, insight, reason: 'Shared tag · ' + sharedTag, rank: 1 });
+      }
+      matches.sort((a, b) => b.rank - a.rank || (b.item.updatedAt || b.item.createdAt || '')
+        .localeCompare(a.item.updatedAt || a.item.createdAt || ''));
+      const match = matches[0];
+      if (!match) return null;
+
+      const card = document.createElement('section');
+      card.className = 'today-ready';
+      card.setAttribute('aria-label', 'Use an insight');
+      const body = document.createElement('div');
+      body.className = 'today-ready-body';
+      const label = document.createElement('div');
+      label.className = 'today-ready-label';
+      label.textContent = 'Learning · ' + match.reason;
+      const title = document.createElement('h3');
+      title.textContent = match.item.title || 'Saved insight';
+      const excerpt = document.createElement('p');
+      excerpt.textContent = match.insight.length > 280 ? match.insight.slice(0, 279).trimEnd() + '…' : match.insight;
+      body.append(label, title, excerpt);
+      card.appendChild(body);
+      for (const [text, open] of [
+        ['Open in Learning', () => pulseNav('learning-hub', match.item.id)],
+        ['Draft task', () => pulseNav('project-hub', { itemId: project.id, learningSourceId: match.item.id })]
+      ]) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-ghost';
+        button.textContent = text;
+        button.onclick = open;
+        card.appendChild(button);
+      }
+      return card;
+    }
+
     function buildTodayShortcuts(today) {
       const row = document.createElement('div');
       row.className = 'today-shortcuts';
@@ -2114,7 +2166,8 @@
       const resume = project ? projectResumeContext(project, meetings, today, minutes) : [];
       const ready = buildReadyReview(projects, project);
       const preparedForResume = ready && ready.dataset.projectId === project?.id;
-      if (resume.length || preparedForResume) {
+      const insight = project ? buildProjectInsight(project) : null;
+      if (resume.length || preparedForResume || insight) {
         const context = document.createElement('section');
         context.className = 'today-resume';
         const heading = document.createElement('h2');
@@ -2122,6 +2175,7 @@
         context.appendChild(heading);
         for (const item of resume) add(item.label + (item.date ? ' · ' + item.date : ''), item.text, item.open, context);
         if (preparedForResume) context.appendChild(ready);
+        if (insight) context.appendChild(insight);
         row.appendChild(context);
       }
       if (ready && !preparedForResume) row.appendChild(ready);

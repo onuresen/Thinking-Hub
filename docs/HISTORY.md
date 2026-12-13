@@ -4,6 +4,15 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### Priority 219 — Previous follow-ups in recurring Meetings
+The selected occurrence shows open follow-ups from its immediately preceding date with a shortcut to the original notes. Completion and task conversion stay on the original action.
+
+### Priority 218 — Compare Tools for a project
+Tools Compare shows the selected project's linked tools, marks candidates that are piloting, and keeps an optional next-test note per tool and project.
+
+### Priority 217 — Use a Learning insight from Resume project
+Home surfaces one saved takeaway for the resumed project, using a direct link, project-name mention or shared tag. Open the original Learning record or review a task draft. Saving that task attaches the source and takeaway through the existing Graph link store.
+
 ### Priority 216 — Rediscover past work in Cabinet
 From the drawer starts with a connected entry when available. Surprise me cycles through a daily shuffle of older Journal entries, Decisions, saved notes, and Learning highlights, with direct links back to their sources. Then & now also recognizes decisions explicitly linked to an active project. Browsing adds no records or tracking.
 
