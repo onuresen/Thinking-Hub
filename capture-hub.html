@@ -1115,7 +1115,9 @@ function openPromote(itemId) {
   const item = capData().inbox.find(it => it.id === itemId);
   if (!item) return;
   const likely = likelyProjects(item.text).map(h => h.project.id);
-  const projects = activeProjects().sort((a, b) => Number(likely.includes(b.id)) - Number(likely.includes(a.id)));
+  const recent = HubLinks.recentProject();
+  const rank = p => Number(likely.includes(p.id)) * 2 + Number(p.id === recent?.id);
+  const projects = activeProjects().sort((a,b) => rank(b) - rank(a));
   const opt = (target, label, destination, hint = '') =>
     '<button type="button" class="pm-opt' + (hint ? ' likely' : '') + '" aria-pressed="false" data-target="' + HubUtils.esc(target) +
     '" data-destination="' + HubUtils.esc(destination) + '">' + HubUtils.esc(label) +
@@ -1131,7 +1133,7 @@ function openPromote(itemId) {
     </div>
     <div class="pm-choices">
       <div class="pm-head">Task in a project</div>
-      ${projects.length ? projects.slice(0, 30).map(p => opt('project:' + p.id, p.name || 'Untitled project', 'Projects · ' + (p.name || 'Untitled project') + ' · New task', likely.includes(p.id) ? 'Likely' : '')).join('') : '<div class="pm-none">No active project.</div>'}
+      ${projects.length ? projects.map(p => opt('project:' + p.id, p.name || 'Untitled project', 'Projects · ' + (p.name || 'Untitled project') + ' · New task', likely.includes(p.id) ? 'Likely' : p.id === recent?.id ? 'Recent project' : '')).join('') : '<div class="pm-none">No active project.</div>'}
       <div class="pm-head">Other destinations</div>
       ${opt('signal', 'Signal', 'Signals · Mine')}
       ${opt('decision', item.cat === 'question' ? 'Open question' : 'Decision', 'Decisions')}

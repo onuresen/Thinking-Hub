@@ -46,7 +46,7 @@ window.HubLinks = (() => {
   }
 
   function _saveAll(links) {
-    HubStorage.set(STORAGE_KEY, links);
+    return HubStorage.set(STORAGE_KEY, links);
   }
 
   // 'leads-to' was merged into 'blocks' in Graph Hub's link-creation UI (they were already
@@ -92,8 +92,7 @@ window.HubLinks = (() => {
     if (opts.relType) link.relType = opts.relType;
     if (opts.note) link.note = opts.note;
     links.push(link);
-    _saveAll(links);
-    return true;
+    return _saveAll(links);
   }
 
   function removeLink(id) {
@@ -986,12 +985,36 @@ window.HubLinks = (() => {
     HubStorage.set('hub-settings-v1', { ...st, [SUGGEST_IGNORE_KEY]: ig });
   }
 
+  // Context is a suggestion, never an automatic assignment.
+  function recentProject() {
+    const session = HubStorage.get('hub-session-v1');
+    if (session?.lastProjectAt && Date.now() - session.lastProjectAt > 7 * 86400000) return null;
+    const id = session?.lastProjectId;
+    if (!id) return null;
+    return HubStorage.get('project-hub-v1')?.projects?.find(p => p.id === id && p.name && !p._captureInbox &&
+      !p.archived && !p.archivedAt && !/^(done|closed|completed|complete|cancelled|archived)$/i.test(p.status || ''));
+  }
+
+  function offerProject(button, select) {
+    const project = recentProject();
+    if (!project || select.value || !Array.from(select.options).some(o => o.value === project.id)) return;
+    button.hidden = false;
+    button.textContent = 'Use ' + project.name;
+    button.onclick = () => {
+      select.value = project.id;
+      select.dispatchEvent(new Event('input', { bubbles: true }));
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      button.hidden = true;
+    };
+    select.addEventListener('change', () => { button.hidden = !!select.value; });
+  }
+
   // ── Public API ─────────────────────────────────────────────────────────────
 
   return {
     init,
     getAll,
-    getLinksFor, countsFor,
+    getLinksFor, countsFor, recentProject, offerProject,
     addLink,
     removeLink,
     resolveItems,

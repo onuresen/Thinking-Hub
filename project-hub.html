@@ -43,9 +43,6 @@
           <span class="nav-icon">▦</span> Overview
           <span class="nav-badge" id="badge-overview">0</span>
         </div>
-        <div class="nav-item" onclick="setView('constellation')">
-          <span class="nav-icon">✦</span> Constellation
-        </div>
         <div class="nav-item" onclick="setView('attention')">
           <span class="nav-icon">◌</span> Attention
         </div>
@@ -68,10 +65,15 @@
           <span class="nav-icon">◇</span> Goals
           <span class="nav-badge" id="badge-goals">0</span>
         </div>
+        <details id="project-visuals"><summary class="sidebar-group-label" style="cursor:pointer">More views</summary>
+        <div class="nav-item" onclick="setView('constellation')">
+          <span class="nav-icon">✦</span> Constellation
+        </div>
         <div class="nav-item" onclick="setView('concepts')">
           <span class="nav-icon">⊠</span> Concept Matrix
           <span class="nav-badge" id="badge-concepts">0</span>
         </div>
+        </details>
       </div>
     </div>
     <div class="sidebar-team">
@@ -877,6 +879,7 @@
     function setView(view) {
       closeSidebar();
       state.currentView = view;
+      if (['constellation','concepts'].includes(view)) document.getElementById('project-visuals').open = true;
       state.selectedProject = null;
       closePanel();
       document.querySelectorAll('.nav-item').forEach(el => {

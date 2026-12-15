@@ -2117,6 +2117,34 @@ function startServer() {
     await page.close();
   }
 
+  {
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(5000);
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    const go = name => page.goto(BASE + '/' + name + '.html');
+    await go('journal-hub');
+    await page.evaluate(() => {
+      localStorage.clear();
+      HubStorage.set('decision-hub-v1', [{id:'d',title:'Walk home',createdAt:new Date().toISOString()}]);
+      HubStorage.set('project-hub-v1',{projects:[{id:'p',name:'Garden',tasks:[]}]});
+      HubStorage.set('hub-session-v1',{lastProjectId:'p',recentApps:[]});
+    });
+    await page.reload();
+    await page.evaluate(() => switchJhTab('weekly'));
+    await page.fill('#rh-cap-notes','My note');
+    await page.click('#rh-picks summary');
+    check('Weekly suggestions wait for consent', await page.inputValue('#rh-cap-notes') === 'My note');
+    await page.check('#rh-picks input');
+    await page.click('#rh-picks button');
+    check('Weekly selection appends once', await page.inputValue('#rh-cap-notes') === 'My note\nConsidered Walk home' && await page.isHidden('#rh-picks'));
+    await go('decision-hub');
+    await page.evaluate(() => openDecision('d'));
+    check('Recent project stays optional', !await page.inputValue('#i-project'));
+    await page.click('#recent-project');
+    check('Recent project can be accepted', await page.inputValue('#i-project') === 'p' && !errors.length, errors.join(','));
+    await page.close();
+  }
   await browser.close();
   server.close();
   console.log(failures === 0 ? '\nALL FLOW CHECKS PASSED' : `\n${failures} FLOW CHECK(S) FAILED`);

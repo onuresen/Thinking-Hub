@@ -441,6 +441,8 @@ body {
    ======================================================================= */
 
 /* Task handoffs */
+#recent-project[hidden], #connect-reading[hidden] { display: none; }
+#recent-project, #connect-reading { overflow-wrap:anywhere; max-width:100%; white-space:normal; }
 .task-destination { width: min(420px, 92vw); background: var(--surface); color: var(--text); border-radius: var(--r); border: 1px solid var(--border); padding: 20px; }
 .task-destination::backdrop { background: rgba(0,0,0,.55); }
 .task-destination form, .task-destination label { display: grid; gap: 10px; font: 14px var(--font-body); }

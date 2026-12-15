@@ -1661,6 +1661,7 @@
           ${metaDateHtml}
           <label class="meta-field"><span class="meta-label">Project</span>
             <select class="project-select" id="dt-project" onchange="changeProject(this)">${projOpts}</select></label>
+          <button class="btn btn-ghost" id="recent-project" hidden></button>
         </div>
 
         <input class="outcome-input" id="dt-outcome"
@@ -1737,6 +1738,7 @@
         </div>
       </div>`;
 
+    HubLinks.offerProject(content.querySelector('#recent-project'), content.querySelector('#dt-project'));
     content.querySelector('#open-previous-notes')?.addEventListener('click', () => {
       selectOccurrence(previousDate);
       document.getElementById('dt-notes')?.focus();

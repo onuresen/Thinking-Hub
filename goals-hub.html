@@ -831,10 +831,12 @@
           <option value="number"${kr.type==='number'?' selected':''}>% num</option>
         </select>
         ${numFields}
+        <details ${scoreVal !== '' ? 'open' : ''}><summary style="cursor:pointer;font-size:12px">Score</summary>
         <input class="kr-score-input" type="number" min="0" max="1" step="0.1"
           value="${scoreVal}" placeholder="0.0"
           onchange="updateModalKR(${i},'score', this.value===''?undefined:parseFloat(this.value))"
           title="OKR score: 0.0–1.0 · 0.7 = healthy stretch goal hit · leave blank if not yet assessed"/>
+        </details>
         <button class="kr-editor-del" onclick="removeModalKR(${i})" title="Remove">✕</button>
       </div>`;
     }).join('');

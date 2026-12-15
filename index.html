@@ -619,13 +619,14 @@
       const label = document.getElementById('recent-label');
       strip.innerHTML = '';
 
-      if (!recentApps.length) {
+      const recent = (recentApps || []).filter(id => !['project-hub','meetings-hub','capture-hub'].includes(id));
+      if (!recent.length) {
         label.style.display = 'none';
         return;
       }
       label.style.display = '';
 
-      recentApps.forEach(id => {
+      recent.forEach(id => {
         const app = APPS.find(a => a.id === id);
         if (!app) return;
         const btn = document.createElement('button');
@@ -785,7 +786,7 @@
       }
       if (e.data.type === 'hub-project-active') {
         const project = e.data.project;
-        if (project?.id) saveSession({ lastProjectId: project.id });
+        if (project?.id) saveSession({ lastProjectId: project.id, lastProjectAt: Date.now() });
         updateProjectContextPanel(project || null);
       }
       if (e.data.type === 'hub-open-vault-bridge') {
@@ -2180,7 +2181,6 @@
         add('Meetings', 'Open meetings', () => openApp('meetings-hub'));
       }
 
-      add('Capture', 'Write a thought', () => document.querySelector('#home-write [data-to="capture"]').click());
       const resume = project ? projectResumeContext(project, meetings, today, minutes) : [];
       const ready = buildReadyReview(projects, project);
       const preparedForResume = ready && ready.dataset.projectId === project?.id;
@@ -2189,7 +2189,7 @@
         const context = document.createElement('section');
         context.className = 'today-resume';
         const heading = document.createElement('h2');
-        heading.textContent = project.name || 'Untitled project';
+        heading.textContent = 'Where you left off';
         context.appendChild(heading);
         for (const item of resume) add(item.label + (item.date ? ' · ' + item.date : ''), item.text, item.open, context);
         if (preparedForResume) context.appendChild(ready);
@@ -2212,7 +2212,7 @@
         // P185 — live work only: no archived tasks, no tasks of a finished project.
         const live = homeOpenTasks(ph).filter(t => t._pStatus !== 'done');
         const prioRank = t => t.priority === 'high' ? 0 : t.priority === 'low' ? 2 : 1;
-        const inProgress = live.filter(t => t.status === 'inprogress')
+        const inProgress = live.filter(t => t.status === 'inprogress' && (!t.due || t.due > todayStr))
           .sort((a, b) => prioRank(a) - prioRank(b) || (b.updatedAt || '').localeCompare(a.updatedAt || ''));
         const dueToday = live.filter(t => t.due === todayStr);
         const overdue = live.filter(t => t.due && t.due < todayStr)

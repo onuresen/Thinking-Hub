@@ -187,6 +187,16 @@
     .rh-refresh-done { font-size: 11px; color: var(--text3); cursor: pointer; padding: 4px 6px; border-radius: 4px; border: 1px solid var(--border); background: transparent; font-family: var(--font-body); transition: all 0.12s; align-self: flex-start; }
     .rh-refresh-done:hover { border-color: var(--accent); color: var(--accent); }
 
+    #rh-picks { font-size:13px; color:var(--text2); }
+    #rh-picks summary { cursor:pointer; padding:10px; border-radius:var(--r-sm); background:var(--surface2); }
+    #rh-picks label { display:flex; align-items:baseline; gap:8px; margin:10px 0; overflow-wrap:anywhere; }
+    #rh-picks input { accent-color:var(--accent); }
+    @media(max-width:800px) {
+      #panel-weekly .rh-columns { flex-direction:column; overflow:auto; }
+      #panel-weekly .rh-col { flex:none; overflow:visible; }
+      #panel-weekly .rh-col:nth-child(2) { order:-1; }
+      #panel-weekly .rh-topbar { height:auto; flex-wrap:wrap; padding:8px; gap:5px; }
+    }
     .rh-capture-section { display: flex; flex-direction: column; gap: 6px; }
     .rh-capture-label { font-size: 11px; color: var(--text3); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
     .rh-capture-textarea { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 10px 12px; color: var(--text); font-family: var(--font-body); font-size: 13px; line-height: 1.6; resize: none; outline: none; transition: border-color 0.15s; min-height: 80px; }
@@ -522,8 +532,8 @@
       <div class="rh-col">
         <div class="rh-col-header" style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
           <div>
-            <div class="rh-col-title capture-color">◎ Capture</div>
-            <div class="rh-col-sub">Wins · learnings · blockers · notes</div>
+            <div class="rh-col-title capture-color">My week</div>
+            <div class="rh-col-sub">Keep the parts that mattered.</div>
           </div>
           <div class="ai-surface" style="display:flex;align-items:center;gap:6px;flex-shrink:0">
             <span class="ai-badge" title="Uses the AI provider selected in the main app">AI</span>
@@ -533,6 +543,7 @@
           </div>
         </div>
         <div class="rh-col-body">
+          <details id="rh-picks" hidden></details>
           <div class="rh-capture-section">
             <div class="rh-capture-label">Wins 🏆</div>
             <textarea class="rh-capture-textarea" id="rh-cap-wins" rows="4" placeholder="What went well this week?" oninput="rhAutosave()"></textarea>
@@ -1293,6 +1304,61 @@
     </div>`;
   }
 
+  // Local prompts only. Opening a review never writes to it.
+  function rhPrepareWeek(from, to, done) {
+    const box = document.getElementById('rh-picks');
+    const choices = [];
+    const within = at => {
+      const day = HubUtils.isoToLocalDay(at || '');
+      return day >= from && day <= to;
+    };
+    const offer = (key, line) => {
+      const field = document.getElementById('rh-cap-' + key);
+      if (!line?.trim() || field.value.includes(line) || choices.some(c => c.line === line)) return;
+      if (choices.filter(c => c.key === key).length < 3) choices.push({ key, line });
+    };
+    done.forEach(t => { if (t.title) offer('wins', 'Finished ' + t.title); });
+    for (const [day, entry] of Object.entries(lhData.entries || {})) {
+      if (day >= from && day <= to && entry.learning) offer('learn', entry.learning.trim());
+    }
+    for (const item of HubStorage.get('learning-hub-v1')?.items || []) {
+      if (!item.archived && within(item.updatedAt || item.createdAt) && item.keyInsight) offer('learn', item.keyInsight.trim());
+    }
+    const decisions = HubStorage.get('decision-hub-v1');
+    for (const d of Array.isArray(decisions) ? decisions : []) {
+      if (!d.archived && d.title && within(d.createdAt)) offer('notes', 'Considered ' + d.title);
+    }
+    for (const t of HubTasks.openTasks()) {
+      if (t.status === 'blocked' && t.blockedReason && within(t.updatedAt)) offer('block', t.title + ' — ' + t.blockedReason);
+    }
+    box.hidden = !choices.length;
+    box.open = false;
+    box.innerHTML = '<summary>From this week · ' + choices.length + ' suggestions</summary>';
+    const labels = { wins:'Wins', learn:'Learned', notes:'Notes', block:'Blocked' };
+    const add = document.createElement('button');
+    add.className = 'btn btn-ghost';
+    add.textContent = 'Add selected lines';
+    add.disabled = true;
+    for (const choice of choices) {
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.onchange = () => { add.disabled = !box.querySelector(':checked'); };
+      choice.input = input;
+      label.append(input, labels[choice.key] + ' · ' + choice.line);
+      box.append(label);
+    }
+    add.onclick = () => {
+      for (const { key, line, input } of choices) {
+        const field = document.getElementById('rh-cap-' + key);
+        if (input.checked && !field.value.includes(line)) field.value += (field.value ? '\n' : '') + line;
+      }
+      rhAutosave();
+      if (rhSaveAll() !== false) rhRenderDoneCol();
+    };
+    box.append(add);
+  }
+
   function rhRenderDoneCol() {
     const monday = rhGetMonday(rhWeekOffset);
     const sunday = new Date(monday);
@@ -1316,16 +1382,16 @@
     if (!col) return;
     const activityHTML = rhBuildActivityHTML(monStr, sunStr);
     const allTasks = HubData.getAllTasks ? HubData.getAllTasks() : [];
-    const projects = HubData.getProjects ? HubData.getProjects() : [];
-    const projectMap = {};
-    projects.forEach(p => projectMap[p.id] = p.name);
+
 
     const done = allTasks.filter(t => {
       if (!t.done && t.status !== 'done') return false;
       const completedAt = t.completedAt || t.updatedAt || '';
-      return completedAt >= monStr && completedAt <= sunStr + 'T23:59:59';
+      const day = HubUtils.isoToLocalDay(completedAt);
+      return day >= monStr && day <= sunStr;
     });
 
+    rhPrepareWeek(monStr, sunStr, done);
     if (!done.length) {
       col.innerHTML = dayChipRow + `<div class="rh-done-empty">No completed tasks found for this week.</div>
         <button class="rh-refresh-done" onclick="rhRenderDoneCol()">↻ Refresh</button>
@@ -1334,7 +1400,7 @@
     }
 
     col.innerHTML = dayChipRow + done.map(t => {
-      const proj = t.projectId ? (projectMap[t.projectId] || '') : '';
+      const proj = t._projectName || '';
       return `<div class="rh-task-pull" onclick="rhHighlightTask('${t.id}')">
         <div class="rh-task-pull-check">✓</div>
         <div class="rh-task-pull-info">

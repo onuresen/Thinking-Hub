@@ -890,6 +890,7 @@
               <textarea class="form-textarea" id="i-summary" style="min-height:100px">${HubUtils.esc(dec.summary)}</textarea>
             </div>
 
+            <button class="ws-expand-btn" id="recent-project" hidden></button>
             <button class="ws-expand-btn" id="log-expand-btn" onclick="toggleWsExtra('log-extra','log-expand-btn')">Project, review and more ↓</button>
 
             <div class="ws-extra" id="log-extra">
@@ -982,6 +983,7 @@
             </div>
           </div>
         `;
+        HubLinks.offerProject(document.getElementById('recent-project'), document.getElementById('i-project'));
         if (typeof HubObsidian !== 'undefined') {
           const obsEl = document.getElementById('i-obsidian');
           if (obsEl) HubObsidian.attachAutocomplete(obsEl);

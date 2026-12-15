@@ -675,13 +675,28 @@
           <textarea class="notes-textarea" id="notes-textarea" placeholder="Personal notes, reflections, to-do from reading…" onblur="saveNotes()">${_esc(item.notes||'')}</textarea>
         </div>
         <div class="notes-section">
-          <div class="section-label">Key Insight <span style="font-size:10px;color:var(--text3);font-weight:400;text-transform:none;letter-spacing:0">— Feynman: explain it simply</span></div>
+          <div class="section-label">A line to remember</div>
+          <button id="connect-reading" class="btn btn-ghost" hidden></button>
           <textarea class="notes-textarea" id="key-insight-textarea"
-            placeholder="Explain the core idea as if teaching someone with no background here. Avoid jargon. Use a concrete analogy if possible. If you can't explain it simply, you don't understand it yet."
+            placeholder="What stayed with you?"
             onblur="saveKeyInsight()">${_esc(item.keyInsight||'')}</textarea>
         </div>
       </div>`;
 
+    const project = HubLinks.recentProject();
+    const button = document.getElementById('connect-reading');
+    if (project && !HubLinks.getLinksFor('learning-hub', item.id).some(link =>
+        [link.a,link.b].some(end => end.tool === 'project-hub' && end.itemId === project.id))) {
+      button.hidden = false;
+      button.textContent = 'Link to ' + project.name;
+      button.onclick = () => {
+        if (HubLinks.addLink({ tool:'learning-hub', itemId:item.id, label:item.title },
+            { tool:'project-hub', itemId:project.id, label:project.name }, { relType:'relates' })) {
+          button.textContent = 'Linked to ' + project.name;
+          button.disabled = true;
+        }
+      };
+    }
     if (typeof HubTags !== 'undefined') HubTags.attachAutocomplete(document.getElementById('tag-input'));
   }
 

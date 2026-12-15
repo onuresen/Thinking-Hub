@@ -4,6 +4,9 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### Priority 225 — Less weekly admin
+Journal offers dated local activity to append by choice. Decisions, Meetings, Learning and Capture offer the recent project through hub-links.js. Home omits repeated shortcuts and due tasks. Projects folds extra views and Goals folds unused scores. Existing advanced controls remain available. Browser coverage in tests/flows.js checks weekly selection and project consent.
+
 ### Priority 224 — Faster typing and fewer repeated reads
 Decisions builds a project name map per sidebar render. Typing updates the active row, and moving a decision to another project regroups the list. People indexes workload by member and project. Projects groups goal lines by project. Learning and Canvas count links once per draw. Canvas shares live items across cards of the same kind.
 
