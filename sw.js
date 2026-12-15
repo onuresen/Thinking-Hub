@@ -14,7 +14,7 @@
  * NOTE: when a new file is added to the app, add it to PRECACHE below.
  */
 
-const CACHE = 'thinking-hub-v91';
+const CACHE = 'thinking-hub-v92';
 
 const PRECACHE = [
   './index.html',

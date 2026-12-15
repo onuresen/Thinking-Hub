@@ -234,6 +234,16 @@
       </div>
       <div class="form-row">
         <div class="form-group">
+          <label class="form-label">Project</label>
+          <select class="form-select" id="task-project"></select>
+        </div>
+      </div>
+      <label class="form-group">Context · optional
+        <textarea class="form-input" rows="3" id="task-desc" placeholder="Anything to remember?"></textarea>
+      </label>
+      <details id="task-details"><summary>Details · due date, assignee and more</summary>
+      <div class="form-row">
+        <div class="form-group">
           <label class="form-label">Task ID <span style="color:var(--text3);font-weight:400">(optional)</span></label>
           <input class="form-input" id="task-code" placeholder="e.g. TECH-AI-01" style="font-family:var(--font-mono);letter-spacing:0.03em">
         </div>
@@ -251,12 +261,6 @@
       <div class="form-group" style="margin-top:-8px">
         <div style="display:flex;gap:4px;flex-wrap:wrap" id="category-chips">
           <span style="font-size:10px;color:var(--text3);align-self:center;margin-right:2px">Category:</span>
-        </div>
-      </div>
-      <div class="form-row">
-        <div class="form-group">
-          <label class="form-label">Project</label>
-          <select class="form-select" id="task-project"></select>
         </div>
       </div>
       <div class="form-row">
@@ -306,6 +310,7 @@
         <input class="form-input" id="task-obsidian" list="ph-vault-notes" placeholder="Optional: path/to/note">
         <datalist id="ph-vault-notes" data-vault-notes></datalist>
       </div>
+      </details>
       <div class="modal-actions">
         <button class="btn btn-ghost" onclick="closeModal('modal-task')">Cancel</button>
         <button class="btn btn-primary" onclick="saveTask()">Add Task</button>
@@ -1760,7 +1765,7 @@
         tips.hidden = !unique.length;
         tips.innerHTML = '<strong>From last time</strong>' + unique.slice(0, 3).map(m =>
           `<label><input type="checkbox" name="tip" value="${esc(m.text)}"> ${esc(m.text)} <small>· ${esc(m.source)}</small></label>`
-        ).join('') + '<small>Tick a reminder to add it as a first step.</small>';
+        ).join('') + '<small>Choose reminders to keep beside this request.</small>';
       }
       let lastTopic = '';
       function refreshSuggestions() {
@@ -1782,9 +1787,9 @@
           state.projects.push(project);
         }
         const route = fields.get('route');
-        const steps = [...new Set([...fields.getAll('tip'), ...applicationRoutes[route]])].map(label => ({ label }));
+        const steps = applicationRoutes[route].map(label => ({ label }));
         const history = [{ action: 'Started', at: now }];
-        project.tasks.unshift({ id: uid(), title, application: { steps, route, history }, status: 'todo', priority: 'medium',
+        project.tasks.unshift({ id: uid(), title, application: { steps, route, history, reminders: fields.getAll('tip') }, status: 'todo', priority: 'medium',
           done: false, due: '', milestoneId: '', assigneeId: '', blockedReason: '', completedAt: '', createdAt: now, updatedAt: now });
         touchProject(project.id);
         saveState();
@@ -1850,12 +1855,21 @@
             <h3>${esc(task.title)}</h3>
             ${!task.done && note ? `<p>${esc(note)}</p>` : ''}
             ${waiting && info.note && info.note !== note && !info.history?.some(e => e.action === 'Resubmitted' || e.action === 'Submitted') ? `<details><summary>More context</summary><p>${esc(info.note)}</p></details>` : ''}
+            ${(info.reminders || []).map(r => `<p>💡 ${esc(r)}</p>`).join('')}
+            ${task.done ? '' : `<p>${returned ? 'Check the feedback and send it again.' : waiting ? 'Waiting for a reply.' : esc(info.steps.find(s => !s.stamped)?.label || 'Ready to submit')}</p>`}
+            <div class="rally-row">
+              ${task.done || (waiting && !returned) ? '' : `<button class="btn btn-primary rally-submit">${returned ? 'Resubmitted' : 'Submitted'}</button>`}
+              ${!task.done && waiting && !returned ? '<button class="btn rally-back">Sent back</button>' : ''}
+              <button class="btn ${waiting && !returned ? 'btn-primary' : 'btn-ghost'} rally-done">${task.done ? 'Reopen' : 'Finished'}</button>
+            </div>
+            <details class="rally-more"><summary>Steps and updates</summary>
             <div class="rally-steps" aria-label="Application steps">${info.steps.map(s =>
               `<button type="button" aria-pressed="${!!s.stamped}" ${task.done ? 'disabled' : ''}><span aria-hidden="true">${s.stamped ? '✓' : '○'}</span> ${esc(s.label)}</button>`).join('')}</div>
             <div class="rally-row">
               ${task.done ? '' : '<button class="btn rally-update">Update</button><button class="btn btn-ghost rally-change">Change steps</button>'}
-              <button class="btn btn-ghost rally-done">${task.done ? 'Reopen' : 'Finish'}</button>
+
             </div>
+            </details>
             <div class="rally-editor"></div>
             <details class="rally-history"></details>
             <details class="rally-remember"><summary>Remember for next time</summary>
@@ -1904,27 +1918,32 @@
             };
           });
           const editor = card.querySelector('.rally-editor');
-          function edit(steps) {
+          function edit(steps, back = false) {
             editor.innerHTML = `<form>${steps ?
               '<label>One step per line. Move, add or remove any step.<textarea class="form-input" rows="5" name="steps" required></textarea></label>' :
-              `<label>Whose turn is it?<select class="form-input" name="turn">
+              `<label>Current state<select class="form-input" name="turn">
                 <option value="me">Mine</option><option value="wait">Waiting for someone</option><option value="back">Sent back to me</option>
-                <option value="submit">Submitted</option><option value="resubmit">Resubmitted</option>
-              </select></label><label>What happens next?<input class="form-input" name="note" placeholder="A short note, if helpful"></label>
+
+              </select></label><label>Optional note<input class="form-input" name="note" placeholder="A short note, if helpful"></label>
               <label><input type="checkbox" name="remember"> Remember this note next time</label>`}
               <div class="rally-row"><button class="btn btn-primary">Save</button><button class="btn" type="button">Cancel</button></div></form>`;
             const f = editor.querySelector('form');
             if (steps) f.elements.steps.value = info.steps.map(s => s.label).join('\n');
             else {
-              f.elements.turn.value = returned ? 'back' : waiting ? 'wait' : 'me';
-              f.elements.note.value = note || '';
-              f.elements.remember.checked = returned;
+              f.elements.turn.value = back || returned ? 'back' : waiting ? 'wait' : 'me';
+              f.elements.note.value = back ? '' : note || '';
+              f.elements.remember.checked = back || returned;
+              if (back) {
+                f.elements.turn.closest('label').style.display = 'none';
+                f.elements.note.placeholder = 'What needs changing?';
+                f.querySelector('.btn-primary').textContent = 'Sent back';
+              }
               f.elements.turn.onchange = () => {
                 f.elements.remember.checked = f.elements.turn.value === 'back';
                 if (f.elements.note.value === (note || '')) f.elements.note.value = '';
               };
             }
-            f.elements[0].focus();
+            (back ? f.elements.note : f.elements[0]).focus();
             f.querySelector('[type=button]').onclick = () => draw();
             f.onsubmit = e => {
               e.preventDefault();
@@ -1940,11 +1959,11 @@
               } else {
                 const turn = f.elements.turn.value;
                 const text = f.elements.note.value.trim();
-                const action = { me: 'Your turn', back: 'Sent back', wait: 'Waiting', submit: 'Submitted', resubmit: 'Resubmitted' }[turn];
+                const action = { me: 'Your turn', back: 'Sent back', wait: 'Waiting' }[turn];
                 logApplication(task, info, action, text, !!text && f.elements.remember.checked);
                 task.status = turn === 'me' ? 'inprogress' : 'blocked';
                 task.blockedReason = turn === 'back' ? ('Returned. ' + text).trim() :
-                  turn === 'me' ? '' : text || (turn === 'wait' ? '' : action);
+                  turn === 'me' ? '' : text;
                 if (turn === 'me') info.note = text;
               }
               save('Saved');
@@ -1952,6 +1971,17 @@
               suggest();
             };
           }
+          const submit = card.querySelector('.rally-submit');
+          if (submit) submit.onclick = () => {
+            const action = returned ? 'Resubmitted' : 'Submitted';
+            logApplication(task, info, action);
+            task.status = 'blocked';
+            task.blockedReason = action;
+            save(action);
+            draw();
+          };
+          const back = card.querySelector('.rally-back');
+          if (back) back.onclick = () => edit(false, true);
           card.querySelector('.rally-change').onclick = () => edit(true);
           card.querySelector('.rally-update').onclick = () => edit(false);
         }
@@ -2029,6 +2059,25 @@
       const scope = document.createElement('button');
       scope.className = 'ov-chip' + (atf.archive ? ' active' : '');
       scope.textContent = atf.archive ? '← Unfinished projects' : 'Archived tasks';
+      const search = document.createElement('input');
+      search.type = 'search';
+      search.id = 'task-search';
+      search.placeholder = 'Search titles and context';
+      search.setAttribute('aria-label', search.placeholder);
+      search.className = 'form-input';
+      search.value = atf.query || '';
+      search.oninput = () => {
+        const pos = search.selectionStart;
+        atf.query = search.value;
+        renderContent();
+        const next = document.getElementById('task-search');
+        next.focus(); next.setSelectionRange(pos, pos);
+      };
+      filterBar.append(search);
+      if (atf.query?.trim()) {
+        const q = atf.query.trim().toLowerCase();
+        tasks = tasks.filter(t => [t.title, t.desc, t.description, t.notes].some(v => String(v || '').toLowerCase().includes(q)));
+      }
       scope.onclick = () => { atf.archive = !atf.archive; renderContent(); };
       filterBar.append(scope);
       container.appendChild(filterBar);
@@ -2210,6 +2259,7 @@
       <div class="task-check ${task.done ? 'done' : ''}" onclick="toggleTask(event,'${task.id}','${task.projectId || ''}')">${task.done ? '✓' : ''}</div>
       <div class="task-body">
         <div class="task-title ${task.done ? 'done' : ''}">${HubUtils.esc(task.title)}</div>
+        ${task.desc || task.description || task.notes ? `<details class="task-context" onclick="event.stopPropagation()"><summary>Context</summary><div>${HubUtils.esc(task.desc || task.description || task.notes)}</div></details>` : ''}
         <div class="task-meta">
           <span class="task-priority ${priorityClass(task.priority)}">${task.priority}</span>
           ${statusBadge}
@@ -3040,6 +3090,9 @@
       if (isFirst) window.parent.postMessage({ type: 'hub-first-project' }, window.location.origin || '*');
     }
 
+    document.getElementById('task-title').addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); saveTask(); }
+    });
     let taskLearningSource = null;
     function showAddTask(preProjectId, preStatus) {
       taskLearningSource = null;
@@ -3052,6 +3105,8 @@
       populateTaskProjectDependents(sel.value);
       sel.onchange = () => populateTaskProjectDependents(sel.value);
       document.getElementById('task-title').value = '';
+      document.getElementById('task-details').open = false;
+      document.getElementById('task-desc').value = '';
       document.getElementById('task-priority').value = 'medium';
       document.getElementById('task-due').value = '';
       document.getElementById('task-obsidian').value = '';
@@ -3105,6 +3160,8 @@
       populateTaskProjectDependents(projectId);
       sel.onchange = () => populateTaskProjectDependents(sel.value);
       document.getElementById('task-title').value = task.title || '';
+      document.getElementById('task-details').open = false;
+      document.getElementById('task-desc').value = task.desc || task.description || task.notes || '';
       document.getElementById('task-code').value = task.taskCode || '';
       document.getElementById('task-type').value = task.taskType || '';
       document.getElementById('task-due').value = task.due || '';
@@ -3153,6 +3210,7 @@
       const statusVal = document.getElementById('task-status')?.value || 'todo';
       const blockedReason = (['blocked','onhold'].includes(statusVal))
         ? (document.getElementById('task-blocked-reason')?.value.trim() || '') : '';
+      const desc = document.getElementById('task-desc').value;
       const taskCode = document.getElementById('task-code')?.value.trim() || '';
       const taskType = document.getElementById('task-type')?.value || '';
       if (_editingTaskId) {
@@ -3167,6 +3225,12 @@
           proj.tasks.push(task);
         }
         task.title = title;
+        if (desc !== (task.desc || task.description || task.notes || '')) {
+          if (!task.application && oldProj.name.trim().toLowerCase() === 'applications') task.application = applicationInfo(task);
+          if (task.desc != null || (task.description == null && task.notes == null)) task.desc = desc;
+          else if (task.description != null) task.description = desc;
+          else task.notes = desc;
+        }
         task.milestoneId = document.getElementById('task-milestone').value;
         task.assigneeId = document.getElementById('task-assignee').value;
         task.priority = document.getElementById('task-priority').value;
@@ -3189,7 +3253,7 @@
       } else {
         const newId = uid();
         const nowTs = new Date().toISOString();
-        proj.tasks.push({ id: newId, title, milestoneId: document.getElementById('task-milestone').value, assigneeId: document.getElementById('task-assignee').value, priority: document.getElementById('task-priority').value, due: document.getElementById('task-due').value, done: statusVal === 'done', status: statusVal, completedAt: statusVal === 'done' ? nowTs : '', blockedReason, taskCode, taskType, obsidianNote: document.getElementById('task-obsidian').value.trim(), createdAt: nowTs, updatedAt: nowTs, archivedAt: '' });
+        proj.tasks.push({ id: newId, title, desc, milestoneId: document.getElementById('task-milestone').value, assigneeId: document.getElementById('task-assignee').value, priority: document.getElementById('task-priority').value, due: document.getElementById('task-due').value, done: statusVal === 'done', status: statusVal, completedAt: statusVal === 'done' ? nowTs : '', blockedReason, taskCode, taskType, obsidianNote: document.getElementById('task-obsidian').value.trim(), createdAt: nowTs, updatedAt: nowTs, archivedAt: '' });
         touchProject(projId);
         const saved = saveState();
         if (saved && taskLearningSource) {

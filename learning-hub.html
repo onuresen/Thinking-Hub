@@ -214,6 +214,10 @@
     .modal-title { font-family: var(--font-display); font-size: 14px; font-weight: 800; flex: 1; }
     .modal-close { background: none; border: none; color: var(--text3); cursor: pointer; font-size: 18px; }
     .modal-close:hover { color: var(--text); }
+    #am-details summary { color: var(--text2); cursor: pointer; }
+    #am-details > * { margin-top: 10px; }
+    #am-ownership[hidden] { display: none !important; }
+    #am-insight { height: auto; resize: vertical; }
     .modal-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
     .field-label { font-size: 11px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 4px; }
     .field-input, .field-select {
@@ -403,13 +407,16 @@
     </div>
     <div class="modal-body">
       <div>
-        <div class="field-label">Title *</div>
-        <input class="field-input" id="am-title" placeholder="Book / article / course title" />
+        <div class="field-label">Title or link</div>
+        <input class="field-input" id="am-title" placeholder="A name or https://…" />
       </div>
       <div>
         <div class="field-label">Author / Source</div>
         <input class="field-input" id="am-author" placeholder="Author or publisher" />
       </div>
+      <label class="field-label" for="am-insight">A line to remember</label>
+      <textarea id="am-insight" class="field-input" rows="3" placeholder="What stayed with you?"></textarea>
+      <details id="am-details"><summary>More details</summary>
       <div>
         <div class="field-label">Type</div>
         <select class="field-select" id="am-type">
@@ -435,6 +442,7 @@
         <div class="field-label">URL (optional)</div>
         <input class="field-input" id="am-url" placeholder="https://…" type="url" />
       </div>
+      <details id="am-copy"><summary>Attach an abridged copy</summary>
       <div>
         <div class="field-label">Abridged copy <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></div>
         <div style="display:flex;gap:6px">
@@ -442,11 +450,13 @@
           <input class="field-input" id="am-abr-key" placeholder="Shelf code" title="The book's code in the reading-progress file, e.g. hu" style="width:96px" />
         </div>
       </div>
-      <label style="display:flex;align-items:center;gap:9px;font-size:13px;cursor:pointer;color:var(--text2)">
+      </details>
+      <label id="am-ownership" style="display:flex;align-items:center;gap:9px;font-size:13px;cursor:pointer;color:var(--text2)">
         <input type="checkbox" id="am-owned" style="accent-color:var(--accent);width:14px;height:14px">
         <span>📚 I own this / in my library</span>
         <span style="font-size:11px;color:var(--text3)">(unchecked = 📌 Wishlist)</span>
       </label>
+      </details>
     </div>
     <div class="modal-footer">
       <button class="btn btn-primary" onclick="saveItem()">Save</button>
@@ -528,6 +538,7 @@
       if (showArchived ? !it.archived : it.archived) return false;
       if (statusFilter !== 'all' && it.status !== statusFilter) return false;
       if (typeFilter !== 'all' && it.type !== typeFilter) return false;
+      if (ownedFilter !== 'all' && it.type !== 'book') return false;
       if (ownedFilter === 'owned' && !it.owned) return false;
       if (ownedFilter === 'wishlist' && it.owned) return false;
       if (q && !it.title.toLowerCase().includes(q) && !(it.author||'').toLowerCase().includes(q) && !(it.tags||[]).join(' ').toLowerCase().includes(q)) return false;
@@ -558,7 +569,7 @@
         </div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex-shrink:0">
           <div class="li-status-dot ${it.status}" title="${STATUS_CONFIG[it.status]?.label || it.status}"></div>
-          <span style="font-size:9px" title="${it.owned ? 'Owned' : 'Wishlist'}">${it.owned ? '📚' : '📌'}</span>
+          ${it.type === 'book' ? `<span style="font-size:9px" title="${it.owned ? 'Owned' : 'Wishlist'}">${it.owned ? '📚' : '📌'}</span>` : ''}
           ${linkCount ? `<span class="li-link-badge">🔗${linkCount}</span>` : ''}
         </div>
       </div>`;
@@ -621,7 +632,7 @@
                 `<option value="${v}"${item.status===v?' selected':''}>${c.label}</option>`
               ).join('')}
             </select>
-            <span class="owned-badge ${item.owned ? 'owned' : 'wishlist'}" onclick="toggleOwned()" title="Click to toggle">${item.owned ? '📚 Owned' : '📌 Wishlist'}</span>
+            ${item.type === 'book' ? `<span class="owned-badge ${item.owned ? 'owned' : 'wishlist'}" onclick="toggleOwned()" title="Click to toggle">${item.owned ? '📚 Owned' : '📌 Wishlist'}</span>` : ''}
             ${item.url ? `<a class="url-link" href="${_esc(item.url)}" target="_blank" rel="noopener">↗ Open</a>` : ''}
             ${abridgedUrl(item) ? `<a class="url-link" href="${_esc(abridgedUrl(item))}" target="_blank" rel="noopener" title="Open the abridged copy">▤ Abridged</a>` : ''}
           </div>
@@ -850,7 +861,19 @@
     document.getElementById('add-modal-title').textContent = item ? 'Edit Item' : 'Add Item';
     document.getElementById('am-title').value = item ? item.title : '';
     document.getElementById('am-author').value = item ? (item.author||'') : '';
-    document.getElementById('am-type').value = item ? item.type : 'book';
+    document.getElementById('am-insight').value = item?.keyInsight || '';
+    document.getElementById('am-details').open = false;
+    document.getElementById('am-copy').open = !!item?.abridged;
+    const typeField = document.getElementById('am-type');
+    typeField.value = item ? item.type : 'book';
+    typeField.onchange = () => { document.getElementById('am-ownership').hidden = typeField.value !== 'book'; };
+    typeField.onchange();
+    document.getElementById('am-title').oninput = e => {
+      if (!item && !document.getElementById('am-details').open) {
+        typeField.value = /^https?:\/\//i.test(e.target.value.trim()) ? 'article' : 'book';
+        typeField.onchange();
+      }
+    };
     document.getElementById('am-status').value = item ? item.status : 'to-read';
     document.getElementById('am-platform').value = item ? (item.platform||'') : '';
     document.getElementById('am-url').value = item ? (item.url||'') : '';
@@ -870,13 +893,17 @@
   }
 
   function saveItem() {
-    const title = document.getElementById('am-title').value.trim();
+    const insight = document.getElementById('am-insight').value.trim();
+    const urlField = document.getElementById('am-url');
+    const title = document.getElementById('am-title').value.trim() || urlField.value.trim();
+    if (/^https?:\/\//i.test(title)) urlField.value = title;
     if (!title) { document.getElementById('am-title').focus(); return; }
     const status = document.getElementById('am-status').value;
     if (editingId) {
       const item = data.items.find(it => it.id === editingId);
       if (item) {
         item.title    = title;
+        item.keyInsight = insight;
         item.author   = document.getElementById('am-author').value.trim();
         item.type     = document.getElementById('am-type').value;
         item.platform = document.getElementById('am-platform').value.trim();
@@ -900,7 +927,7 @@
         url:      document.getElementById('am-url').value.trim(),
         progress: status === 'done' ? 100 : 0,
         owned: document.getElementById('am-owned').checked,
-        tags: [], highlights: [], notes: '', keyInsight: '', archivedAt: '',
+        tags: [], highlights: [], notes: '', keyInsight: insight, archivedAt: '',
         createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
       };
       setAbridged(newItem);

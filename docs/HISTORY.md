@@ -4,6 +4,16 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### Priority 223 — Simpler everyday forms
+Tasks start with title, project and context. Use Enter in the title to save. Search task text in All Tasks. People separates personal contacts from team setup. Decisions puts reasons and alternatives first with visible autosave. Learning accepts a title or link and a memorable line.
+
+**Key decisions**
+- Existing people stay in the team. New contacts opt in to team reporting and workload. Schedule still owns birthdays.
+- Keep the application route before changing a legacy description. Store newly selected reminders separately so they never count as approvals. Existing steps and stamps remain intact.
+- Keep advanced fields folded even on existing records. Only change classification values when edited.
+
+Files include the Projects, People, Decisions and Learning pages, project styles, service worker and browser flows.
+
 ### Priority 222 — Meetings inside Schedule
 Write notes directly in the calendar, see the previous date’s unfinished actions and send a selection or the current line to a task or decision. Empty slots offer Save as meeting. Full Meetings can return to the original calendar view.
 

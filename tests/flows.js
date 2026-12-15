@@ -1564,22 +1564,21 @@ function startServer() {
     check('applications: open existing routes without stamping', await page.locator('.rally-card').count() === 1 &&
       await page.locator('.rally-steps [aria-pressed=false]').count() === 2 &&
       await page.evaluate(() => !HubStorage.get('project-hub-v1').projects[0].tasks[0].application));
+    await press('.rally-more summary');
     await press('.rally-steps button');
     await press('.rally-change');
     await page.fill('.rally textarea', 'Check\nAsk\nSubmit');
     await press('.rally-editor .btn-primary');
-    await press('.rally-update');
-    await page.selectOption('.rally-editor select', 'back');
+    await press('.rally-back');
     await page.fill('.rally-editor input', 'Add receipt');
     await press('.rally-editor .btn-primary');
     await page.reload();
     await press('.nav-item:has-text("Applications")');
+    await press('.rally-more summary');
     check('applications: reordered stamp and return survive reload', await page.locator('.rally-steps [aria-pressed=true]').count() === 1 &&
       (await page.locator('.rally-steps [aria-pressed=true]').innerText()).includes('Ask') &&
       await page.evaluate(() => HubStorage.get('project-hub-v1').projects[0].tasks[0].blockedReason === 'Returned. Add receipt'));
-    await press('.rally-update');
-    await page.selectOption('.rally-editor select', 'resubmit');
-    await press('.rally-editor .btn-primary');
+    await press('.rally-submit');
     await press('.rally-done');
     check('passport: finishing opens a dated seal', await page.locator('.passport-stamp').isVisible() &&
       (await page.locator('.passport-stamp').innerText()).includes('Travel expense'));
@@ -1600,10 +1599,10 @@ function startServer() {
     await press('.rally-create button');
     await page.reload();
     await press('.nav-item:has-text("Applications")');
-    check('applications: reuse return as first step and keep resubmission history', await page.evaluate(() => {
+    check('applications: reuse return as a separate reminder and keep resubmission history', await page.evaluate(() => {
       const tasks = HubStorage.get('project-hub-v1').projects[0].tasks;
       const history = tasks.find(t => t.id === 'one').application.history;
-      return tasks[0].application.steps[0].label === 'Add receipt' &&
+      return tasks[0].application.reminders[0] === 'Add receipt' && !tasks[0].application.steps.some(s => s.label === 'Add receipt') &&
         history.some(e => e.action === 'Sent back' && e.lesson && e.at) && history.some(e => e.action === 'Resubmitted');
     }));
     await page.close();
@@ -1958,6 +1957,66 @@ function startServer() {
         HubStorage.get('meetings-hub-v1').meetings.find(m => m.id === 'series').log[1].notes === 'Other tab';
     }));
     check('Calendar meeting workflow has no browser errors', !errors.length, errors.join(', '));
+    await page.close();
+  }
+
+  // Everyday forms start small and preserve the details already stored.
+  {
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(4500);
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    const go = name => page.goto(BASE + '/' + name + '.html');
+    await go('project-hub');
+    await page.evaluate(() => {
+      localStorage.clear();
+      HubStorage.set('project-hub-v1', { members: [], projects: [{id:'p',name:'Garden',status:'active',members:[],goals:[],milestones:[],tasks:[]}] });
+    });
+    await page.reload();
+    await page.evaluate(() => showAddTask('p'));
+    check('Task starts with just title, project and context', await page.locator('#modal-task :is(input,select,textarea):visible').count() === 3);
+    await page.fill('#task-desc','Remember the seedlings');
+    await page.fill('#task-title','Water');
+    await page.press('#task-title','Enter');
+    await page.evaluate(() => setView('tasks'));
+    await page.fill('#task-search','seedlings');
+    await page.locator('.task-context summary').first().click();
+    check('Task context is searchable and expandable', await page.locator('.task-context div').first().innerText() === 'Remember the seedlings');
+    await page.evaluate(() => openEditTask(state.projects[0].tasks[0].id,'p'));
+    check('Edit restores task context', await page.inputValue('#task-desc') === 'Remember the seedlings');
+    await go('people-hub');
+    await page.evaluate(() => openMemberModal(null));
+    await page.fill('#m-name','Mina');
+    await page.fill('#m-note','Loves hiking');
+    await page.click('.ph-modal-footer .btn-primary');
+    check('Personal contacts stay out of team workload', await page.evaluate(() =>
+      !getMembers().some(m => m.name === 'Mina') && document.querySelector('.ph-contact')?.textContent.includes('Loves hiking')));
+    await page.click('[data-contact]');
+    await page.check('#m-team');
+    await page.fill('#m-role','Designer');
+    await page.click('.ph-modal-footer .btn-primary');
+    check('Joining the team preserves the same person', await page.evaluate(() =>
+      getMembers().some(m => m.name === 'Mina' && m.role === 'Designer' && m.personalNote === 'Loves hiking')));
+    await go('learning-hub');
+    await page.evaluate(() => openAddModal());
+    await page.fill('#am-title','https://example.org/tea');
+    await page.fill('#am-insight','Steep briefly');
+    await page.click('#add-modal-overlay .btn-primary');
+    check('Learning accepts a link and a memorable line', await page.evaluate(() => {
+      const it = HubStorage.get('learning-hub-v1').items[0];
+      return it.type === 'article' && it.keyInsight === 'Steep briefly' && it.url === 'https://example.org/tea';
+    }));
+    await go('decision-hub');
+    await page.evaluate(() => createNew());
+    await page.fill('#i-title','Plant roses');
+    await page.fill('#i-reason','Good light');
+    await page.fill('#i-alternative','Herbs');
+    await page.reload();
+    await page.evaluate(() => openDecision(decisions[0].id));
+    check('Decision keeps reason and alternative visible with framework folded',
+      await page.inputValue('#i-reason') === 'Good light' && await page.inputValue('#i-alternative') === 'Herbs' &&
+      !await page.isVisible('#i-cynefin'));
+    check('Everyday forms have no page errors', !errors.length, errors.join(', '));
     await page.close();
   }
 

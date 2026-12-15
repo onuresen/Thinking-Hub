@@ -1,6 +1,6 @@
 # Thinking Hub · Everyday use
 
-December 15, 2026 · Review baseline `d17ed50`. Groups 1–3 are complete. See [the change history](HISTORY.md) for details. Groups 4–10 are proposals. Keep the existing records, links and deeper views available.
+December 15, 2026 · Review baseline `d17ed50`. Groups 1–4 are complete. See [the change history](HISTORY.md) for details. Groups 5–10 are proposals. Keep the existing records, links and deeper views available.
 
 ## 1 · Protect edits
 - [x] Save pending Journal entries, weekly reviews, Canvas edits and meeting notes before changing records, redrawing or leaving a tool. Preserve the original date and occurrence.
@@ -17,10 +17,10 @@ December 15, 2026 · Review baseline `d17ed50`. Groups 1–3 are complete. See [
 - [x] Separate date-specific notes from series information. Keep the original week and scroll position on return. Support quick meetings from empty slots.
 
 ## 4 · Simpler forms
-- [ ] Start tasks with a title, project and optional context. Expose saved descriptions. Fold codes, categories, type, milestone and vault fields into details.
-- [ ] Keep personal contacts separate from team setup. Offer a name, birthday and personal note first.
-- [ ] Lead Decisions with the choice, reason and alternatives. Keep frameworks optional. Start Learning with a title or link and a memorable line.
-- [ ] Make application actions match their state. Separate reminders from approval steps.
+- [x] Start tasks with a title, project and optional context. Expose saved descriptions. Fold codes, categories, type, milestone and vault fields into details.
+- [x] Keep personal contacts separate from team setup. Offer a name, birthday and personal note first.
+- [x] Lead Decisions with the choice, reason and alternatives. Keep frameworks optional. Start Learning with a title or link and a memorable line.
+- [x] Make application actions match their state. Separate reminders from approval steps.
 
 ## 5 · Performance
 - [ ] Index project names once per Decisions render and update the edited row. Compare the same typing benchmark.

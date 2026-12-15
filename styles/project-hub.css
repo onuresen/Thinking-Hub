@@ -23,6 +23,10 @@
     .rally-status[data-tone=back] { color: color-mix(in srgb, var(--accent2) 65%, var(--text)); }
     .rally-status[data-tone=wait] { color: color-mix(in srgb, #80b4ef 55%, var(--text)); }
     .rally-edit { margin-left: auto; border: none; background: transparent; color: inherit; font: inherit; }
+    #task-details summary, .task-context summary, .rally-more summary { color: var(--text2); cursor: pointer; margin: 8px 0; }
+    #task-desc { resize: vertical; font-family: inherit; }
+    #task-search { width: min(230px,100%); }
+    .task-context { font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
     .rally-steps { margin: 16px 0; }
     .rally-steps button { background: var(--surface); color: var(--text2); border: 1px dashed var(--border2); font: inherit; border-radius: 9px; padding: 6px 10px; max-width: 100%; }
     .rally-steps button[aria-pressed=true] { color: color-mix(in srgb, var(--accent2) 65%, var(--text)); border: 3px double currentColor; padding: 4px 8px; background: var(--accent2-dim); font-weight: 600; transform: rotate(-1deg); }

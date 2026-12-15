@@ -482,7 +482,7 @@
       </div>
 
       <button class="btn-ghost" id="btn-calibration" onclick="openCalibration()" title="How well-calibrated are your past decisions?">⚖ Calibration</button>
-      <button class="btn-ghost" id="btn-save" style="display:none" onclick="saveCurrent()">Save Changes</button>
+      <span id="btn-save" role="status" style="display:none;font-size:12px;color:var(--text2)">Autosave on</span>
       <button class="btn-ghost" id="btn-archive" style="display:none" onclick="archiveCurrent()">📦 Archive</button>
       <button class="btn-danger" id="btn-delete" style="display:none" onclick="deleteCurrent()">Delete</button>
     </div>
@@ -536,7 +536,7 @@
     }
 
     function saveData() {
-      HubStorage.set(STORAGE_KEY, decisions);
+      return HubStorage.set(STORAGE_KEY, decisions);
     }
 
     // ─── INITIALIZATION ──────────────────────────────────────────────────────────
@@ -649,6 +649,7 @@
       asmShowAll = false;
       document.getElementById('view-toggle').style.display = 'flex';
       document.getElementById('btn-save').style.display = 'block';
+      document.getElementById('btn-save').textContent = 'Autosave on';
       document.getElementById('btn-delete').style.display = 'block';
       const archBtn = document.getElementById('btn-archive');
       if (archBtn) {
@@ -661,10 +662,6 @@
     }
 
     function switchTab(tab) {
-      if (currentId) {
-        // save current tab state before switching
-        saveCurrent();
-      }
       currentTab = tab;
       document.querySelectorAll('.view-toggle-btn').forEach(btn => btn.classList.remove('active'));
       document.getElementById('tab-' + tab).classList.add('active');
@@ -726,23 +723,23 @@
       return out.join(', ');
     }
 
-    function saveCurrent() {
+    function saveCurrent(field) {
       if (!currentId) return;
       const dec = decisions.find(d => d.id === currentId);
       if (!dec) return;
 
       if (currentTab === 'log') {
         dec.title = document.getElementById('i-title').value;
-        dec.projectId = document.getElementById('i-project').value;
-        dec.type = document.getElementById('i-type').value;
-        dec.confidence = document.getElementById('i-conf').value;
-        dec.cynefin = document.getElementById('i-cynefin').value;
+        if (!field || field === 'i-project') dec.projectId = document.getElementById('i-project').value;
+        if (!field || field === 'i-type') dec.type = document.getElementById('i-type').value;
+        if (!field || field === 'i-conf') dec.confidence = document.getElementById('i-conf').value;
+        if (!field || field === 'i-cynefin') dec.cynefin = document.getElementById('i-cynefin').value;
         dec.summary = document.getElementById('i-summary').value;
-        dec.reason = document.getElementById('i-reason').value;
+        if (!field || field === 'i-reason') dec.reason = document.getElementById('i-reason').value;
         dec.alternative = document.getElementById('i-alternative')?.value || '';
         dec.revisitWhen = document.getElementById('i-revisit-when')?.value || '';
         dec.revisitDate = document.getElementById('i-revisit-date')?.value || '';
-        dec.tags = normalizeTags(document.getElementById('i-tags').value);
+        if (!field || field === 'i-tags') dec.tags = normalizeTags(document.getElementById('i-tags').value);
         dec.obsidianNote = (document.getElementById('i-obsidian')?.value || '').trim();
 
         // Outcome (scored when the decision comes due)
@@ -758,7 +755,7 @@
         }
       }
       HubUtils.stampUpdate(dec);
-      saveData();
+      document.getElementById('btn-save').textContent = saveData() ? 'Saved ✓' : 'Unsaved · try again';
       renderSidebar();
       document.getElementById('topbar-title').innerText = dec.title || 'Untitled';
     }
@@ -859,7 +856,6 @@
         const checkIn = [dec.revisitDate, dec.revisitWhen].filter(Boolean).join(' · ');
         const rationale = dec.reason || dec.reasoning || '';
         const showSummary = outcome || checkIn || rationale;
-        const logHasExtra = !!(dec.projectId || dec.type !== 'decision' || dec.confidence !== 'medium' || dec.tags || dec.reason || dec.obsidianNote || dec.cynefin || dec.alternative || dec.revisitWhen || dec.revisitDate || dec.outcome);
         const obsidianLink = (() => { const v = (HubStorage.get('hub-settings-v1') || {}).obsidianVault || ''; return (dec.obsidianNote && v) ? `<a href="obsidian://open?vault=${encodeURIComponent(v)}&file=${encodeURIComponent(dec.obsidianNote)}" style="display:inline-flex;align-items:center;gap:4px;padding:8px 12px;background:var(--surface3);border:1px solid var(--border2);border-radius:var(--r-sm);color:var(--text2);text-decoration:none;font-size:12px;font-weight:500;white-space:nowrap;transition:background 0.12s" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background='var(--surface3)'">⟡ Open</a>` : ''; })();
         c.innerHTML = `
           ${dec.source?.tool === 'meetings-hub' ? '<button class="ws-expand-btn" id="meeting-source">← Original meeting</button>' : ''}
@@ -870,18 +866,26 @@
           </dl>` : ''}
           <div class="card">
             <div class="form-group">
-              <label class="form-label">Title</label>
+              <label class="form-label" for="i-title">What did you decide?</label>
               <input class="form-input" id="i-title" value="${HubUtils.esc(dec.title)}">
             </div>
 
+            <div class="form-group">
+              <label for="i-reason" class="form-label">Why this choice?</label>
+              <textarea class="form-textarea" id="i-reason" style="min-height:80px">${HubUtils.esc(dec.reason ?? dec.reasoning)}</textarea>
+            </div>
+            <div class="form-group">
+              <label for="i-alternative" class="form-label">What else did you consider?</label>
+              <textarea class="form-textarea" id="i-alternative" style="min-height:60px">${HubUtils.esc(dec.alternative)}</textarea>
+            </div>
             <div class="form-group">
               <label class="form-label">Summary / Action</label>
               <textarea class="form-textarea" id="i-summary" style="min-height:100px">${HubUtils.esc(dec.summary)}</textarea>
             </div>
 
-            <button class="ws-expand-btn" id="log-expand-btn" onclick="toggleWsExtra('log-extra','log-expand-btn')">${logHasExtra ? 'Show less ↑' : 'More fields ↓'}</button>
+            <button class="ws-expand-btn" id="log-expand-btn" onclick="toggleWsExtra('log-extra','log-expand-btn')">Project, review and more ↓</button>
 
-            <div class="ws-extra${logHasExtra ? ' open' : ''}" id="log-extra">
+            <div class="ws-extra" id="log-extra">
               <div class="form-row" style="margin-top:12px">
                 <div class="form-group" style="flex:2">
                   <label class="form-label">Project</label>
@@ -922,17 +926,7 @@
 
               <div class="form-group">
                 <label class="form-label">Tags</label>
-                <input class="form-input" id="i-tags" value="${dec.tags || ''}" placeholder="Comma separated">
-              </div>
-
-              <div class="form-group">
-                <label class="form-label">Reasoning & Evidence <span style="color:var(--text3);font-size:11px;font-weight:400">(why — the cause behind the effect)</span></label>
-                <textarea class="form-textarea" id="i-reason" style="min-height:100px">${dec.reason || ''}</textarea>
-              </div>
-
-              <div class="form-group">
-                <label class="form-label">Alternative Considered <span style="color:var(--text3);font-size:11px;font-weight:400">(what was rejected, and why)</span></label>
-                <textarea class="form-textarea" id="i-alternative" style="min-height:70px" placeholder="The option not taken — and the reason it lost">${dec.alternative || ''}</textarea>
+                <input class="form-input" id="i-tags" value="${HubUtils.esc(dec.tags)}" placeholder="Comma separated">
               </div>
 
               <div class="form-row">
@@ -1157,8 +1151,8 @@
 
     // Auto save on any input change within forms
     document.addEventListener('input', e => {
-      if (e.target.matches('.form-input, .form-textarea, .form-select')) {
-        saveCurrent();
+      if (e.target.closest('#main-content') && currentTab === 'log' && e.target.matches('.form-input, .form-textarea, .form-select')) {
+        saveCurrent(e.target.id);
       }
     });
 

@@ -259,6 +259,11 @@
     .birthday-box { display:grid; gap:7px; padding:12px; background:var(--accent2-dim); border-radius:var(--r); font-size:13px; min-width:0; }
     .birthday-box .select { max-width:100%; min-width:0; width:100%; }
     .birthday-box #m-birthday-hint { font-size:12px; color:var(--text2); overflow-wrap:anywhere; }
+    #m-work > * { margin-top: 10px; }
+    #m-work summary { color: var(--text2); cursor: pointer; }
+    #m-note { height: auto; resize: vertical; }
+    .ph-contact { padding: 12px; border-radius: var(--r); background: var(--surface); overflow-wrap: anywhere; }
+    .ph-contact p { white-space: pre-wrap; margin: 6px 0; color: var(--text2); }
     .ph-modal-footer { display: flex; gap: 8px; justify-content: flex-end; }
     .load-sources { margin-top:6px; font-size:11px; color:var(--text2); }
     .load-sources summary { cursor:pointer; }
@@ -275,11 +280,11 @@
         <div class="ph-subtitle">Synced from Projects · <span id="ph-count">—</span></div>
       </div>
       <div class="ph-actions">
-        <button class="btn btn-primary" onclick="openMemberModal(null)">+ Add Member</button>
+        <button class="btn btn-primary" onclick="openMemberModal(null)">+ Add person</button>
       </div>
     </div>
     <div class="ph-tabs">
-      <button class="ph-tab active" data-tab="org" onclick="switchTab('org')">Org Tree</button>
+      <button class="ph-tab active" data-tab="org" onclick="switchTab('org')">People & team</button>
       <button class="ph-tab" data-tab="matrix" onclick="switchTab('matrix')">Load Matrix</button>
       <button class="ph-tab" data-tab="overlap" onclick="switchTab('overlap')">Overlap</button>
       <button class="ph-tab" data-tab="me" onclick="switchTab('me')">Me View</button>
@@ -320,11 +325,27 @@
     <div class="ph-modal">
       <div class="ph-modal-title" id="modal-title">Add Member</div>
       <input type="hidden" id="m-id">
-      <div class="ph-form-row">
+      <div>
         <div class="ph-form-group">
-          <label class="ph-form-label">Name *</label>
+          <label for="m-name" class="ph-form-label">Name</label>
           <input class="input" type="text" id="m-name" placeholder="Full name">
         </div>
+      </div>
+      <div class="birthday-box">
+        <span>🎂 Birthday <small>· optional</small></span>
+        <div class="ph-form-row">
+          <select class="select" id="m-month" aria-label="Birthday month"><option value="">Month</option></select>
+          <select class="select" id="m-day" aria-label="Birthday day"></select>
+        </div>
+        <select class="select" id="m-birthday" aria-label="Link a birthday from Schedule"></select>
+        <div id="m-birthday-hint" role="status"></div>
+      </div>
+      <label class="ph-form-group">Personal note
+        <textarea id="m-note" rows="2" class="input" placeholder="Something to remember about them"></textarea>
+      </label>
+      <label><input type="checkbox" id="m-team"> Include in my team</label>
+      <details id="m-work"><summary>Work details</summary>
+      <div class="ph-form-row">
         <div class="ph-form-group">
           <label class="ph-form-label">Role</label>
           <input class="input" type="text" id="m-role" placeholder="e.g. Section Head">
@@ -339,15 +360,6 @@
           <label class="ph-form-label">Reports To</label>
           <select class="select" id="m-reports"></select>
         </div>
-      </div>
-      <div class="birthday-box">
-        <span>🎂 Birthday <small>· optional</small></span>
-        <div class="ph-form-row">
-          <select class="select" id="m-month" aria-label="Birthday month"><option value="">Month</option></select>
-          <select class="select" id="m-day" aria-label="Birthday day"></select>
-        </div>
-        <select class="select" id="m-birthday" aria-label="Link a birthday from Schedule"></select>
-        <div id="m-birthday-hint" role="status"></div>
       </div>
       <div class="ph-form-group">
         <label class="ph-form-label">
@@ -383,6 +395,7 @@
           </label>
         </div>
       </div>
+      </details>
       <div class="ph-modal-footer">
         <button class="btn btn-ghost" onclick="closeMemberModal()">Cancel</button>
         <button class="btn btn-primary" onclick="saveMember()">Save</button>
@@ -397,8 +410,9 @@
     // ── Data ─────────────────────────────────────────────────────────────────────
 
     function getData() { return HubStorage.get(STORAGE_KEY) || { members: [] }; }
-    function saveData(d) { HubStorage.set(STORAGE_KEY, d); }
-    function getMembers() { return getData().members || []; }
+    function saveData(d) { return HubStorage.set(STORAGE_KEY, d); }
+    function allPeople() { return getData().members || []; }
+    function getMembers() { return allPeople().filter(m => !m.personal); }
 
     function getPHData() { return HubStorage.get('project-hub-v1') || { members: [], projects: [] }; }
 
@@ -602,7 +616,7 @@
             title: name + ' Birthday', color: HubUtils.occasions.birthday.color, done: false, createdAt: new Date().toISOString() };
           calendar.items.push(row);
         }
-        const previous = getMembers().find(m => m.id === id);
+        const previous = allPeople().find(m => m.id === id);
         const rename = row === old && previous && previous.name !== name && row.title === previous.name + ' Birthday';
         if (rename) row.title = name + ' Birthday';
         if (!rename && row === old && row.start.slice(5) === md) return null;
@@ -619,15 +633,17 @@
 
     function renderOrgTree() {
       birthdayByPerson = new Map(birthdayRows().filter(i => i.personId).map(i => [i.personId, i]));
-      const members = getMembers();
+      const people = allPeople();
+      const members = people.filter(m => !m.personal);
+      const contacts = people.filter(m => m.personal);
       const el = document.getElementById('org-content');
       updateMemberCount(members.length);
 
-      if (!members.length) {
+      if (!people.length) {
         el.innerHTML = `<div class="ph-empty">
           <div class="ph-empty-icon">👥</div>
           <div class="ph-empty-title">No members yet</div>
-          <div class="ph-empty-desc">Members sync automatically from Projects. Add one there or use + Add Member here.</div>
+          <div class="ph-empty-desc">Add a person here. Your team also comes from Projects.</div>
         </div>`;
         return;
       }
@@ -650,7 +666,11 @@
         return h;
       }
 
-      let html = '';
+      let html = contacts.length ? '<h3>Personal</h3><div class="org-grid">' + contacts.map(m =>
+        `<article class="ph-contact"><strong>${esc(m.name)}</strong>${birthdayBadge(m)}
+          <p>${esc(m.personalNote || '')}</p><button class="btn btn-ghost" data-contact="${esc(m.id)}">Edit</button>
+          <button class="btn btn-ghost" data-remove="${esc(m.id)}">Remove</button></article>`).join('') + '</div>' : '';
+      if (members.length && contacts.length) html += '<h3>Team</h3>';
       for (const root of tree) {
         html += renderSectionCard(root);
         html += renderGroup(root.children);
@@ -659,6 +679,8 @@
         html += `<div class="org-grid">${dangling.map(renderLeafCard).join('')}</div>`;
       }
       el.innerHTML = html;
+      el.querySelectorAll('[data-contact]').forEach(btn => btn.onclick = () => openMemberModal(btn.dataset.contact));
+      el.querySelectorAll('[data-remove]').forEach(btn => btn.onclick = () => deleteMember(btn.dataset.remove));
     }
 
     function renderSectionCard(m) {
@@ -958,9 +980,17 @@
 
     function openMemberModal(id) {
       const members = getMembers();
-      const m = id ? members.find(x => x.id === id) : null;
+      const m = id ? allPeople().find(x => x.id === id) : null;
 
-      document.getElementById('modal-title').textContent = m ? 'Edit Member' : 'Add Member';
+      document.getElementById('modal-title').textContent = m ? 'Edit person' : 'Add person';
+      document.getElementById('m-note').value = m?.personalNote || '';
+      const team = document.getElementById('m-team');
+      const work = document.getElementById('m-work');
+      team.checked = !!m && !m.personal;
+      team.disabled = !!m && (members.some(x => x.reportsTo === id) || getPHData().members?.some(x => x.id === id));
+      work.hidden = !team.checked;
+      work.open = false;
+      team.onchange = () => { work.hidden = !team.checked; work.open = team.checked; };
       document.getElementById('m-id').value = m ? m.id : '';
       document.getElementById('m-name').value = m ? m.name : '';
       document.getElementById('m-role').value = m ? (m.role || '') : '';
@@ -993,7 +1023,8 @@
       if (!name) { showToast('Name is required'); return; }
 
       const id = document.getElementById('m-id').value || ('ph-' + Date.now());
-      const isMe = document.getElementById('m-isme').checked;
+      const personal = !document.getElementById('m-team').checked;
+      const isMe = !personal && document.getElementById('m-isme').checked;
       const data = getData();
 
       const calendar = birthdayChange(id, name);
@@ -1001,10 +1032,10 @@
       const member = {
         ...data.members.find(m => m.id === id),
         id,
-        name,
+        name, personal, personalNote: document.getElementById('m-note').value,
         role: document.getElementById('m-role').value.trim(),
         department: document.getElementById('m-dept').value.trim(),
-        reportsTo: document.getElementById('m-reports').value || null,
+        reportsTo: personal ? null : document.getElementById('m-reports').value || null,
         capacity: parseInt(document.getElementById('m-capacity').value) || 100,
         skills: document.getElementById('m-skills').value.split(',').map(s => s.trim()).filter(Boolean),
         availability: document.getElementById('m-avail').value.trim(),
@@ -1018,10 +1049,11 @@
       if (idx >= 0) data.members[idx] = member;
       else data.members.push(member);
 
-      saveData(data);
-      if (calendar) HubStorage.set('schedule-v1', calendar);
+      if (!saveData(data)) return;
+      document.getElementById('m-id').value = id;
+      if (calendar && !HubStorage.set('schedule-v1', calendar)) return;
       closeMemberModal();
-      showToast(idx >= 0 ? 'Member updated' : 'Member added');
+      showToast(idx >= 0 ? 'Person updated' : 'Person added');
       renderAll();
     }
 
