@@ -4,6 +4,13 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### Priority 228 — A postcard and a loose thread
+Weekly Journal can keep a postcard in Cabinet. Cabinet pairs a liked idea with a recent Canvas card. Group 7 already surfaces one linked highlight in both meeting views.
+
+Key decisions
+- Store only chosen snapshots in cabinet-v1 so Skip writes nothing.
+- Use dated cards or a newly created board for sketches. Canvas owns the undoable pin and reuses its original card.
+
 ### Priority 227 — A quieter evening
 index.html, styles/index.css and hub-utils.js add an Evening tab with a past Journal line, tomorrow’s observances and an optional birthday note.
 

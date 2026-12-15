@@ -788,6 +788,8 @@
         const { tool, itemId, occurrenceDate } = e.data;
         if (!tool) return;
         _pendingHighlight = itemId ? { itemId, occurrenceDate, fromSchedule: activeAppId === 'schedule' } : null;
+        if (itemId && activeAppId === 'cabinet-hub' && tool === 'canvas-hub' && e.source === document.getElementById('app-frame').contentWindow)
+          _pendingHighlight.ideaTs = e.data.ideaTs;
         openApp(tool);
       }
       if (e.data.type === 'hub-first-project') {

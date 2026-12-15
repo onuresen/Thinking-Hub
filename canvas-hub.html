@@ -2807,7 +2807,7 @@
     function createNode(x, y, kind) {
       pushHistory();
       const id = 'cnv-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-      const node = { id, x, y, text: '', color: 'c-gray' };
+      const node = { id, x, y, text: '', color: 'c-gray', createdAt:new Date().toISOString() };
       if (kind) node.kind = kind;
       db.nodes.push(node);
       pulseSave();
@@ -5039,7 +5039,7 @@
         body.className = 'node-body';
         body.contentEditable = true;
         body.innerHTML = safeNodeHtml(node.text);
-        body.addEventListener('input', () => { node.text = body.innerHTML; pulseSave(); textEditDirty = true; });
+        body.addEventListener('input', () => { node.text = body.innerHTML; node.updatedAt = new Date().toISOString(); pulseSave(); textEditDirty = true; });
         // One history entry per edit *session* (focus → blur), not per
         // keystroke — captured at focus time, only committed on blur if the
         // text actually changed, so clicking into and back out of a note
@@ -6924,6 +6924,27 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); c
       }
       if (!node) return;
 
+      if (e.source === parent && Number.isFinite(e.data.ideaTs)) {
+        const idea = (HubStorage.get('ideaswipe_history_v6') || []).find(i =>
+          i.ts === e.data.ideaTs && ['like','super'].includes(i.vote));
+        if (idea?.idea) {
+          const pairKey = JSON.stringify([nodeId,idea.ts]);
+          const existing = db.nodes.find(n => n.pairKey === pairKey);
+          if (existing) return panToNode(existing.id);
+          pushHistory();
+          const x = node.x + (node.w || NODE_W) + 48;
+          let y = node.y;
+          while (db.nodes.some(n => x < n.x + (n.w || NODE_W) && x + NODE_W > n.x &&
+            y < n.y + (n.h || NODE_H) && y + NODE_H > n.y)) y += NODE_H + 24;
+          const id = newNodeId();
+          db.nodes.push({id, pairKey, x, y, text:HubUtils.esc(idea.idea), color:'c-gray',createdAt:new Date().toISOString()});
+          db.edges.push({id:newEdgeId(),from:nodeId,to:id,relType:'relates'});
+          renderAll();
+          panToNode(id);
+          flushBoard();
+          return;
+        }
+      }
       panToNode(nodeId);
     });
   </script>

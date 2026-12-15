@@ -25,6 +25,9 @@
     .room-btn:hover { color: var(--text); }
     .room-btn.active { color: var(--text); background: var(--surface3); font-weight: 700; }
     main { width: min(1120px, calc(100% - 32px)); margin: 0 auto; padding: 34px 0 60px; }
+    details.drawer { margin-bottom:12px; }
+    details.drawer summary { cursor:pointer; font-weight:600; }
+    details.drawer[hidden] { display:none; }
     .room[hidden] { display: none; }
     .echo-why { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 3px; }
     .echo-why li { font-size: 12px; line-height: 1.35; color: var(--accent); }
@@ -116,6 +119,10 @@
 
   <main>
     <section class="room" id="room-echoes">
+      <details class="drawer" id="loose-thread" hidden><summary>✧ Pick up a loose thread</summary><div></div></details>
+      <details class="drawer" id="postcards"><summary>✉ Postcards</summary><div class="memory-grid"></div>
+        <button class="btn btn-ghost" onclick="navigateTo('journal-hub','postcards')">Visit this week in Journal ↗</button>
+      </details>
       <section class="drawer" aria-labelledby="drawer-title">
         <div class="drawer-head">
           <h1 id="drawer-title">From the drawer</h1>
@@ -178,7 +185,9 @@
     }
 
     // Notes (cabinet-v1 items) has no room since P202; saved notes still count below.
-    function saveState() { HubStorage.set(STORAGE_KEY, state); }
+    function saveState() {
+      HubStorage.set(STORAGE_KEY, { items:[], ...HubStorage.get(STORAGE_KEY), mythology:state.mythology });
+    }
     function escapeHtml(value) { return HubUtils.esc(String(value || '')); }
     function dateLabel(iso) {
       if (!iso) return '';
@@ -579,6 +588,50 @@
       const button = event.target.closest('[data-room]');
       if (button) switchRoom(button.dataset.room);
     });
+    const cards = document.querySelector('#postcards .memory-grid');
+    for (const [day, card] of Object.entries(state.postcards || {}).sort(([a],[b]) => b.localeCompare(a))) {
+      cards.append(HubUtils.postcard(day, card.lines));
+    }
+    if (!cards.childElementCount) cards.textContent = 'Keep a line from your week here.';
+    window.addEventListener('message', e => {
+      if (e.source !== parent || e.origin !== location.origin || e.data?.type !== 'hub-highlight') return;
+      if (e.data.itemId === 'postcards') document.getElementById('postcards').open = true;
+      if (e.data.itemId === 'museum') switchRoom('museum');
+    });
+
+    function looseThread() {
+      const ideas = (HubStorage.get('ideaswipe_history_v6') || []).filter(i =>
+        ['like','super'].includes(i.vote) && i.idea && i.ts > 0 && i.ts < Date.now() - 7*86400000);
+      if (!ideas.length) return;
+      const boards = HubStorage.get('canvas-v1')?.boards || [];
+      const recent = boards.filter(b => !b.archived && !b.archivedAt).flatMap(b => (b.nodes || [])
+        .filter(n => n.text && !n.link && !n.pairKey && n.kind !== 'frame' && !n.archived)
+        .map(n => ({ board:b, node:n, at:Date.parse(n.updatedAt || n.createdAt || b.createdAt) })))
+        .filter(x => x.at > Date.now() - 30*86400000 && x.at <= Date.now()).sort((a,b) => b.at-a.at);
+      const sketch = recent[0];
+      if (!sketch) return;
+      const options = ideas.filter(i => i.ts < sketch.at);
+      if (!options.length) return;
+      const idea = options[Math.floor(seededNumber(HubUtils.todayLocal()) * options.length) % options.length];
+      const box = document.getElementById('loose-thread');
+      box.hidden = false;
+      const body = box.querySelector('div');
+      const preview = document.createElement('template');
+      preview.innerHTML = sketch.node.text;
+      for (const text of [idea.idea, sketch.board.name + ' · ' + preview.content.textContent]) {
+        const line = document.createElement('p');
+        line.className = 'intro';
+        line.textContent = compactText(text,200);
+        body.append(line);
+      }
+      const button = document.createElement('button');
+      button.className = 'btn btn-primary';
+      button.textContent = 'Pin together on Canvas';
+      button.onclick = () => parent.postMessage({type:'hub-navigate', tool:'canvas-hub',
+        itemId:sketch.node.id, ideaTs:idea.ts}, location.origin);
+      body.append(button);
+    }
+    looseThread();
     switchRoom('echoes');
     HubBootstrap.start('cabinet-hub');
   </script>

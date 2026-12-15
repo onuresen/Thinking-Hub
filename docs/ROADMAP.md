@@ -1,6 +1,6 @@
 # Thinking Hub · Everyday use
 
-December 15, 2026 · Review baseline `d17ed50`. Groups 1–8 are complete. See [the change history](HISTORY.md) for details. Groups 9–10 are proposals. Keep the existing records, links and deeper views available.
+December 15, 2026 · Review baseline `d17ed50`. Groups 1–9 are complete. See [the change history](HISTORY.md) for details. Groups 10–10 are proposals. Keep the existing records, links and deeper views available.
 
 ## 1 · Protect edits
 - [x] Save pending Journal entries, weekly reviews, Canvas edits and meeting notes before changing records, redrawing or leaving a tool. Preserve the original date and occurrence.
@@ -39,8 +39,8 @@ December 15, 2026 · Review baseline `d17ed50`. Groups 1–8 are complete. See [
 - [x] Offer one short prepared action when time is limited. Let a birthday invite a private memory without reminders or scoring.
 
 ## 9 · Postcards and Cabinet
-- [ ] Create an optional weekly postcard from a line, a discovery and a finished item. Allow saving or skipping it.
-- [ ] Resurface a related highlight before a meeting. Pair an old idea with a recent sketch in Cabinet and let the user pin the pair to Canvas.
+- [x] Create an optional weekly postcard from a line, a discovery and a finished item. Allow saving or skipping it.
+- [x] Resurface a related highlight before a meeting. Pair an old idea with a recent sketch in Cabinet and let the user pin the pair to Canvas.
 
 ## 10 · Interactive Machi
 - [ ] Try a bookshop for highlights, café for ideas, park bench for memories, post office for postcards, observatory for connections, station for resuming work and museum for past wins. Keep both town views in sync. Avoid new maintenance chores.

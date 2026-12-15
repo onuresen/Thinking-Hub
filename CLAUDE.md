@@ -44,7 +44,7 @@ Shared modules and other files:
 | `hub-storage.js` | Loads first. `set` reports write success. Use `editor` and `onFlush` for delayed saves and navigation. |
 | `hub-meetings.js` | Shared occurrence notes, previous follow-ups and Decision transfers in Schedule and Meetings. Schedule remembers the view for two hours in tab-local session storage (`schedule-position-v1`). |
 | `hub-tasks.js` | Shared task scope, legacy readers, source links, destination picker and storage writes. See [everyday use roadmap](docs/ROADMAP.md). |
-| `hub-utils.js` | `esc`, `trapFocus`, timestamp helpers (P90), local-day helpers (P126), Journal memories, AI visibility pref (P109) |
+| `hub-utils.js` | `esc`, `trapFocus`, timestamp helpers (P90), local-day helpers (P126), Journal memories and postcard rendering, AI visibility pref (P109) |
 | `hub-data.js` | Read API for `project-hub-v1` (`getProjects`, `getProjectsSorted` for grouped lists only) |
 | `hub-links.js` | Cross-tool links, per-render `countsFor(tool)`, recent project suggestions, tab bookmarks, picker, `resolveItems(tool)`, `suggestLinks`, canvas placements |
 | `hub-tags.js` | Tag registry + `TAG_SOURCES` (every tool with `tags`) + `attachTagInput` chip input |

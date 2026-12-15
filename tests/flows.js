@@ -2224,6 +2224,46 @@ function startServer() {
     check('Birthday memory appends to Journal',await page.evaluate(()=>/First line[\s\S]*Tea in the garden/.test(HubStorage.get('log-hub-v1').entries[HubUtils.todayLocal()].text)) && !errors.length,errors.join(','));
     await page.close();
   }
+  {
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(5500);
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE + '/index.html');
+    await page.evaluate(() => {
+      localStorage.clear();
+      document.getElementById('welcome-overlay')?.remove();
+      const now = new Date().toISOString();
+      HubStorage.set('log-hub-v1',{entries:{[HubUtils.todayLocal()]:{text:'First bloom'}}});
+      HubStorage.set('project-hub-v1',{projects:[{id:'g',name:'Flowers',tasks:[{id:'w',title:'Plant seeds',done:true,status:'done',completedAt:now}]}]});
+      HubStorage.set('learning-hub-v1',{items:[{id:'l',title:'Seeds',highlights:[{text:'Water early',createdAt:now}]}]});
+      HubStorage.set('cabinet-v1',{items:[],other:42});
+      HubStorage.set('ideaswipe_history_v6',[{ts:Date.now()-864000000,idea:'Start <spring>',vote:'like'}]);
+      HubStorage.set('canvas-v1',{activeBoardId:'b',boards:[{id:'b',name:'Plot',nodes:[{id:'n',text:'Layout',x:20,y:20,createdAt:now}],edges:[],panX:0,panY:0,zoom:1}]});
+      pulseNav('journal-hub','postcards');
+    });
+    const frame = page.frameLocator('#app-frame');
+    const preview = frame.locator('#weekly-postcard');
+    await preview.getByText('Skip').click();
+    check('Skipping a postcard writes nothing',await page.evaluate(()=>!HubStorage.get('cabinet-v1').postcards));
+    await preview.locator('summary').click();
+    await preview.getByText('Keep in Cabinet').click();
+    await preview.getByText('Saved · Open Cabinet').click();
+    await frame.locator('#postcards .week-postcard').waitFor();
+    check('Kept postcard contains all three moments',/First bloom.*Water early.*Plant seeds/s.test(await frame.locator('.week-postcard').textContent()) && await page.evaluate(()=>HubStorage.get('cabinet-v1').other===42));
+    for(let i=0;i<2;i++){
+      if(i) await page.evaluate(()=>openApp('cabinet-hub'));
+      await frame.locator('#loose-thread summary').click();
+      await frame.getByText('Pin together on Canvas').click();
+      await frame.locator('.node[data-id="n"]').waitFor();
+      await page.waitForFunction(()=>HubStorage.get('canvas-v1').boards[0].edges.length);
+    }
+    check('Pinning reuses the sketch and avoids duplicate cards',await page.evaluate(()=>{
+      const b=HubStorage.get('canvas-v1').boards[0];
+      return b.nodes.length===2 && b.edges.length===1 && b.nodes[1].text.includes('&lt;spring&gt;');
+    }) && !errors.length,errors.join(','));
+    await page.close();
+  }
   await browser.close();
   server.close();
   console.log(failures === 0 ? '\nALL FLOW CHECKS PASSED' : `\n${failures} FLOW CHECK(S) FAILED`);

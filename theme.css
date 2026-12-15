@@ -441,6 +441,12 @@ body {
    ======================================================================= */
 
 /* Task handoffs */
+#weekly-postcard summary { cursor:pointer; color:var(--accent); padding:12px 0; font-size:14px; }
+.week-postcard { padding:18px; margin:10px 0; border:1px dashed var(--accent); border-radius:var(--r-sm);
+  background:linear-gradient(145deg,var(--surface2),var(--accent-dim)); color:var(--text); overflow-wrap:anywhere; }
+.week-postcard span { float:right; border:2px dotted var(--accent); padding:5px; text-align:center; margin-left:6px; color:var(--accent); }
+.week-postcard p { font:italic 16px/1.5 Georgia,serif; margin:12px 0; }
+.week-postcard::after { content:''; display:block; clear:both; }
 .meeting-context { font-size:13px; padding:10px; background:var(--surface2); border-radius:var(--r-sm); margin-bottom:8px; }
 .meeting-context summary { cursor:pointer; color:var(--text); }
 .meeting-context button { display:block; background:none; border:0; font:inherit; color:var(--text2); cursor:pointer; text-align:left; overflow-wrap:anywhere; padding:8px 0; }

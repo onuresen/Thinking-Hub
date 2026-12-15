@@ -543,6 +543,7 @@
           </div>
         </div>
         <div class="rh-col-body">
+          <details id="weekly-postcard" hidden><summary>✉ A postcard from this week</summary><div></div></details>
           <details id="rh-picks" hidden></details>
           <div class="rh-capture-section">
             <div class="rh-capture-label">Wins 🏆</div>
@@ -1359,6 +1360,46 @@
     box.append(add);
   }
 
+  function renderPostcard(from, to, done) {
+    const box = document.getElementById('weekly-postcard');
+    const slot = box.querySelector('div');
+    const saved = HubStorage.get('cabinet-v1')?.postcards?.[from];
+    const entries = lhData.entries || {};
+    const inWeek = day => day >= from && day <= to && day <= HubUtils.todayLocal();
+    const days = Object.keys(entries).filter(inWeek).sort().reverse();
+    const line = days.map(day => entries[day]?.text?.trim()).find(Boolean)?.split('\n')[0];
+    const highlight = (HubStorage.get('learning-hub-v1')?.items || []).filter(i => !i.archived && !i.archivedAt)
+      .flatMap(i => i.highlights || []).find(h => h.text && inWeek(HubUtils.isoToLocalDay(h.createdAt)));
+    const discovery = highlight?.text || days.map(day => entries[day]?.learning?.trim()).find(Boolean);
+    const win = done.find(t => t.title && inWeek(HubUtils.isoToLocalDay(t.completedAt)))?.title;
+    const lines = saved?.lines || [line, discovery && 'I discovered · ' + discovery, win && 'I finished · ' + win]
+      .filter(Boolean).map(text => text.length > 200 ? text.slice(0,197) + '…' : text);
+    box.hidden = !lines.length;
+    slot.replaceChildren(HubUtils.postcard(from, lines));
+    if (saved) {
+      const open = document.createElement('button');
+      open.className = 'btn btn-ghost';
+      open.textContent = 'Saved · Open Cabinet';
+      open.onclick = () => parent.postMessage({type:'hub-navigate', tool:'cabinet-hub', itemId:'postcards'}, location.origin);
+      slot.append(open);
+      return;
+    }
+    const save = document.createElement('button'), skip = document.createElement('button');
+    save.className = 'btn btn-primary';
+    skip.className = 'btn btn-ghost';
+    save.textContent = 'Keep in Cabinet';
+    skip.textContent = 'Skip';
+    skip.onclick = () => { box.open = false; };
+    save.onclick = () => {
+      const cabinet = HubStorage.get('cabinet-v1') || {items:[]};
+      cabinet.postcards ||= {};
+      cabinet.postcards[from] ||= { lines, createdAt:new Date().toISOString() };
+      if (HubStorage.set('cabinet-v1', cabinet)) renderPostcard(from, to, done);
+      else save.textContent = 'Couldn’t save · Try again';
+    };
+    slot.append(save, skip);
+  }
+
   function rhRenderDoneCol() {
     const monday = rhGetMonday(rhWeekOffset);
     const sunday = new Date(monday);
@@ -1391,6 +1432,7 @@
       return day >= monStr && day <= sunStr;
     });
 
+    renderPostcard(monStr, sunStr, done);
     rhPrepareWeek(monStr, sunStr, done);
     if (!done.length) {
       col.innerHTML = dayChipRow + `<div class="rh-done-empty">No completed tasks found for this week.</div>
@@ -2076,6 +2118,14 @@
   window.addEventListener('message', e => {
     if (e.origin !== window.location.origin) return;
     if (e.data?.type === 'hub-highlight' && e.data.itemId) {
+      if (e.data.itemId === 'postcards') {
+        switchJhTab('weekly');
+        const box = document.getElementById('weekly-postcard');
+        box.open = true;
+        if (box.hidden) showToast('Add a journal line, highlight or finished task to start a postcard.');
+        else box.scrollIntoView({block:'nearest'});
+        return;
+      }
       switchJhTab('daily');
       lhOpenDate(e.data.itemId);
     }

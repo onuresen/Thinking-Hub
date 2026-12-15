@@ -214,6 +214,19 @@ const HubUtils = (() => {
     return date ? { date, text:entries[date].text.trim() } : null;
   }
 
-  return { journalMemory, occasions, occasionKind, repeatsYearly, scheduleOccurrences, esc, trapFocus, preparedMove, stampCreate, stampUpdate, stampArchive, relativeAge, daysSince, todayLocal, localYmd, isoToLocalDay,
+  function postcard(from, lines) {
+    const card = document.createElement('article');
+    card.className = 'week-postcard';
+    card.innerHTML = '<span aria-hidden="true">☀<br>⌂ ✿</span><strong></strong>';
+    card.querySelector('strong').textContent = 'Week of ' + from;
+    for (const text of lines) {
+      const p = document.createElement('p');
+      p.textContent = text;
+      card.append(p);
+    }
+    return card;
+  }
+
+  return { postcard, journalMemory, occasions, occasionKind, repeatsYearly, scheduleOccurrences, esc, trapFocus, preparedMove, stampCreate, stampUpdate, stampArchive, relativeAge, daysSince, todayLocal, localYmd, isoToLocalDay,
            aiVisible, setAiVisible, applyAiVisibility };
 })();
