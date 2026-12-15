@@ -455,6 +455,7 @@
   function save() { return meetingStore.write(data); }
   function flushNotes() { return !saveTimer || flushCurrentDetail(); }
   HubStorage.onFlush(flushNotes);
+  HubStorage.onFlush(() => HubLinks.remember('meetings-hub', activeId, { occurrenceDate:activeMeeting()?.recurring ? activeOccDate : undefined }));
 
   function activeMeeting() { return data.meetings.find(m => m.id === activeId) || null; }
 
@@ -1752,6 +1753,7 @@
         section.scrollIntoView({ block: 'nearest' });
       };
     });
+    HubMeetings.showContext(content.querySelector('.dg-main'), m, target.date, data.meetings);
     initMHActionDrag(content.querySelector('#actions-list'), m.id);
     const act = content.querySelector('.occ-chip.active');
     if (act) act.scrollIntoView({ block: 'nearest', inline: 'center' });

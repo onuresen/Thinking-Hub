@@ -9,7 +9,7 @@ window.HubSearch = (() => {
   const TOOLS = [
     'project-hub', 'schedule', 'idea-swiper', 'decision-hub', 'canvas-hub',
     'meetings-hub', 'goals-hub', 'risk-hub', 'learning-hub', 'stakeholder-hub',
-    'tags-hub', 'tool-portfolio', 'journal-hub', 'signals-hub'
+    'tags-hub', 'tool-portfolio', 'journal-hub', 'signals-hub', 'capture-hub'
   ];
 
   function init() {
@@ -34,6 +34,7 @@ window.HubSearch = (() => {
     });
   }
 
+  let records;
   let _isOpen = false;
   let _selectedIndex = -1;
   let _results = [];
@@ -42,34 +43,41 @@ window.HubSearch = (() => {
     _isOpen = true;
     document.getElementById('hub-search-overlay').style.display = 'flex';
     const input = document.getElementById('hub-search-input');
+    records = null;
+    document.getElementById('hub-search-scope').value = 'active';
     input.value = '';
     input.focus();
     renderResults('');
   }
 
   function closeSearch() {
+    records = null;
     _isOpen = false;
     document.getElementById('hub-search-overlay').style.display = 'none';
   }
 
   function doSearch(query) {
     if (!query || !query.trim()) return [];
-    const q = query.toLowerCase();
+    const q = query.trim().toLowerCase();
+    const scope = _isOpen ? document.getElementById('hub-search-scope').value : 'active';
+    if (!_isOpen) records = null;
     const results = [];
-    
-    // Ensure HubLinks exists
-    if (typeof HubLinks === 'undefined') return [];
-
-    TOOLS.forEach(tool => {
-      const items = HubLinks.resolveItems(tool);
-      items.forEach(item => {
-        if ((item.label && item.label.toLowerCase().includes(q)) || 
-            (item.subtitle && item.subtitle.toLowerCase().includes(q))) {
-          results.push({ tool, ...item });
-        }
-      });
-    });
-
+    records ||= TOOLS.flatMap(tool => HubLinks.resolveItems(tool, true).map(item => ({ tool, ...item })));
+    for (const item of records) {
+      if (scope !== 'all' && !!item.archived !== (scope === 'archived')) continue;
+      const includes = x => String(x || '').toLowerCase().includes(q);
+      const field = item.fields?.find(includes);
+      if (!field && !includes(item.subtitle) && (item.occurrenceDate || !includes(item.label))) continue;
+      let subtitle = (item.archived ? 'Archived · ' : '') + (item.subtitle || '');
+      if (field) {
+        const pos = field.toLowerCase().indexOf(q);
+        const start = Math.max(0, pos - 36), end = pos + q.length + 64;
+        subtitle += ' · ' + (start ? '…' : '') + field.slice(start,end).replace(/\s+/g,' ') + (end < field.length ? '…' : '');
+      }
+      const { tool, id, label, occurrenceDate, view } = item;
+      results.push({ tool, id, label, subtitle, occurrenceDate, view });
+    }
+    if (!_isOpen) records = null;
     return results;
   }
 
@@ -86,7 +94,7 @@ window.HubSearch = (() => {
   function _actionMeta(a) {
     const t = _esc(a.text);
     switch (a.type) {
-      case 'task': return { icon: '✓', label: `New task: “${t}”`, sub: '→ Capture' };
+      case 'task': return { icon: '✓', label: `Capture task: “${t}”`, sub: '→ Capture' };
       case 'capture': return { icon: '⊕', label: `Capture: “${t}”`, sub: '→ Capture' };
       case 'decide': return { icon: '⊖', label: `Log decision: “${t}”`, sub: '→ Decisions' };
       case 'log': return { icon: '📓', label: `Today's journal: “${t}”`, sub: '→ Daily Log' };
@@ -182,10 +190,13 @@ window.HubSearch = (() => {
     const item = _results[index];
     if (item._isAction) { executeAction(item); return; }
     closeSearch();
-    _navigate(item.tool, item.id);
+    const { tool, id:itemId, occurrenceDate, view } = item;
+    if (typeof window.pulseNav === 'function') window.pulseNav(tool, { itemId, occurrenceDate, view });
+    else _navigate(tool, itemId);
   }
 
   function _navigate(tool, itemId) {
+    if (typeof window.pulseNav === 'function') return window.pulseNav(tool, itemId);
     if (typeof window.openApp !== 'function') return;
     window.openApp(tool);
     if (itemId) {
@@ -259,7 +270,9 @@ window.HubSearch = (() => {
     div.innerHTML = `
       <div id="hub-search-modal">
         <div class="hs-input-wrap">
-          <span class="hs-icon">🔍</span>
+          <select aria-label="Search scope" id="hub-search-scope" style="color:var(--text);background:var(--surface);max-width:35%">
+            <option value="active">Active</option><option value="all">All</option><option value="archived">Archived</option>
+          </select>
           <input type="text" id="hub-search-input" placeholder="Search Thinking Hub... (Cmd+K)" autocomplete="off" spellcheck="false">
         </div>
         <div id="hub-search-list">
@@ -274,6 +287,7 @@ window.HubSearch = (() => {
 
     const input = document.getElementById('hub-search-input');
     
+    document.getElementById('hub-search-scope').onchange = () => renderResults(input.value);
     div.addEventListener('click', e => {
       if (e.target === div) closeSearch();
     });
@@ -307,30 +321,30 @@ window.HubSearch = (() => {
         padding-top: 15vh;
       }
       #hub-search-modal {
-        width: 600px; max-width: 90vw; background: #1a1a1f; 
-        border: 1px solid rgba(255,255,255,0.12); border-radius: 12px;
+        width: 600px; max-width: 90vw; background: var(--surface);
+        border: 1px solid var(--border); border-radius: 12px;
         box-shadow: 0 20px 60px rgba(0,0,0,0.4); display: flex; flex-direction: column;
         overflow: hidden;
       }
       .hs-input-wrap {
-        display: flex; align-items: center; padding: 0 16px; border-bottom: 1px solid rgba(255,255,255,0.08);
+        display: flex; align-items: center; padding: 0 16px; border-bottom: 1px solid var(--border);
       }
       .hs-icon { opacity: 0.5; font-size: 18px; margin-right: 12px; }
       #hub-search-input {
-        flex: 1; border: none; background: transparent; color: #f0efe8;
+        min-width: 0; margin-left: 10px; flex: 1; border: none; background: transparent; color: var(--text);
         font-family: 'DM Sans', sans-serif; font-size: 18px; padding: 18px 0; outline: none;
       }
-      #hub-search-input::placeholder { color: #6d6c78; }
+      #hub-search-input::placeholder { color: var(--text2); }
       #hub-search-list {
-        max-height: 400px; overflow-y: auto; padding: 10px 0;
+        max-height: min(400px, 55vh); overflow-y: auto; padding: 10px 0;
       }
-      .hs-empty { padding: 30px 20px; text-align: center; color: #6d6c78; font-size: 14px; }
+      .hs-empty { padding: 30px 20px; text-align: center; color: var(--text2); font-size: 14px; }
       .hs-group-header {
-        font-family: 'Syne', sans-serif; font-size: 11px; font-weight: 800; color: #6d6c78;
+        font-family: 'Syne', sans-serif; font-size: 11px; font-weight: 800; color: var(--text2);
         text-transform: uppercase; letter-spacing: 1.5px; padding: 12px 16px 6px;
       }
       .hs-row {
-        display: flex; align-items: center; justify-content: space-between;
+        display: grid; gap: 3px; grid-template-columns:minmax(0,1fr);
         padding: 10px 16px; cursor: pointer; border-left: 3px solid transparent;
       }
       .hs-row.selected { background: var(--accent-dim); border-left-color: var(--accent); }
@@ -340,11 +354,11 @@ window.HubSearch = (() => {
         display: inline-block; width: 18px; text-align: center; color: var(--accent);
         font-family: monospace; margin-right: 4px;
       }
-      .hs-row-label { font-size: 14px; color: #f0efe8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
-      .hs-row-sub { font-size: 12px; color: #6d6c78; white-space: nowrap; margin-left: 10px; font-family: monospace; }
+      .hs-row-label { font-size: 14px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+      .hs-row-sub { font-size: 12px; color: var(--text2); white-space: normal; overflow-wrap: anywhere; }
       .hs-footer {
-        padding: 10px 16px; border-top: 1px solid rgba(255,255,255,0.08);
-        font-size: 11px; color: #6d6c78; background: rgba(0,0,0,0.2);
+        padding: 10px 16px; border-top: 1px solid var(--border);
+        font-size: 11px; color: var(--text2); background: rgba(0,0,0,0.2);
         display: flex; align-items: center; gap: 8px;
       }
       .hs-footer span {

@@ -519,6 +519,7 @@
 
     let decisions = [];
     let currentId = null;
+    HubStorage.onFlush(() => HubLinks.remember('decision-hub', currentId));
     let currentTab = 'log';
     let showArchived = false;
 

@@ -4,6 +4,9 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### Priority 226 — Find the source and pick up again
+hub-search.js and hub-links.js search local text while the dialog is open. Active, All and Archived control scope. Home resolves tab bookmarks against live records for a day. Schedule keeps its two-hour position. Meetings and Schedule use hub-meetings.js for prior notes, decisions and one explicitly linked reading. tests/flows.js covers search, source navigation, meeting context and resume.
+
 ### Priority 225 — Less weekly admin
 Journal offers dated local activity to append by choice. Decisions, Meetings, Learning and Capture offer the recent project through hub-links.js. Home omits repeated shortcuts and due tasks. Projects folds extra views and Goals folds unused scores. Existing advanced controls remain available. Browser coverage in tests/flows.js checks weekly selection and project consent.
 

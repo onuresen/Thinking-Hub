@@ -2145,6 +2145,56 @@ function startServer() {
     check('Recent project can be accepted', await page.inputValue('#i-project') === 'p' && !errors.length, errors.join(','));
     await page.close();
   }
+  {
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(5500);
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE + '/index.html');
+    await page.evaluate(() => {
+      localStorage.clear();
+      sessionStorage.clear();
+      HubStorage.set('quick-tour-seen-v1',true);
+      HubStorage.set('project-hub-v1',{members:[],concepts:[],projects:[{id:'p',name:'Applications',status:'active',tasks:[
+        {id:'a',title:'Permit',status:'todo',application:{steps:[],history:[{text:'Wrong seal <x-test>',lesson:true}]}},
+        {id:'b',title:'Old permit',archived:true,desc:'Wrong seal'}]}]});
+      HubStorage.set('meetings-hub-v1',{templates:[],meetings:[{id:'m',title:'Garden',recurring:true,projectId:'p',
+        date:'2025-01-01', occurrenceDates:['2025-01-01','2025-01-08','2025-01-15'].map(date=>({date,time:'10:00',durationMins:30})),
+        log:[{date:'2025-01-01',notes:'Earlier note',decisions:[],actionItems:[]},{date:'2025-01-08',notes:'Blue flowers',decisions:[],actionItems:[]},
+          {date:'2025-01-15',notes:'Later note',decisions:[],actionItems:[]}]}]});
+      HubStorage.set('decision-hub-v1',[{id:'d',projectId:'p',title:'Use seeds',createdAt:'2024-12-01'}, {id:'e',projectId:'other',title:'Unrelated',createdAt:'2024-12-01'}]);
+      HubStorage.set('learning-hub-v1',{items:[{id:'l',title:'Gardening',highlights:[{text:'Water early'}]}]});
+      HubLinks.addLink({tool:'learning-hub',itemId:'l',label:'Gardening'},{tool:'project-hub',itemId:'p',label:'Applications'});
+      goHome(); switchDashView('today');
+    });
+    const search = async text => {
+      await page.focus('#home-write-text');
+      await page.keyboard.press('Control+k');
+      await page.fill('#hub-search-input',text);
+    };
+    await search('wrong seal');
+    const rows = page.locator('#hub-search-list .hs-row');
+    check('Return history appears as plain text', await rows.count() === 1 && (await rows.first().innerText()).includes('<x-test>'));
+    await page.selectOption('#hub-search-scope','archived');
+    check('Archive scope finds only the archived description', await rows.count() === 1 && (await rows.first().innerText()).includes('Old permit'));
+    await page.selectOption('#hub-search-scope','active');
+    await rows.first().click();
+    const frame = page.frameLocator('#app-frame');
+    await frame.locator('.rally-card:focus').waitFor();
+    await page.evaluate(() => goHome());
+    await search('blue flowers');
+    await rows.first().click();
+    await frame.locator('.occ-chip.active').waitFor();
+    await page.waitForFunction(() => document.getElementById('app-frame').contentDocument.querySelector('#dt-notes')?.value === 'Blue flowers');
+    const context = await frame.locator('.meeting-context').textContent();
+    check('Prep uses earlier notes, project decisions and linked highlights', ['Earlier note','Use seeds','Water early'].every(x => context.includes(x)) && !/Unrelated|Later note|Blue flowers/.test(context),context);
+    await page.evaluate(() => goHome());
+    check('Home remembers the application and exact meeting date', /Permit/.test(await page.textContent('#resume-location')) && /2025-01-08/.test(await page.textContent('#resume-location')));
+    await page.selectOption('#resume-location','meetings-hub');
+    await page.waitForFunction(() => document.getElementById('app-frame').contentDocument.querySelector('#dt-notes')?.value === 'Blue flowers');
+    check('Search and resume without page errors', !errors.length, errors.join(','));
+    await page.close();
+  }
   await browser.close();
   server.close();
   console.log(failures === 0 ? '\nALL FLOW CHECKS PASSED' : `\n${failures} FLOW CHECK(S) FAILED`);

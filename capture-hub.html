@@ -1292,7 +1292,8 @@ function inboxCard(item) {
 // A promoted capture is in the log, so a return link should show that record.
 window.addEventListener('message', e => {
   if (e.source !== parent || e.origin !== location.origin || e.data?.type !== 'hub-highlight') return;
-  const item = capData().log.find(x => x.id === e.data.itemId);
+  const data = capData();
+  const item = [...data.inbox, ...data.log].find(x => x.id === e.data.itemId);
   const box = document.createElement('div');
   box.className = 'ic-card';
   box.textContent = item ? 'Original capture · ' + item.text : 'The original capture is no longer in recent history.';

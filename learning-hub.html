@@ -591,6 +591,7 @@
     document.getElementById('lrn-backdrop').classList.remove('open');
   }
 
+  HubStorage.onFlush(() => HubLinks.remember('learning-hub', activeId));
   function openDetail(id) {
     closeSidebar();
     document.querySelectorAll('.shelf-popup').forEach(p => p.remove());

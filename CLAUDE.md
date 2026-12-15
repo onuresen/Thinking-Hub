@@ -46,9 +46,9 @@ Shared modules and other files:
 | `hub-tasks.js` | Shared task scope, legacy readers, source links, destination picker and storage writes. See [everyday use roadmap](docs/ROADMAP.md). |
 | `hub-utils.js` | `esc`, `trapFocus`, timestamp helpers (P90), local-day helpers (P126), AI visibility pref (P109) |
 | `hub-data.js` | Read API for `project-hub-v1` (`getProjects`, `getProjectsSorted` for grouped lists only) |
-| `hub-links.js` | Cross-tool links, per-render `countsFor(tool)`, recent project suggestions, picker, `resolveItems(tool)`, `suggestLinks`, canvas placements |
+| `hub-links.js` | Cross-tool links, per-render `countsFor(tool)`, recent project suggestions, tab bookmarks, picker, `resolveItems(tool)`, `suggestLinks`, canvas placements |
 | `hub-tags.js` | Tag registry + `TAG_SOURCES` (every tool with `tags`) + `attachTagInput` chip input |
-| `hub-search.js` | Cmd+K search + quick actions (`task:`, `capture:`, `decide:`, `focus`) |
+| `hub-search.js` | Cmd+K text and archive search, excerpts, source navigation + quick actions (`task:`, `capture:`, `decide:`, `focus`) |
 | `hub-obsidian.js` | Vault index for note autocomplete |
 | `hub-vault-bridge.js` | Vault Bridge (P104, P186): persisted vault handle, read-only `Now.md` current direction, unrecorded-day scan, decision-block parser, propose/accept queue, applied change-file record (`changeSets`) |
 | `hub-changes.js` | Change files (P163): status + apply of a pass on top of live data. No DOM; the review modal is in `index.html`. Opened only from Settings → Data → Apply changes (P169) |

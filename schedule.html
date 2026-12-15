@@ -1323,8 +1323,12 @@ ${calendarTagButton(iso, tagDef)}
     // Selection
     // ═══════════════════════════════════════════════════════════════
     window.addEventListener('message', e => {
-      if (e.source !== parent || e.origin !== location.origin || e.data?.type !== 'hub-highlight' || !e.data.fromWeek) return;
+      if (e.source !== parent || e.origin !== location.origin || e.data?.type !== 'hub-highlight') return;
       const { itemId, occurrenceDate } = e.data;
+      if (!e.data.fromWeek) {
+        if (state.items.some(i => i.id === itemId)) selectAndEdit(itemId);
+        return;
+      }
       if (!state.items.some(i => i.id === itemId) || !/^\d{4}-\d{2}-\d{2}$/.test(occurrenceDate)) return;
       const date = isoToDate(occurrenceDate);
       ui.calWeekMode = false;
@@ -1704,6 +1708,7 @@ ${calendarTagButton(iso, tagDef)}
       for (const btn of document.querySelectorAll('#mp-body [data-decision]')) {
         btn.onclick = () => HubLinks.navigateTo('decision-hub', btn.dataset.decision);
       }
+      HubMeetings.showContext(document.getElementById('mp-body'), m, date, data.meetings);
       document.getElementById('mp-body').scrollTop = 0;
       _meetingPanel.original = panelValues();
       document.getElementById('sch-meeting-drawer').classList.add('open');

@@ -1750,6 +1750,7 @@
       clearTimeout(_saveTimer);
       _saveTimer = setTimeout(flushBoard, 500);
     }
+    HubStorage.onFlush(() => HubLinks.remember('canvas-hub', db.id, {panX:db.panX, panY:db.panY, zoom:db.zoom}));
     function flushBoard() {
       if (!_saveTimer) return true;
       clearTimeout(_saveTimer);
@@ -6902,6 +6903,15 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); c
       }
       if (!e.data || e.data.type !== 'hub-highlight') return;
       const nodeId = e.data.itemId;
+      if (e.data.view === 'board' && e.source === parent && e.origin === location.origin) {
+        const { panX, panY, zoom } = e.data;
+        switchBoard(nodeId);
+        if (db.id === nodeId && [panX, panY, zoom].every(Number.isFinite) && zoom > 0) {
+          Object.assign(db, { panX, panY, zoom });
+          updateTransform();
+        }
+        return;
+      }
       if (!nodeId) return;
       let node = db.nodes.find(n => n.id === nodeId);
       if (!node) {

@@ -441,6 +441,10 @@ body {
    ======================================================================= */
 
 /* Task handoffs */
+.meeting-context { font-size:13px; padding:10px; background:var(--surface2); border-radius:var(--r-sm); margin-bottom:8px; }
+.meeting-context summary { cursor:pointer; color:var(--text); }
+.meeting-context button { display:block; background:none; border:0; font:inherit; color:var(--text2); cursor:pointer; text-align:left; overflow-wrap:anywhere; padding:8px 0; }
+.meeting-context button:hover { color:var(--accent); }
 #recent-project[hidden], #connect-reading[hidden] { display: none; }
 #recent-project, #connect-reading { overflow-wrap:anywhere; max-width:100%; white-space:normal; }
 .task-destination { width: min(420px, 92vw); background: var(--surface); color: var(--text); border-radius: var(--r); border: 1px solid var(--border); padding: 20px; }

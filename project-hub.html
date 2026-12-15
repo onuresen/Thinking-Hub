@@ -1819,6 +1819,7 @@
         touchProject(project.id);
         saveState();
         renderContent();
+        HubLinks.remember('project-hub', project.tasks[0].id);
         showToast('Application added');
       };
 
@@ -1829,12 +1830,18 @@
         const info = applicationInfo(task);
         const card = document.createElement('article');
         card.className = 'rally-card';
+        card.dataset.applicationId = task.id;
+        card.tabIndex = -1;
+        const remember = () => HubLinks.remember('project-hub', task.id);
+        card.addEventListener('click', remember, true);
+        card.addEventListener('focusin', remember);
         (task.done ? finished : list).append(card);
         if (task.done) {
           const stamp = passportStamp(task);
           card.hidden = !!passport.childElementCount;
           stamp.setAttribute('aria-pressed', String(!card.hidden));
           stamp.onclick = () => {
+            remember();
             for (const button of passport.children) button.setAttribute('aria-pressed', String(button === stamp));
             for (const entry of finished.querySelectorAll('article')) entry.hidden = entry !== card;
             card.scrollIntoView({ block: 'nearest' });
@@ -3608,6 +3615,17 @@
     window.addEventListener('message', e => {
       if (e.source === parent && e.origin === location.origin && e.data?.type === 'hub-highlight' && e.data.view === 'applications') {
         setView('applications');
+        const card = [...document.querySelectorAll('.rally-card')].find(c => c.dataset.applicationId === e.data.itemId);
+        if (card) {
+          const finished = card.closest('details');
+          if (finished) {
+            finished.open = true;
+            const index = [...finished.querySelectorAll('article')].indexOf(card);
+            finished.querySelector('.passport-page').children[index]?.click();
+          }
+          card.focus();
+          card.scrollIntoView({ block:'center' });
+        }
         return;
       }
       if (!e.data || e.data.type !== 'hub-highlight' || !e.data.itemId) return;

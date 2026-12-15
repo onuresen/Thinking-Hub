@@ -102,16 +102,36 @@ window.HubLinks = (() => {
   // ── Item resolver ──────────────────────────────────────────────────────────
   // Returns [{id, label, subtitle}] for all linkable items in a tool
 
-  function resolveItems(toolId) {
+  function resolveItems(toolId, search = false) {
+    // Only the open search dialog needs these fields. Never persist the text.
+    function extra(r, owner) {
+      if (!search) return {};
+      const archived = x => !!(x?.archived || x?.archivedAt || x?.status === 'archived');
+      const app = r.application;
+      const fields = [r.desc, r.description, r.notes, r.note, r.blockedReason, r.reason, r.reasoning,
+        r.revisitWhen, r.summary, r.options, r.outcome, r.learning, r.text, r.agenda, r.desiredOutcome,
+        r.author, r.keyInsight, app?.note];
+      for (const group of [r.highlights, r.decisions, r.actionItems, app?.history, app?.reminders]) {
+        if (Array.isArray(group)) for (const line of group) fields.push(line?.text || line);
+      }
+      return { archived: archived(r) || archived(owner), fields: fields.filter(x => typeof x === 'string' && x) };
+    }
     try {
+      if (search && toolId === 'capture-hub') {
+        const data = HubStorage.get('capture-hub-v1') || {};
+        return ['inbox','log'].flatMap(key => (data[key] || []).map(x => ({
+          ...extra(x), id:x.id, label:x.text?.slice(0,60) || 'Capture', subtitle:key === 'log' ? 'History' : 'Inbox'
+        })));
+      }
       if (toolId === 'project-hub') {
         const data = HubStorage.get('project-hub-v1');
         if (!data) return [];
         const items = [];
         for (const p of (data.projects || [])) {
-          items.push({ id: p.id, label: p.name || '(untitled project)', subtitle: 'Project' });
+          items.push({ ...extra(p), id: p.id, label: p.name || '(untitled project)', subtitle: 'Project' });
           for (const t of (p.tasks || [])) {
-            items.push({ id: t.id || t.taskId, label: t.title || '(untitled)', subtitle: p.name });
+            const application = search && !t.archived && !t.archivedAt && (t.application || /^applications$/i.test(p.name?.trim()));
+            items.push({ ...extra(t, p), ...(application ? {view:'applications'} : {}), id: t.id || t.taskId, label: t.title || '(untitled)', subtitle: p.name });
           }
         }
         return items;
@@ -121,7 +141,7 @@ window.HubLinks = (() => {
         const data = HubStorage.get('decision-hub-v1');
         if (!data) return [];
         return data.map(e => ({
-          id: e.id,
+          ...extra(e), id: e.id,
           label: e.title || '(untitled)',
           subtitle: e.type || 'decision'
         }));
@@ -143,7 +163,7 @@ window.HubLinks = (() => {
         const data = HubStorage.get('schedule-v1');
         if (!data) return [];
         return (data.items || []).map(i => ({
-          id: i.id,
+          ...extra(i), id: i.id,
           label: i.title || '(untitled)',
           subtitle: i.projectRef || i.type || 'item'
         }));
@@ -165,7 +185,7 @@ window.HubLinks = (() => {
               // strip HTML tags from rich-text node content
               const tmp = (n.text || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
               const label = (n.link && n.link.label) || tmp.slice(0, 60) || '(canvas node)';
-              items.push({ id: n.id, label, subtitle: multi && b.name ? b.name : 'Canvas' });
+              items.push({ ...extra(n, b), id: n.id, label, subtitle: multi && b.name ? b.name : 'Canvas' });
             });
         });
         return items;
@@ -175,11 +195,20 @@ window.HubLinks = (() => {
         const data = HubStorage.get('meetings-hub-v1');
         if (!data) return [];
         const MT = { standup:'⚡', weekly:'📅', '1on1':'👥', planning:'🗺', kickoff:'🚀', decision:'⊕', retro:'⟲', review:'↺', custom:'▣' };
-        return (data.meetings || []).map(m => ({
+        return (data.meetings || []).flatMap(m => {
+          const rows = [{ ...extra(m),
           id: m.id,
           label: m.title || '(untitled meeting)',
           subtitle: (MT[m.type] || '▣') + ' ' + (m.date || 'meeting')
-        }));
+          }];
+          if (search && m.recurring) {
+            const dates = new Set((m.occurrenceDates || []).map(o => o.date));
+            for (const log of m.log || []) if (dates.has(log.date)) {
+              rows.push({ ...extra(log, m), id:m.id, label:m.title || 'Meeting', subtitle:log.date, occurrenceDate:log.date });
+            }
+          }
+          return rows;
+        });
       }
 
       if (toolId === 'goals-hub') {
@@ -188,7 +217,7 @@ window.HubLinks = (() => {
         const items = [];
         for (const q of (data.quarters || [])) {
           for (const obj of (q.objectives || [])) {
-            items.push({ id: obj.id, label: obj.title || '(untitled objective)', subtitle: q.label || 'OKR' });
+            items.push({ ...extra(obj, q), id: obj.id, label: obj.title || '(untitled objective)', subtitle: q.label || 'OKR' });
           }
         }
         return items;
@@ -198,7 +227,7 @@ window.HubLinks = (() => {
         const data = HubStorage.get('risk-hub-v1');
         if (!data) return [];
         return (data.risks || []).map(r => ({
-          id: r.id,
+          ...extra(r), id: r.id,
           label: r.title || '(untitled risk)',
           subtitle: r.category || 'risk'
         }));
@@ -209,7 +238,7 @@ window.HubLinks = (() => {
         if (!data) return [];
         const TI = { book: '📖', article: '📄', course: '🎓', video: '▶' };
         return (data.items || []).map(it => ({
-          id: it.id,
+          ...extra(it), id: it.id,
           label: it.title || '(untitled)',
           subtitle: (TI[it.type] || '◈') + ' ' + (it.type || 'learning')
         }));
@@ -219,7 +248,7 @@ window.HubLinks = (() => {
         const data = HubStorage.get('stakeholder-hub-v1');
         if (!data) return [];
         return (data.stakeholders || []).map(sh => ({
-          id: sh.id,
+          ...extra(sh), id: sh.id,
           label: sh.name || '(unnamed)',
           subtitle: sh.role || 'stakeholder'
         }));
@@ -230,7 +259,7 @@ window.HubLinks = (() => {
         if (!Array.isArray(data)) return [];
         const normCat = s => (s || '').trim() || 'OTHER';
         return data.map(t => ({
-          id: t.id,
+          ...extra(t), id: t.id,
           label: t.name || '(untitled)',
           subtitle: normCat(t.category)
         }));
@@ -241,11 +270,11 @@ window.HubLinks = (() => {
         if (!data || !data.entries) return [];
         return Object.keys(data.entries)
           .sort((a, b) => b.localeCompare(a))
-          .slice(0, 100)
+          .slice(0, search ? undefined : 100)
           .map(date => {
             const e = data.entries[date] || {};
             const preview = (e.text || '').slice(0, 50) || '(no entry)';
-            return { id: date, label: date, subtitle: preview };
+            return { ...extra(e), id: date, label: date, subtitle: preview };
           });
       }
 
@@ -266,7 +295,7 @@ window.HubLinks = (() => {
         // Onur's own signals (P177): observations he watches, not tasks.
         const data = HubStorage.get('signals-hub-v1');
         if (!data || !Array.isArray(data.signals)) return [];
-        return data.signals.map(s => ({ id: s.id, label: s.title || '(untitled signal)', subtitle: 'Signal · ' + (s.state || 'watching') }));
+        return data.signals.map(s => ({ ...extra(s), id: s.id, label: s.title || '(untitled signal)', subtitle: 'Signal · ' + (s.state || 'watching') }));
       }
 
       if (toolId === 'tags-hub') {
@@ -985,6 +1014,26 @@ window.HubLinks = (() => {
     HubStorage.set('hub-settings-v1', { ...st, [SUGGEST_IGNORE_KEY]: ig });
   }
 
+  // One location per tool in this tab. Resolve labels from current records.
+  function locations() {
+    try {
+      const recent = JSON.parse(sessionStorage.getItem('hub-resume-v1') || '[]');
+      const schedule = JSON.parse(sessionStorage.getItem('schedule-position-v1') || 'null');
+      if (schedule?.view && schedule.at > Date.now() - 7200000) {
+        recent.push({ tool:'schedule', at:schedule.at, calendar:schedule.view });
+      }
+      return recent.filter(r => r.at > Date.now() - 86400000).sort((a,b) => b.at - a.at);
+    } catch { return []; }
+  }
+  function remember(tool, itemId, detail = {}) {
+    if (!itemId) return;
+    try {
+      const recent = locations().filter(r => r.tool !== tool && r.tool !== 'schedule');
+      recent.unshift({ tool, itemId, ...detail, at:Date.now() });
+      sessionStorage.setItem('hub-resume-v1', JSON.stringify(recent.slice(0,5)));
+    } catch {}
+  }
+
   // Context is a suggestion, never an automatic assignment.
   function recentProject() {
     const session = HubStorage.get('hub-session-v1');
@@ -1014,7 +1063,7 @@ window.HubLinks = (() => {
   return {
     init,
     getAll,
-    getLinksFor, countsFor, recentProject, offerProject,
+    getLinksFor, countsFor, remember, locations, recentProject, offerProject,
     addLink,
     removeLink,
     resolveItems,
