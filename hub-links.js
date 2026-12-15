@@ -62,6 +62,17 @@ window.HubLinks = (() => {
     if (changed) _saveAll(links);
   })();
 
+  // Count each link once per endpoint, including self-links.
+  function countsFor(toolId) {
+    const counts = new Map();
+    for (const { a, b } of getAll()) {
+      if (a?.tool === toolId) counts.set(a.itemId, (counts.get(a.itemId) || 0) + 1);
+      if (b?.tool === toolId && (a?.tool !== toolId || a.itemId !== b.itemId))
+        counts.set(b.itemId, (counts.get(b.itemId) || 0) + 1);
+    }
+    return counts;
+  }
+
   function getLinksFor(toolId, itemId) {
     return getAll().filter(l =>
       (l.a.tool === toolId && l.a.itemId === itemId) ||
@@ -980,7 +991,7 @@ window.HubLinks = (() => {
   return {
     init,
     getAll,
-    getLinksFor,
+    getLinksFor, countsFor,
     addLink,
     removeLink,
     resolveItems,

@@ -26,7 +26,7 @@ Sidebar tools (21; sidebar order and groups set in P203: Work, Think, Overview, 
 | `learning-hub.html` | Title or link and key insight first. Reading & learning log. Optional abridged-copy link and reading-progress file import (forward only); highlights may carry a chapter `ref` (P199) |
 | `cabinet-hub.html` | Cabinet, four rooms (P191–P196, P201–P202, P216): Then & now includes a discovery drawer for past writing and Learning highlights. Then & now (past Journal entries, Decisions and saved notes that name an active project or a recent Signals name, each with its reason; empty when nothing links), Done (completed projects, milestones), Paused (on hold, planning, no change for 45 days), Topics (project names, tags, tools and Signals names in your writing: new / steady / fading; themes from your own writing, never project words). `cabinet-v1` items have no room but are kept |
 | `idea-swiper.html` | Swipe triage of ideas |
-| `canvas-hub.html` | Canvas — boards, live cards, frames, layers, color key. See "Canvas" below |
+| `canvas-hub.html` | Canvas — boards, live cards with per-draw source indexes, frames, layers, color key. See "Canvas" below |
 | `decision-hub.html` | Choice, reason and alternatives with autosave. Decision log + Assumptions tab (`assumptions-hub-v1`) + Calibration |
 | `goals-hub.html` | OKRs by quarter |
 | `risk-hub.html` | Risk register + heat map |
@@ -46,7 +46,7 @@ Shared modules and other files:
 | `hub-tasks.js` | Shared task scope, legacy readers, source links, destination picker and storage writes. See [everyday use roadmap](docs/ROADMAP.md). |
 | `hub-utils.js` | `esc`, `trapFocus`, timestamp helpers (P90), local-day helpers (P126), AI visibility pref (P109) |
 | `hub-data.js` | Read API for `project-hub-v1` (`getProjects`, `getProjectsSorted` for grouped lists only) |
-| `hub-links.js` | Cross-tool links, picker, `resolveItems(tool)`, `suggestLinks`, canvas placements |
+| `hub-links.js` | Cross-tool links, per-render `countsFor(tool)`, picker, `resolveItems(tool)`, `suggestLinks`, canvas placements |
 | `hub-tags.js` | Tag registry + `TAG_SOURCES` (every tool with `tags`) + `attachTagInput` chip input |
 | `hub-search.js` | Cmd+K search + quick actions (`task:`, `capture:`, `decide:`, `focus`) |
 | `hub-obsidian.js` | Vault index for note autocomplete |

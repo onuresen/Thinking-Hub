@@ -1,6 +1,6 @@
 # Thinking Hub · Everyday use
 
-December 15, 2026 · Review baseline `d17ed50`. Groups 1–4 are complete. See [the change history](HISTORY.md) for details. Groups 5–10 are proposals. Keep the existing records, links and deeper views available.
+December 15, 2026 · Review baseline `d17ed50`. Groups 1–5 are complete. See [the change history](HISTORY.md) for details. Groups 6–10 are proposals. Keep the existing records, links and deeper views available.
 
 ## 1 · Protect edits
 - [x] Save pending Journal entries, weekly reviews, Canvas edits and meeting notes before changing records, redrawing or leaving a tool. Preserve the original date and occurrence.
@@ -23,8 +23,8 @@ December 15, 2026 · Review baseline `d17ed50`. Groups 1–4 are complete. See [
 - [x] Make application actions match their state. Separate reminders from approval steps.
 
 ## 5 · Performance
-- [ ] Index project names once per Decisions render and update the edited row. Compare the same typing benchmark.
-- [ ] Reuse per-render indexes for People workloads, project goal lines, Learning links and visible Canvas cards. Verify freshness and preserve graph quality.
+- [x] Index project names once per Decisions render and update the edited row. Compare the same typing benchmark.
+- [x] Reuse per-render indexes for People workloads, project goal lines, Learning links and visible Canvas cards. Verify freshness and preserve graph quality.
 
 ## 6 · Reduce administration
 - [ ] Prepare weekly reflections from existing activity. Suggest relevant connections and carry current project context forward.

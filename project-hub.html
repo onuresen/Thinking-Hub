@@ -238,10 +238,10 @@
           <select class="form-select" id="task-project"></select>
         </div>
       </div>
-      <label class="form-group">Context · optional
+      <label class="form-group"><span class="form-label">Context · optional</span>
         <textarea class="form-input" rows="3" id="task-desc" placeholder="Anything to remember?"></textarea>
       </label>
-      <details id="task-details"><summary>Details · due date, assignee and more</summary>
+      <details id="task-details"><summary>Details · date, assignee and more</summary>
       <div class="form-row">
         <div class="form-group">
           <label class="form-label">Task ID <span style="color:var(--text3);font-weight:400">(optional)</span></label>
@@ -448,7 +448,10 @@
             if (!p.updatedAt) p.updatedAt = '';
             if (!Array.isArray(p.workstreams)) p.workstreams = [];
             p.tasks?.forEach(t => {
-              Object.assign(t, HubTasks.normalize(t));
+              const normalized = HubTasks.normalize(t);
+              // A missing priority uses the display default without writing a new choice.
+              if (!t.priority) delete normalized.priority;
+              Object.assign(t, normalized);
               if (!t.blockedReason) t.blockedReason = '';
               if (!t.completedAt) t.completedAt = '';
               if (!t.createdAt) t.createdAt = '';
@@ -495,9 +498,22 @@
       const saved = HubStorage.get('schedule-v1') || {};
       return { ...saved, items: Array.isArray(saved.items) ? saved.items : [], settings: saved.settings || {}, dayTags: saved.dayTags || {} };
     }
+    let goalLines;
+    HubStorage.subscribe('schedule-v1', () => {
+      if (['overview', 'attention'].includes(state.currentView)) renderContent();
+    });
+    function indexGoalLines() {
+      const groups = new Map();
+      for (const item of scheduleState().items) {
+        if (!item || item.type !== 'goal' || item.done) continue;
+        if (!groups.has(item.projectId)) groups.set(item.projectId, []);
+        groups.get(item.projectId).push(item);
+      }
+      for (const lines of groups.values()) lines.sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')));
+      return groups;
+    }
     function projectGoalLines(projectId) {
-      return scheduleState().items.filter(item => item && item.type === 'goal' && item.projectId === projectId && !item.done)
-        .sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')));
+      return (goalLines || indexGoalLines()).get(projectId) || [];
     }
     function projectGoalLine(projectId) {
       const today = HubUtils.todayLocal();
@@ -1077,6 +1093,12 @@
 
     // ─── RENDER CONTENT ───────────────────────────────────────────────────────────
     function renderContent() {
+      if (!['overview', 'attention'].includes(state.currentView)) return drawContent();
+      goalLines = indexGoalLines();
+      try { drawContent(); } finally { goalLines = null; }
+    }
+
+    function drawContent() {
       buildFocusMap();
       const c = document.getElementById('main-content');
       c.innerHTML = '';
@@ -2088,7 +2110,7 @@
       else if (atf.status === 'done') tasks = tasks.filter(t => t.done);
       else if (atf.status === 'blocked') tasks = tasks.filter(t => t.status === 'blocked');
       else if (atf.status === 'onhold') tasks = tasks.filter(t => t.status === 'onhold');
-      if (atf.priority !== 'all') tasks = tasks.filter(t => t.priority === atf.priority);
+      if (atf.priority !== 'all') tasks = tasks.filter(t => (t.priority || 'medium') === atf.priority);
       const caption = document.createElement('div');
       caption.className = 'task-group-label';
       caption.textContent = atf.archive ? 'Archived tasks · all projects' : 'Unfinished projects · archived tasks hidden';
@@ -2181,7 +2203,7 @@
           card.innerHTML = `
         <div class="kanban-card-title ${t.done ? 'done' : ''}">${HubUtils.esc(t.title)}</div>
         <div class="kanban-card-meta">
-          <span class="task-priority ${priorityClass(t.priority)}">${t.priority}</span>
+          <span class="task-priority ${priorityClass(t.priority || 'medium')}">${t.priority || 'medium'}</span>
           <span class="kanban-card-proj" style="border-left:2px solid ${t.projectColor};padding-left:5px">${t.projectName}</span>
           ${assignee ? `<div class="avatar" style="background:${bg};color:${fg};width:18px;height:18px;font-size:8px;margin-left:auto">${initials(assignee.name)}</div>` : ''}
           ${t.due ? `<span class="task-due ${overdue ? 'overdue' : ''}">${formatDate(t.due)}</span>` : ''}
@@ -2261,7 +2283,7 @@
         <div class="task-title ${task.done ? 'done' : ''}">${HubUtils.esc(task.title)}</div>
         ${task.desc || task.description || task.notes ? `<details class="task-context" onclick="event.stopPropagation()"><summary>Context</summary><div>${HubUtils.esc(task.desc || task.description || task.notes)}</div></details>` : ''}
         <div class="task-meta">
-          <span class="task-priority ${priorityClass(task.priority)}">${task.priority}</span>
+          <span class="task-priority ${priorityClass(task.priority || 'medium')}">${task.priority || 'medium'}</span>
           ${statusBadge}
           ${codeBadge}
           ${typeBadge}
@@ -2755,7 +2777,7 @@
         if (state.overviewFilter.members.length > 0) tasks = tasks.filter(t => state.overviewFilter.members.includes(t.assigneeId));
         if (tf.status === 'open') tasks = tasks.filter(t => !t.done);
         else if (tf.status === 'done') tasks = tasks.filter(t => t.done);
-        if (tf.priority !== 'all') tasks = tasks.filter(t => t.priority === tf.priority);
+        if (tf.priority !== 'all') tasks = tasks.filter(t => (t.priority || 'medium') === tf.priority);
 
         const open = tasks.filter(t => !t.done);
         const done = tasks.filter(t => t.done);
@@ -3112,6 +3134,7 @@
       document.getElementById('task-obsidian').value = '';
       document.getElementById('task-blocked-reason').value = '';
       document.getElementById('task-code').value = '';
+      document.querySelector('#task-type [data-legacy]')?.remove();
       document.getElementById('task-type').value = '';
       // Build category chips
       const chipContainer = document.getElementById('category-chips');
@@ -3137,6 +3160,7 @@
       else if (statusSel) statusSel.value = 'todo';
       toggleBlockedReason(statusSel?.value || 'todo');
       openModal('modal-task');
+      document.getElementById('task-title').focus();
       if (typeof HubObsidian !== 'undefined') {
         HubObsidian.attachAutocomplete(document.getElementById('task-obsidian'));
       }
@@ -3184,12 +3208,19 @@
           chipContainer.appendChild(btn);
         });
       }
-      requestAnimationFrame(() => {
-        const ms = document.getElementById('task-milestone');
-        if (ms) ms.value = task.milestoneId || '';
-        const asn = document.getElementById('task-assignee');
-        if (asn) asn.value = task.assigneeId || '';
-      });
+      // Older tasks may refer to a milestone, member or type no longer offered.
+      // Keep the stored choice unless the user explicitly changes it.
+      for (const [field, value] of [['task-milestone', task.milestoneId], ['task-assignee', task.assigneeId], ['task-type', task.taskType]]) {
+        const select = document.getElementById(field);
+        select.querySelector('[data-legacy]')?.remove();
+        if (value && !Array.from(select.options).some(o => o.value === value)) {
+          const label = field === 'task-assignee' ? getMember(value)?.name : null;
+          const option = new Option(label || value, value);
+          option.dataset.legacy = 'true';
+          select.add(option);
+        }
+        select.value = value || '';
+      }
       const statusSel = document.getElementById('task-status');
       if (statusSel) statusSel.value = task.status || 'todo';
       toggleBlockedReason(task.status || 'todo');
@@ -3233,7 +3264,8 @@
         }
         task.milestoneId = document.getElementById('task-milestone').value;
         task.assigneeId = document.getElementById('task-assignee').value;
-        task.priority = document.getElementById('task-priority').value;
+        const priority = document.getElementById('task-priority').value;
+        if (task.priority || priority !== 'medium') task.priority = priority;
         task.due = document.getElementById('task-due').value;
         trackApplicationStatus(task, oldProj, statusVal, blockedReason);
         task.status = statusVal;

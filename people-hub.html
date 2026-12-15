@@ -277,7 +277,7 @@
     <div class="ph-header-row">
       <div>
         <div class="ph-title">People</div>
-        <div class="ph-subtitle">Synced from Projects · <span id="ph-count">—</span></div>
+        <div class="ph-subtitle"><span id="ph-count">—</span></div>
       </div>
       <div class="ph-actions">
         <button class="btn btn-primary" onclick="openMemberModal(null)">+ Add person</button>
@@ -416,25 +416,29 @@
 
     function getPHData() { return HubStorage.get('project-hub-v1') || { members: [], projects: [] }; }
 
-    function getTasksFor(memberId) {
-      const ph = getPHData();
-      const out = [];
-      for (const proj of (ph.projects || [])) {
-        for (const t of (proj.tasks || [])) {
-          if (t.assigneeId === memberId) {
-            out.push({ ...t, projectName: proj.name, projectId: proj.id, projectArchived: !!proj.archived });
-          }
+    function isOpenTask(task) {
+      return !task.archived && !task.archivedAt && !task.done && task.status !== 'done';
+    }
+
+    function indexWorkloads() {
+      const projects = (getPHData().projects || []).filter(p => !p.archived);
+      const byMember = new Map(), byProject = new Map();
+      for (const p of projects) {
+        const counts = new Map();
+        byProject.set(p.id, counts);
+        for (const t of p.tasks || []) {
+          if (!t.assigneeId || !isOpenTask(t)) continue;
+          if (!byMember.has(t.assigneeId)) byMember.set(t.assigneeId, []);
+          byMember.get(t.assigneeId).push({ ...t, projectId: p.id, projectName: p.name });
+          counts.set(t.assigneeId, (counts.get(t.assigneeId) || 0) + 1);
         }
       }
-      return out;
+      return { projects, byMember, byProject };
     }
 
-    function isOpenTask(task) {
-      return !task.archived && !task.done && task.status !== 'done';
-    }
-
+    let workloads;
     function getOpenTasksFor(memberId) {
-      return getTasksFor(memberId).filter(t => !t.projectArchived && isOpenTask(t));
+      return (workloads || indexWorkloads()).byMember.get(memberId) || [];
     }
 
     function loadSources(tasks) {
@@ -509,6 +513,10 @@
     function renderAll() { renderTab(_tab); }
 
     function renderTab(tab) {
+      workloads = tab === 'overlap' ? null : indexWorkloads();
+      try { drawTab(tab); } finally { workloads = null; }
+    }
+    function drawTab(tab) {
       if (tab === 'org') renderOrgTree();
       else if (tab === 'matrix') renderLoadMatrix();
       else if (tab === 'overlap') { populateOverlapSelects(); renderOverlap(); }
@@ -517,9 +525,9 @@
 
     // ── Org Tree ─────────────────────────────────────────────────────────────────
 
-    function updateMemberCount(n) {
+    function updateMemberCount(n, personal) {
       const el = document.getElementById('ph-count');
-      if (el) el.textContent = n + ' member' + (n !== 1 ? 's' : '');
+      if (el) el.textContent = personal + ' personal · ' + n + ' on the team';
     }
 
     // Schedule owns the date. People only attaches a member ID to that entry.
@@ -637,7 +645,7 @@
       const members = people.filter(m => !m.personal);
       const contacts = people.filter(m => m.personal);
       const el = document.getElementById('org-content');
-      updateMemberCount(members.length);
+      updateMemberCount(members.length, contacts.length);
 
       if (!people.length) {
         el.innerHTML = `<div class="ph-empty">
@@ -755,8 +763,7 @@
         return;
       }
 
-      const ph = getPHData();
-      const projects = (ph.projects || []).filter(project => !project.archived);
+      const { projects, byProject } = workloads || indexWorkloads();
       // Rows = projects; Columns = members (up to 10, hierarchically sorted)
       const sorted = orderedMembers(members).slice(0, 10);
 
@@ -772,18 +779,18 @@
 
       const dataRows = projects.map(proj => {
         const cells = sorted.map(m => {
-          const n = (proj.tasks || []).filter(t => t.assigneeId === m.id && isOpenTask(t)).length;
+          const n = byProject.get(proj.id).get(m.id) || 0;
           return `<td class="mx-cell${n > 0 ? ' has' : ''}">${n || '—'}</td>`;
         }).join('');
         const projTotal = sorted.reduce((s, m) =>
-          s + (proj.tasks || []).filter(t => t.assigneeId === m.id && isOpenTask(t)).length, 0);
+          s + (byProject.get(proj.id).get(m.id) || 0), 0);
         const nameShort = proj.name.length > 32 ? proj.name.slice(0, 31) + '…' : proj.name;
         return `<tr><td class="mx-proj-cell" title="${esc(proj.name)}">${esc(nameShort)}</td>${cells}<td class="mx-total">${projTotal || '—'}</td></tr>`;
       }).join('');
 
       const footCells = sorted.map(m => {
         const total = getOpenTasksFor(m.id).length;
-        const load = calcLoad(m);
+        const load = calcLoad(m, total);
         return `<td class="mx-foot-cell">
           <div class="mx-bar-wrap">
             <span style="font-size:10px;font-family:var(--font-mono);font-weight:700">${total}</span>
@@ -1140,10 +1147,9 @@
     HubStorage.subscribe('project-hub-v1', () => { syncFromProjectHub(); renderAll(); });
 
     // ── Init ─────────────────────────────────────────────────────────────────────
-    HubData.onChange(renderAll);
     HubData.init('people-hub');
     syncFromProjectHub();
-    renderOrgTree();
+    renderAll();
   </script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {

@@ -1537,13 +1537,25 @@
     // Live reads — always fresh, never cached in canvas storage beyond a
     // display-fallback label, so a rename/status change in the source tool
     // shows up on the canvas node the next time it renders.
+    // Scope snapshots to a synchronous redraw. Dragging and zooming retain their normal paths.
+    let cardSnapshot;
+    function withCards(draw) {
+      if (cardSnapshot) return draw();
+      cardSnapshot = { kinds: new Map() };
+      try { return draw(); } finally { cardSnapshot = null; }
+    }
+    function cardProjects() {
+      if (!cardSnapshot) return HubData.getProjects();
+      return cardSnapshot.projects ||= HubData.getProjects();
+    }
+
     function liveProjectItems() {
       try {
-        const projects = (window.HubData ? HubData.getProjects() : []) || [];
+        const projects = cardProjects();
         return projects.map(p => {
           const tasks = p.tasks || [];
           const pct = tasks.length ? Math.round(tasks.filter(t => t.done).length / tasks.length * 100) : 0;
-          return { kind: 'project', id: p.id, label: p.name || '(untitled project)', status: `${statusLabelLocal(p.status)} · ${pct}%` };
+          return { kind: 'project', id: p.id, rawStatus: p.status, label: p.name || '(untitled project)', status: `${statusLabelLocal(p.status)} · ${pct}%` };
         });
       } catch { return []; }
     }
@@ -1569,7 +1581,7 @@
         const raw = HubStorage.get('tool-portfolio-v1');
         const tools = Array.isArray(raw) ? raw : [];
         return tools.map(t => ({
-          kind: 'tool', id: t.id,
+          kind: 'tool', id: t.id, rawStatus: t.status,
           label: t.name || '(untitled tool)',
           status: t.status ? t.status.charAt(0).toUpperCase() + t.status.slice(1) : '',
           icon: t.icon, url: t.url
@@ -1583,7 +1595,7 @@
     function liveTaskItems() {
       try {
         const items = [];
-        for (const p of ((window.HubData ? HubData.getProjects() : []) || [])) {
+        for (const p of cardProjects()) {
           for (const t of (p.tasks || [])) {
             const st = t.done ? 'Done' : ({ todo: 'To do', inprogress: 'In progress', blocked: 'Blocked', onhold: 'On hold' }[t.status] || 'Open');
             items.push({ kind: 'task', id: t.id, label: t.title || '(untitled task)', status: `${p.name || 'Project'} · ${st}` + (t.due && !t.done ? ` · due ${t.due}` : ''), archived: !!t.archived, done: !!t.done, note: t.obsidianNote || '' });
@@ -1654,10 +1666,15 @@
     function isLinkedKind(k) { return !!LINKED[k]; }
     function kindTitle(k) { return (LINKED[k] && LINKED[k].title) || (KINDS.find(x => x.id === k) || {}).title || 'Note'; }
 
-    function liveItemsFor(kind) {
+    function cardItems(kind) {
+      if (cardSnapshot?.kinds.has(kind)) return cardSnapshot.kinds.get(kind);
       const items = LINKED[kind] ? LINKED[kind].read() : [];
-      return items.sort((a, b) => a.label.localeCompare(b.label));
+      items.sort((a, b) => a.label.localeCompare(b.label));
+      const entry = { items, byId: new Map(items.map(item => [item.id, item])) };
+      cardSnapshot?.kinds.set(kind, entry);
+      return entry;
     }
+    function liveItemsFor(kind) { return cardItems(kind).items; }
 
     function toolLinkFor(kind) {
       return LINKED[kind] ? LINKED[kind].tool : 'goals-hub';
@@ -4281,20 +4298,11 @@
     function isParked(n) {
       if (!n.link) return false;
       try {
-        if (n.kind === 'project') {
-          const p = ((window.HubData ? HubData.getProjects() : []) || []).find(x => x.id === n.link.id);
-          return !!p && PARKED_PROJECT.has(p.status);
-        }
-        if (n.kind === 'tool') {
-          const raw = HubStorage.get('tool-portfolio-v1');
-          const t = (Array.isArray(raw) ? raw : []).find(x => x.id === n.link.id);
-          return !!t && t.status === 'retired';
-        }
-        // Done tasks, closed risks and archived items count as parked too.
-        if (MORE_KINDS.includes(n.kind)) {
-          const it = LINKED[n.kind].read().find(x => x.id === n.link.id);
-          return !!it && !!(it.archived || it.done || it.closed);
-        }
+        if (!isLinkedKind(n.kind)) return false;
+        const it = cardItems(n.kind).byId.get(n.link.id);
+        if (n.kind === 'project') return !!it && PARKED_PROJECT.has(it.rawStatus);
+        if (n.kind === 'tool') return it?.rawStatus === 'retired';
+        if (MORE_KINDS.includes(n.kind)) return !!it && !!(it.archived || it.done || it.closed);
       } catch {}
       return false;
     }
@@ -4763,7 +4771,8 @@
 
     // ── Render ───────────────────────────────────────────────
 
-    function renderAll() {
+    function renderAll() { withCards(drawBoard); }
+    function drawBoard() {
       // Remove nodes but keep the SVG edge layer
       layer.querySelectorAll('.node').forEach(el => el.remove());
       const svgEl = document.getElementById('edges-svg');
@@ -4865,7 +4874,7 @@
     Object.keys(LINKED).forEach(k => { KIND_TOOL_LABEL[k] = LINKED[k].hub; KIND_PICK_LABEL[k] = `— pick a ${LINKED[k].title.toLowerCase()} —`; });
 
     function buildKindStrip(node) {
-      const items = liveItemsFor(node.kind);
+      const { items, byId } = cardItems(node.kind);
       const wrap = document.createElement('div');
       wrap.className = 'node-kind-strip';
 
@@ -4915,7 +4924,7 @@
       wrap.appendChild(status);
 
       function refresh() {
-        const it = node.link ? items.find(i => i.id === node.link.id) : null;
+        const it = node.link ? byId.get(node.link.id) : null;
 
         // Icon: the real favicon for a linked Tool, else the kind glyph.
         iconEl.innerHTML = '';
@@ -4947,7 +4956,7 @@
       refresh();
 
       sel.addEventListener('change', () => {
-        const it = items.find(i => i.id === sel.value);
+        const it = byId.get(sel.value);
         pushHistory();
         node.link = it ? { tool: toolLinkFor(node.kind), id: it.id, label: it.label } : null;
         pulseSave();
@@ -4956,6 +4965,31 @@
 
       return wrap;
     }
+
+    function drawBadge(box, id, counts) {
+      box.replaceChildren();
+      const count = counts.get(id);
+      if (!count) return;
+      const badge = document.createElement('button');
+      badge.className = 'hl-badge';
+      badge.textContent = '🔗 ' + count;
+      badge.onclick = e => { e.stopPropagation(); HubLinks.showLinksPopover('canvas-hub', id, badge); };
+      box.appendChild(badge);
+    }
+    // One subscription for the current board, never a chain of detached elements.
+    HubStorage.subscribe('hub-links-v1', () => {
+      const counts = HubLinks.countsFor('canvas-hub');
+      layer.querySelectorAll('.hl-badge-container').forEach(box =>
+        drawBadge(box, box.closest('.node').dataset.id, counts));
+    });
+    HubStorage.subscribe('project-hub-v1', () => withCards(() => {
+      const nodes = new Map(db.nodes.map(n => [n.id, n]));
+      layer.querySelectorAll('.node-kind-strip').forEach(strip => {
+        const node = nodes.get(strip.closest('.node').dataset.id);
+        if (node && ['project','task'].includes(node.kind)) strip.replaceWith(buildKindStrip(node));
+      });
+      applyParked();
+    }));
 
     function buildNodeEl(node) {
       const el = document.createElement('div');
@@ -5034,17 +5068,8 @@
       hlBadge.style.cssText = 'position:absolute;bottom:-10px;right:10px;';
       el.appendChild(hlBadge);
 
-      function renderLinkBadge() {
-        hlBadge.innerHTML = '';
-        const links = HubLinks.getLinksFor('canvas-hub', node.id);
-        if (!links.length) return;
-        const badge = document.createElement('button');
-        badge.className = 'hl-badge';
-        badge.innerHTML = `🔗 ${links.length}`;
-        badge.onclick = e => { e.stopPropagation(); HubLinks.showLinksPopover('canvas-hub', node.id, badge); };
-        hlBadge.appendChild(badge);
-      }
-      renderLinkBadge();
+      const counts = cardSnapshot ? (cardSnapshot.counts ||= HubLinks.countsFor('canvas-hub')) : HubLinks.countsFor('canvas-hub');
+      drawBadge(hlBadge, node.id, counts);
 
       // Drag
       el.addEventListener('mousedown', e => {
@@ -5134,13 +5159,6 @@
         };
       });
       el.appendChild(resizeHandle);
-
-      // Link-change hook to refresh badge
-      const prevHook = window.__hl_onLinkChange;
-      window.__hl_onLinkChange = function () {
-        if (prevHook) prevHook();
-        renderLinkBadge();
-      };
 
       return el;
     }

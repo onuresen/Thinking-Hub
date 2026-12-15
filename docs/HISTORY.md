@@ -4,6 +4,16 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### Priority 224 — Faster typing and fewer repeated reads
+Decisions builds a project name map per sidebar render. Typing updates the active row, and moving a decision to another project regroups the list. People indexes workload by member and project. Projects groups goal lines by project. Learning and Canvas count links once per draw. Canvas shares live items across cards of the same kind.
+
+**Key decisions**
+- Limit indexes to one synchronous draw so edits from other tabs are picked up. A single Canvas subscription refreshes badges on the current board, releasing removed cards. Graph data, layout and drawing quality are unchanged.
+- Preserve missing priorities and former assignments when editing folded task fields. The display fallback stays Medium. New tasks retain the existing default.
+- Test read counts and data freshness separately from time. In a local Chromium comparison on the same December 15 snapshot, ten title inputs read Projects once, down from 1,331. Mean handler time fell from about 87 ms to 0.3 ms per input. Wall-clock timings depend on the machine and are not test thresholds.
+
+Files include Decisions, People, Projects, Learning, Canvas, `hub-links.js`, project styles, `sw.js` and `tests/flows.js`.
+
 ### Priority 223 — Simpler everyday forms
 Tasks start with title, project and context. Use Enter in the title to save. Search task text in All Tasks. People separates personal contacts from team setup. Decisions puts reasons and alternatives first with visible autosave. Learning accepts a title or link and a memorable line.
 

@@ -1714,8 +1714,12 @@ function startServer() {
   }
 
   // Rapid changes, failed writes and linked task handoffs.
+  // Use the same local day across the shell, iframe and standalone reload.
   {
-    const page = await ctx.newPage();
+    const isolated = await browser.newContext({ serviceWorkers: 'block' });
+    await isolated.route(/fonts\.(googleapis|gstatic)\.com|esm\.sh/, r => r.abort());
+    const page = await isolated.newPage();
+    await page.clock.setFixedTime(new Date('2026-12-16T03:00:00Z'));
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.setDefaultTimeout(5000);
@@ -1762,7 +1766,7 @@ function startServer() {
       rhAutosave(); rhShiftWeek(-1);
       return HubStorage.get('review-hub-v1')[key].wins === 'Walk';
     }));
-    const other = await ctx.newPage();
+    const other = await isolated.newPage();
     await other.goto(BASE + '/journal-hub.html');
     await other.evaluate(() => HubStorage.set('log-hub-v1', {entries:{ elsewhere:{text:'Newer'} }}));
     await other.close();
@@ -1851,7 +1855,7 @@ function startServer() {
         document.querySelector('[data-task-ref]')?.dataset.taskRef === tasks[0].id;
     }));
     check('Save and handoff flows have no browser errors', !errors.length, errors.join(', '));
-    await page.close();
+    await isolated.close();
   }
 
   // Run a recurring meeting from the calendar, then return to the same week.
@@ -1982,8 +1986,18 @@ function startServer() {
     await page.fill('#task-search','seedlings');
     await page.locator('.task-context summary').first().click();
     check('Task context is searchable and expandable', await page.locator('.task-context div').first().innerText() === 'Remember the seedlings');
-    await page.evaluate(() => openEditTask(state.projects[0].tasks[0].id,'p'));
+    await page.evaluate(() => {
+      const t = state.projects[0].tasks[0];
+      delete t.priority;
+      Object.assign(t, { milestoneId:'older', assigneeId:'former', taskType:'legacy' });
+      openEditTask(t.id,'p');
+    });
     check('Edit restores task context', await page.inputValue('#task-desc') === 'Remember the seedlings');
+    await page.press('#task-title','Enter');
+    check('Editing the title preserves older hidden properties', await page.evaluate(() => {
+      const task = HubStorage.get('project-hub-v1').projects[0].tasks[0];
+      return !task.priority && task.milestoneId === 'older' && task.assigneeId === 'former' && task.taskType === 'legacy';
+    }));
     await go('people-hub');
     await page.evaluate(() => openMemberModal(null));
     await page.fill('#m-name','Mina');
@@ -2017,6 +2031,89 @@ function startServer() {
       await page.inputValue('#i-reason') === 'Good light' && await page.inputValue('#i-alternative') === 'Herbs' &&
       !await page.isVisible('#i-cynefin'));
     check('Everyday forms have no page errors', !errors.length, errors.join(', '));
+    await page.close();
+  }
+
+  // Render snapshots must expire after each draw, even without a reload.
+  {
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    const go = tool => page.goto(BASE + '/' + tool + '.html');
+    await go('decision-hub');
+    await page.evaluate(() => {
+      localStorage.clear();
+      const projects = Array.from({length: 15}, (_,i) => ({
+        id: 'p'+i, name: 'Test '+i, status:'active', members:[], tasks:[], goals:[], milestones:[]
+      }));
+      HubStorage.set('project-hub-v1', {projects, members:[]});
+      HubStorage.set('decision-hub-v1', projects.map((p,i) => ({
+        id:'d'+i, title:'Choice '+i, projectId:p.id, type:'tactical', confidence:3
+      })));
+    });
+    await page.reload();
+    check('Ten edits reuse sidebar groups and preserve legacy decision fields', await page.evaluate(() => {
+      openDecision('d0');
+      const row = document.querySelector('.nav-item.active');
+      const input = document.getElementById('i-title');
+      const get = Storage.prototype.getItem;
+      let reads = 0;
+      Storage.prototype.getItem = function(k) { if (k === 'project-hub-v1') reads++; return get.call(this,k); };
+      try {
+        for (let n=0; n<10; n++) {
+          input.value += 'x';
+          input.dispatchEvent(new Event('input', {bubbles:true}));
+        }
+      } finally { Storage.prototype.getItem = get; }
+      return reads <= 1 && row.isConnected && row.textContent.includes(input.value) &&
+        decisions[0].confidence === 3 && decisions[0].type === 'tactical';
+    }));
+    check('Project renames refresh the sidebar without replacing the editor', await page.evaluate(() => {
+      const field = document.querySelector('#i-title');
+      const ph = HubStorage.get('project-hub-v1');
+      ph.projects[0].name = 'Renamed'; HubStorage.set('project-hub-v1',ph);
+      return field.isConnected && document.querySelector('#sidebar-nav').textContent.includes('Renamed');
+    }));
+    await go('project-hub');
+    check('Goal lines refresh on each overview draw', await page.evaluate(() => {
+      const set = title => {
+        HubStorage.set('schedule-v1', {items:[{type:'goal',projectId:'p0',title,start:'2030-05-01'}]});
+        renderContent();
+        return document.querySelector('.project-goal-line')?.textContent;
+      };
+      return set('First')?.includes('First') && set('Second')?.includes('Second');
+    }));
+    await go('people-hub');
+    check('Workloads reflect changes and ignore archived tasks', await page.evaluate(() => {
+      HubStorage.set('people-hub-v1',{members:[{id:'m',name:'A',capacity:100,skills:[]}]});
+      const ph = HubStorage.get('project-hub-v1');
+      ph.projects[0].tasks = [{id:'tt',assigneeId:'m',title:'Open'}];
+      HubStorage.set('project-hub-v1',ph); switchTab('matrix');
+      const before = document.querySelectorAll('.mx-cell.has').length;
+      ph.projects[0].tasks[0].archived = true; HubStorage.set('project-hub-v1',ph);
+      return before === 1 && !document.querySelector('.mx-cell.has');
+    }));
+    await page.evaluate(() => HubStorage.set('learning-hub-v1',{items:[{id:'a',title:'A',type:'book',status:'to-read'}]}));
+    await go('learning-hub');
+    check('Learning links refresh for either endpoint and count self-links once', await page.evaluate(() => {
+      const a = {tool:'learning-hub',itemId:'a'}, b = {tool:'canvas-hub',itemId:'b'};
+      HubStorage.set('hub-links-v1',[{a,b},{a:b,b:a},{a,b:a}]);
+      return document.querySelector('.li-link-badge')?.textContent.includes('3') &&
+        HubLinks.getLinksFor('learning-hub','a').length === 3;
+    }));
+    await go('canvas-hub');
+    check('Canvas updates current badges and live labels after repeated redraws', await page.evaluate(() => {
+      db.nodes = [{id:'b',kind:'project',x:0,y:0,link:{tool:'project-hub',id:'p0',label:'Old'}}];
+      db.edges = [];
+      renderAll(); renderAll();
+      const badge = document.querySelector('.hl-badge')?.textContent;
+      const ph = HubStorage.get('project-hub-v1'); ph.projects[0].name = 'New name';
+      HubStorage.set('project-hub-v1',ph);
+      HubStorage.set('hub-links-v1',[]);
+      return badge?.includes('2') && !document.querySelector('.hl-badge') &&
+        document.querySelector('.nk-name')?.textContent === 'New name';
+    }));
+    check('Snapshot refresh has no browser errors', !errors.length, errors.join(', '));
     await page.close();
   }
 

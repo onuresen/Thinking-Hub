@@ -548,6 +548,7 @@
 
   // ── Sidebar list ─────────────────────────────────────────────────────────────
 
+  HubStorage.subscribe('hub-links-v1', renderList);
   function renderList() {
     const list = document.getElementById('sidebar-list');
     const items = filteredItems();
@@ -556,9 +557,10 @@
       list.innerHTML = `<div class="empty-state"><span class="e-icon">◑</span><div class="e-title">${allEmpty ? 'Nothing logged yet' : 'No items found'}</div><div class="e-sub">${allEmpty ? 'Add a book, article, or course to start.' : 'Try adjusting your filters.'}</div></div>`;
       return;
     }
+    const linkCounts = HubLinks.countsFor('learning-hub');
     list.innerHTML = items.map(it => {
       const pct = it.progress || 0;
-      const linkCount = (typeof HubLinks !== 'undefined') ? HubLinks.getLinksFor('learning-hub', it.id).length : 0;
+      const linkCount = linkCounts.get(it.id) || 0;
       return `<div class="list-item${it.id === activeId ? ' active' : ''}" draggable="true" data-drag-id="${it.id}" onclick="openDetail('${it.id}')">
         <span class="lh-drag-handle">⠿</span>
         <div class="li-type-badge ${it.type}">${it.type}</div>

@@ -543,18 +543,25 @@
     loadData();
     renderSidebar();
 
-    function getProjectName(pid) {
-      if (!pid) return 'No Project';
-      const p = HubData.getProject?.(pid);
-      return p ? p.name : 'Unknown Project';
+    HubStorage.subscribe('project-hub-v1', renderSidebar);
+
+    function drawDecisionRow(item, d) {
+      let icon = '◎';
+      if (d.type === 'note') icon = '✎';
+      if (d.type === 'risk') icon = '⚠';
+      if (d.type === 'open') icon = '？';
+      const revisitDue = d.revisitDate && d.revisitDate <= HubUtils.todayLocal() && !d.outcome;
+      const dueDot = revisitDue ? ` <span title="Revisit due" style="color:var(--accent-super);font-size:10px;flex-shrink:0">↻</span>` : '';
+      item.innerHTML = `<span class="nav-icon">${icon}</span> <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${HubUtils.esc(d.title || 'Untitled')}</span>${dueDot}`;
     }
 
-    // ─── SIDEBAR RENDERING ───────────────────────────────────────────────────────
     function renderSidebar() {
+      const names = new Map(HubData.getProjects().map(p => [String(p.id), p.name]));
+      const getProjectName = pid => pid ? names.get(pid) || 'Unknown Project' : 'No Project';
       const nav = document.getElementById('sidebar-nav');
       nav.innerHTML = '';
 
-      const byProject = {};
+      const byProject = Object.create(null);
       decisions.forEach(d => {
         const pid = d.projectId || 'none';
         if (!byProject[pid]) byProject[pid] = [];
@@ -575,7 +582,7 @@
         label.className = 'nav-group-label';
         const visible = byProject[pid].filter(d => showArchived ? d.archived : !d.archived);
         const archivedCount = byProject[pid].filter(d => d.archived).length;
-        label.innerHTML = `<span>${getProjectName(pid === 'none' ? null : pid)}</span> <span class="nav-badge">${visible.length}</span>${!showArchived && archivedCount ? `<span class="nav-badge" style="background:var(--accent-dim);color:var(--accent);cursor:pointer;margin-left:4px" onclick="toggleShowArchived()" title="Show archived">📦 ${archivedCount}</span>` : ''}`;
+        label.innerHTML = `<span>${HubUtils.esc(getProjectName(pid === 'none' ? null : pid))}</span> <span class="nav-badge">${visible.length}</span>${!showArchived && archivedCount ? `<span class="nav-badge" style="background:var(--accent-dim);color:var(--accent);cursor:pointer;margin-left:4px" onclick="toggleShowArchived()" title="Show archived">📦 ${archivedCount}</span>` : ''}`;
         group.appendChild(label);
 
         visible.forEach(d => {
@@ -583,14 +590,7 @@
           item.className = 'nav-item' + (currentId === d.id ? ' active' : '');
           item.dataset.id = d.id;
 
-          let icon = '◎';
-          if (d.type === 'note') icon = '✎';
-          if (d.type === 'risk') icon = '⚠';
-          if (d.type === 'open') icon = '？';
-
-          const revisitDue = d.revisitDate && d.revisitDate <= HubUtils.todayLocal() && !d.outcome;
-          const dueDot = revisitDue ? ` <span title="Revisit due" style="color:var(--accent-super);font-size:10px;flex-shrink:0">↻</span>` : '';
-          item.innerHTML = `<span class="nav-icon">${icon}</span> <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${HubUtils.esc(d.title || 'Untitled')}</span>${dueDot}`;
+          drawDecisionRow(item, d);
           item.onclick = () => openDecision(d.id);
           group.appendChild(item);
         });
@@ -625,8 +625,10 @@
       };
       decisions.push(dec);
       saveData();
+      currentTab = 'log';
+      document.querySelectorAll('.view-toggle-btn').forEach(btn => btn.classList.toggle('active', btn.id === 'tab-log'));
       openDecision(id);
-      renderSidebar();
+      document.getElementById('i-title').select();
       requestAnimationFrame(() => {
         const el = document.querySelector(`.nav-item[data-id="${id}"]`);
         if (el) el.classList.add('card-enter');
@@ -729,34 +731,39 @@
       if (!dec) return;
 
       if (currentTab === 'log') {
-        dec.title = document.getElementById('i-title').value;
+        if (!field || field === 'i-title') dec.title = document.getElementById('i-title').value;
         if (!field || field === 'i-project') dec.projectId = document.getElementById('i-project').value;
         if (!field || field === 'i-type') dec.type = document.getElementById('i-type').value;
         if (!field || field === 'i-conf') dec.confidence = document.getElementById('i-conf').value;
         if (!field || field === 'i-cynefin') dec.cynefin = document.getElementById('i-cynefin').value;
-        dec.summary = document.getElementById('i-summary').value;
+        if (!field || field === 'i-summary') dec.summary = document.getElementById('i-summary').value;
         if (!field || field === 'i-reason') dec.reason = document.getElementById('i-reason').value;
-        dec.alternative = document.getElementById('i-alternative')?.value || '';
-        dec.revisitWhen = document.getElementById('i-revisit-when')?.value || '';
-        dec.revisitDate = document.getElementById('i-revisit-date')?.value || '';
+        if (!field || field === 'i-alternative') dec.alternative = document.getElementById('i-alternative')?.value || '';
+        if (!field || field === 'i-revisit-when') dec.revisitWhen = document.getElementById('i-revisit-when')?.value || '';
+        if (!field || field === 'i-revisit-date') dec.revisitDate = document.getElementById('i-revisit-date')?.value || '';
         if (!field || field === 'i-tags') dec.tags = normalizeTags(document.getElementById('i-tags').value);
-        dec.obsidianNote = (document.getElementById('i-obsidian')?.value || '').trim();
+        if (!field || field === 'i-obsidian') dec.obsidianNote = (document.getElementById('i-obsidian')?.value || '').trim();
 
-        // Outcome (scored when the decision comes due)
-        const oResult = document.getElementById('i-outcome-result')?.value || '';
-        if (oResult) {
-          dec.outcome = {
-            result: oResult,
-            note: document.getElementById('i-outcome-note')?.value || '',
-            scoredAt: (dec.outcome && dec.outcome.scoredAt) || new Date().toISOString()
-          };
-        } else {
-          dec.outcome = null;
+        if (!field || field.startsWith('i-outcome-')) {
+          const oResult = document.getElementById('i-outcome-result')?.value || '';
+          if (oResult) {
+            dec.outcome = {
+              result: oResult,
+              note: document.getElementById('i-outcome-note')?.value || '',
+              scoredAt: (dec.outcome && dec.outcome.scoredAt) || new Date().toISOString()
+            };
+          } else {
+            dec.outcome = null;
+          }
         }
       }
       HubUtils.stampUpdate(dec);
       document.getElementById('btn-save').textContent = saveData() ? 'Saved ✓' : 'Unsaved · try again';
-      renderSidebar();
+      if (!field || field === 'i-project') renderSidebar();
+      else if (['i-title','i-type','i-revisit-date','i-outcome-result'].includes(field)) {
+        const row = document.querySelector('#sidebar-nav .nav-item.active');
+        if (row) drawDecisionRow(row, dec);
+      }
       document.getElementById('topbar-title').innerText = dec.title || 'Untitled';
     }
 
