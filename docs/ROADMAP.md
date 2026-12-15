@@ -1,6 +1,6 @@
 # Thinking Hub · Everyday use
 
-December 15, 2026 · Review baseline `d17ed50`. Groups 1 and 2 are complete. See [the change history](HISTORY.md) for details. Groups 3–10 are proposals. Keep the existing records, links and deeper views available.
+December 15, 2026 · Review baseline `d17ed50`. Groups 1–3 are complete. See [the change history](HISTORY.md) for details. Groups 4–10 are proposals. Keep the existing records, links and deeper views available.
 
 ## 1 · Protect edits
 - [x] Save pending Journal entries, weekly reviews, Canvas edits and meeting notes before changing records, redrawing or leaving a tool. Preserve the original date and occurrence.
@@ -13,8 +13,8 @@ December 15, 2026 · Review baseline `d17ed50`. Groups 1 and 2 are complete. See
 - [x] Show the real state of linked meeting actions. Align incoming Learning and Risk records with their editors. Check legacy data without a bulk rewrite.
 
 ## 3 · Meetings inside Schedule
-- [ ] Show previous open follow-ups, edit notes and turn selected lines into a task or decision from the calendar.
-- [ ] Separate date-specific notes from series information. Keep the original week and scroll position on return. Support quick meetings from empty slots.
+- [x] Show previous open follow-ups, edit notes and turn selected lines into a task or decision from the calendar.
+- [x] Separate date-specific notes from series information. Keep the original week and scroll position on return. Support quick meetings from empty slots.
 
 ## 4 · Simpler forms
 - [ ] Start tasks with a title, project and optional context. Expose saved descriptions. Fold codes, categories, type, milestone and vault fields into details.

@@ -9,6 +9,7 @@
   <script src="hub-storage.js"></script>
   <script src="hub-utils.js"></script>
   <script src="hub-tasks.js"></script>
+  <script src="hub-meetings.js"></script>
   <script src="hub-links.js"></script>
   <script src="hub-data.js"></script>
   <script src="hub-bootstrap.js"></script>
@@ -177,6 +178,7 @@
     </div>
     <div class="sch-drawer-footer">
       <button class="sch-save-btn" onclick="saveDrawer()">Save</button>
+      <button class="sch-secondary-btn" hidden id="quick-meeting" onclick="quickMeeting()">Save as meeting</button>
       <button class="sch-delete-btn" id="drawer-delete-btn" onclick="deleteCurrentItem()"
         style="display:none">Delete</button>
     </div>
@@ -420,6 +422,7 @@
       const kind = drawerKind();
       const type = kind ? 'observance' : document.getElementById('f-type').value;
       const religious = kind === 'religious';
+      document.getElementById('quick-meeting').hidden = !!ui.drawerItemId || type !== 'commitment';
       document.getElementById('birthday-person').hidden = kind !== 'birthday';
       const repeat = document.getElementById('f-yearly');
       document.getElementById('yearly-row').hidden = type !== 'observance' || religious;
@@ -1324,6 +1327,7 @@ ${calendarTagButton(iso, tagDef)}
       const { itemId, occurrenceDate } = e.data;
       if (!state.items.some(i => i.id === itemId) || !/^\d{4}-\d{2}-\d{2}$/.test(occurrenceDate)) return;
       const date = isoToDate(occurrenceDate);
+      ui.calWeekMode = false;
       ui.calYear = date.getFullYear();
       ui.calMonth = date.getMonth();
       switchView('calendar');
@@ -1425,11 +1429,11 @@ ${calendarTagButton(iso, tagDef)}
       document.getElementById('f-start').dataset.previous = document.getElementById('f-start').value;
       document.getElementById('f-end').value = item ? (item.end || defaultDate) : defaultDate;
       document.getElementById('f-start-time').value = item ? (item.startTime || '') : (prefillTime || '');
-      document.getElementById('f-end-time').value = item ? (item.endTime || '') : '';
+      document.getElementById('f-end-time').value = item ? (item.endTime || '') : prefillTime ? addMinutesToTime(prefillTime, WG_SLOT_MIN) : '';
       document.getElementById('f-project').value = item ? (item.projectId || '') : '';
       document.getElementById('f-notes').value = item ? (item.notes || '') : '';
       document.getElementById('f-done').checked = item ? !!item.done : false;
-      document.getElementById('f-optional').open = !!(item && (item.startTime || item.projectId || item.notes || item.done));
+      document.getElementById('f-optional').open = !!prefillTime || !!(item && (item.startTime || item.projectId || item.notes || item.done));
       updateTypeHint();
 
       _drawerColor = kind && item.kind == null && item.color === PALETTE[2] ? HubUtils.occasions[kind].color : item?.color || PALETTE[2];
@@ -1442,6 +1446,31 @@ ${calendarTagButton(iso, tagDef)}
     function closeDrawer() {
       document.getElementById('sch-drawer').classList.remove('open');
       ui.drawerItemId = null;
+    }
+
+    function quickMeeting() {
+      const value = id => document.getElementById('f-' + id).value;
+      const title = value('title').trim();
+      if (!title) { document.getElementById('f-title').focus(); return showToast('Give the meeting a name.'); }
+      const date = value('start') || TODAY, time = value('start-time'), end = value('end-time');
+      if (value('end') && value('end') !== date) return showToast('Choose a single day for this meeting.');
+      if (end && (!time || end <= time)) return showToast('Choose an end time after the start.');
+      const data = HubStorage.get('meetings-hub-v1');
+      if (!data && localStorage.getItem('meetings-hub-v1') !== null) return showToast('Could not read meetings. Your details are still here.');
+      const meetings = data || { meetings: [], templates: [] };
+      const id = 'mtg-' + crypto.randomUUID(), now = new Date().toISOString();
+      const projectId = value('project') || null;
+      (meetings.meetings ||= []).unshift({
+        id, title, date, time, durationMins: end ? timeToMinutes(end) - timeToMinutes(time) : 30,
+        type: 'custom', projectId, projectName: projectId ? document.getElementById('f-project').selectedOptions[0].text : null,
+        notes: value('notes'), desiredOutcome: '', agenda: '', attendees: '', attendeesList: [],
+        decisions: [], actionItems: [], createdAt: now, updatedAt: now
+      });
+      if (!HubStorage.set('meetings-hub-v1', meetings)) return showToast('Could not save. Your details are still here.');
+      closeDrawer();
+      render();
+      openMeetingPanel(id, date);
+      document.getElementById('mp-notes').focus({ preventScroll: true });
     }
 
     function saveDrawer() {
@@ -1523,7 +1552,7 @@ ${calendarTagButton(iso, tagDef)}
     // Keyboard shortcuts
     // ═══════════════════════════════════════════════════════════════
     document.addEventListener('keydown', e => {
-      if (document.getElementById('schedule-group').open) return;
+      if (document.querySelector('dialog[open]')) return;
       if (e.key === 'Escape') {
         if (document.getElementById('sch-meeting-drawer').classList.contains('open')) {
           closeMeetingPanel();
@@ -1596,20 +1625,44 @@ ${calendarTagButton(iso, tagDef)}
       const m = (data.meetings || []).find(x => x.id === id);
       if (!m) return;
       closeDrawer();
-      _meetingPanel = { id, date: date || m.date };
+      date ||= m.date;
+      if (m.recurring && !m.occurrenceDates?.some(o => o.date === date)) return showToast('This date is no longer in the series.');
+      _meetingPanel = { id, date, recurring: !!m.recurring };
       const occ = m.recurring ? ((m.occurrenceDates || []).find(o => o.date === date) || {}) : m;
       const log = m.recurring ? ((m.log || []).find(l => l.date === date) || {}) : m;
       const when = [date || m.date, occ.time, occ.durationMins ? occ.durationMins + ' min' : '']
         .filter(Boolean).join(' · ');
-      const notes = String(log.notes || '').trim();
+      const notes = String(log.notes || '');
       const taskIndex = HubTasks.index();
+      const { previousDate, followUps } = HubMeetings.previous(m, date, taskIndex);
       const actions = (log.actionItems || []).map(a => ({ ...a, taskId: HubTasks.linkedAction(m, a, taskIndex) }))
         .filter(a => !a.done || a.taskId);
       const projects = HubData.getProjects().slice().sort((a, b) => (a.name || '').localeCompare(b.name || ''));
 
       document.getElementById('mp-title').textContent = (m.recurring ? '🔁 ' : '▣ ') + (m.title || 'Meeting');
       document.getElementById('mp-body').innerHTML = `
-        <div class="sch-field"><div class="mp-when">${esc(when)}</div></div>
+        <div class="mp-when">${esc(when)}</div>
+        ${followUps.length ? `<section class="mp-prior">
+          <strong>Still open from ${esc(previousDate)}</strong>
+          <ul>${followUps.map(a => `<li>${esc(a.text)}</li>`).join('')}</ul>
+          <button class="task-ref" id="mp-prior">Open previous notes ↗</button>
+        </section>` : ''}
+        <div class="sch-field">
+          <label class="sch-label" for="mp-notes">${m.recurring ? 'Notes for ' + esc(date) : 'Notes'}</label>
+          <textarea id="mp-notes" class="sch-textarea" placeholder="What came up?"></textarea>
+          <div class="mp-tools">
+            <button class="sch-secondary-btn" id="mp-task">Follow up</button>
+            <button class="sch-secondary-btn" id="mp-decision">Decision</button>
+          </div>
+          <small id="mp-status" role="status">Select text or put your cursor on a line.</small>
+          <button id="mp-reload" class="sch-secondary-btn" hidden>Use saved version</button>
+        </div>
+        ${(log.decisions || []).map(d => d.decisionId
+          ? `<button class="task-ref" data-decision="${esc(d.decisionId)}">Decision · ${esc(d.text)} ↗</button>`
+          : `<div class="mp-action">Decision · ${esc(d.text)}</div>`).join('')}
+        ${actions.length ? `<div class="sch-field"><label class="sch-label">Actions and linked tasks</label>
+          ${actions.map(a => `<div class="mp-action">${a.taskId || a.taskCreated ? HubTasks.link(a, taskIndex) : '○'} ${esc(a.text || '')}</div>`).join('')}</div>` : ''}
+        ${m.recurring ? '<strong class="mp-series">Shared across all dates</strong>' : ''}
         <div class="sch-field">
           <label class="sch-label" for="mp-project">Project</label>
           <select class="sch-input" id="mp-project">
@@ -1622,42 +1675,84 @@ ${calendarTagButton(iso, tagDef)}
           <input class="sch-input" id="mp-outcome" type="text" value="${esc(m.desiredOutcome || '')}" placeholder="What should this meeting decide or produce?" />
         </div>
         ${m.obsidianNote ? `<div class="sch-field"><label class="sch-label">Vault note</label><div class="mp-note-path">⟡ ${esc(m.obsidianNote)}</div></div>` : ''}
-        ${actions.length ? `<div class="sch-field"><label class="sch-label">Actions and linked tasks</label>
-          ${actions.map(a => `<div class="mp-action">${a.taskId || a.taskCreated ? HubTasks.link(a, taskIndex) : '○'} ${esc(a.text || '')}</div>`).join('')}</div>` : ''}
-        <div class="sch-field">
-          <label class="sch-label">Notes</label>
-          <div class="mp-notes">${notes ? esc(notes.length > 600 ? notes.slice(0, 599) + '…' : notes) : '<span class="mp-empty">No notes yet.</span>'}</div>
-        </div>`;
+      `;
+      const field = document.getElementById('mp-notes');
+      field.textContent = notes;
+      field.oninput = () => {
+        clearTimeout(_meetingPanel.timer);
+        _meetingPanel.timer = setTimeout(flushMeetingPanel, 600);
+      };
+      document.getElementById('mp-reload').onclick = () => {
+        if (!confirm('Discard your unsaved meeting edits and load the saved version?')) return;
+        clearTimeout(_meetingPanel.timer);
+        _meetingPanel = null;
+        closeMeetingPanel();
+        openMeetingPanel(id, date);
+      };
+      const taskButton = document.getElementById('mp-task');
+      const projectField = document.getElementById('mp-project');
+      function labelTask() {
+        const destination = projects.find(p => p.id === projectField.value && HubTasks.available(p));
+        taskButton.textContent = destination ? 'Add task to ' + destination.name : 'Follow up…';
+      }
+      projectField.onchange = labelTask;
+      labelTask();
+      taskButton.onclick = () => useMeetingLine('task');
+      document.getElementById('mp-decision').onclick = () => useMeetingLine('decision');
+      const prior = document.getElementById('mp-prior');
+      if (prior) prior.onclick = () => openMeetingInHub(previousDate);
+      for (const btn of document.querySelectorAll('#mp-body [data-decision]')) {
+        btn.onclick = () => HubLinks.navigateTo('decision-hub', btn.dataset.decision);
+      }
+      document.getElementById('mp-body').scrollTop = 0;
       _meetingPanel.original = panelValues();
       document.getElementById('sch-meeting-drawer').classList.add('open');
     }
 
     function closeMeetingPanel() {
+      if (!flushMeetingPanel()) return;
       const d = document.getElementById('sch-meeting-drawer');
       if (d) d.classList.remove('open');
       _meetingPanel = null;
     }
 
     function panelValues() {
-      return { projectId: document.getElementById('mp-project').value || null,
+      return { notes: document.getElementById('mp-notes').value,
+        projectId: document.getElementById('mp-project').value || null,
         desiredOutcome: document.getElementById('mp-outcome').value.trim() };
     }
     function flushMeetingPanel() {
       if (!_meetingPanel) return true;
+      clearTimeout(_meetingPanel.timer);
       const next = panelValues(), before = _meetingPanel.original;
       const changed = Object.keys(next).filter(key => next[key] !== before[key]);
       if (!changed.length) return true;
       const data = _readMeetings();
       const m = (data.meetings || []).find(x => x.id === _meetingPanel.id);
-      if (!m || changed.some(key => (m[key] || '') !== (before[key] || '') && (m[key] || '') !== (next[key] || ''))) {
-        showToast('Meeting changed elsewhere. Copy your edits before reopening.');
+      const status = document.getElementById('mp-status');
+      if (!m || !!m.recurring !== _meetingPanel.recurring || (!m.recurring && m.date !== _meetingPanel.date) ||
+          (m.recurring && !m.occurrenceDates?.some(o => o.date === _meetingPanel.date))) {
+        document.getElementById('mp-reload').hidden = false;
+        status.textContent = 'This meeting moved or was removed. Copy your notes before reloading.';
         return false;
       }
-      for (const key of changed) m[key] = next[key];
+      const row = HubMeetings.entry(m, _meetingPanel.date);
+      const owner = key => key === 'notes' ? row : m;
+      if (changed.some(key => (owner(key)[key] || '') !== (before[key] || '') && (owner(key)[key] || '') !== (next[key] || ''))) {
+        document.getElementById('mp-reload').hidden = false;
+        status.textContent = 'Changed elsewhere. Copy your edits before reloading.';
+        return false;
+      }
+      for (const key of changed) owner(key)[key] = next[key];
       const sel = document.getElementById('mp-project');
       if (changed.includes('projectId')) m.projectName = sel.value ? sel.options[sel.selectedIndex].text : null;
       m.updatedAt = new Date().toISOString();
-      if (!HubStorage.set('meetings-hub-v1', data)) return false;
+      if (!HubStorage.set('meetings-hub-v1', data)) {
+        status.textContent = 'Unsaved. Try Save again.';
+        return false;
+      }
+      document.getElementById('mp-reload').hidden = true;
+      status.textContent = 'Saved · Select a line to follow up.';
       _meetingPanel.original = next;
       return true;
     }
@@ -1669,12 +1764,56 @@ ${calendarTagButton(iso, tagDef)}
       render();
     }
 
-    function openMeetingInHub() {
+    async function useMeetingLine(kind) {
+      const field = document.getElementById('mp-notes');
+      const { value, selectionStart: start, selectionEnd: end } = field;
+      const text = (start !== end ? value.slice(start, end) :
+        value.slice(0, start).split('\n').pop() + value.slice(start).split('\n')[0]).trim();
+      if (!text) { field.focus(); return showToast('Choose a line in your notes first.'); }
+      if (!flushMeetingPanel()) return;
+      const { id, date } = _meetingPanel;
+      const m = _readMeetings().meetings?.find(item => item.id === id);
+      if (!m) return showToast('Meeting no longer available.');
+      if (m.recurring ? !m.occurrenceDates?.some(o => o.date === date) : m.date !== date) return showToast('Meeting moved. Reopen it before continuing.');
+      const row = HubMeetings.entry(m, date);
+      const list = kind === 'task' ? row.actionItems : row.decisions;
+      // A stable key also covers retries after reload, including Inbox transfers.
+      const bytes = new TextEncoder().encode(JSON.stringify([id, date, kind, text]));
+      const hash = await crypto.subtle.digest('SHA-256', bytes);
+      const lineId = 'line-' + Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, '0')).join('');
+      if (_meetingPanel?.id !== id || _meetingPanel.date !== date) return;
+      if (list?.some(x => x.id === lineId)) return showToast('Already added for this date.');
+      function record(item) {
+        const fresh = _readMeetings();
+        const current = fresh.meetings?.find(x => x.id === id);
+        if (!current || (current.recurring ? !current.occurrenceDates?.some(o => o.date === date) : current.date !== date)) return false;
+        const target = HubMeetings.entry(current, date);
+        const items = kind === 'task' ? (target.actionItems ||= []) : (target.decisions ||= []);
+        if (!items.some(x => x.id === item.id)) items.push(item);
+        current.updatedAt = new Date().toISOString();
+        if (!HubStorage.set('meetings-hub-v1', fresh)) return false;
+        openMeetingPanel(id, date);
+        return true;
+      }
+      const item = { id: lineId, text, createdAt: new Date().toISOString() };
+      if (kind === 'decision') {
+        Object.assign(item, { owner: '', status: 'open' });
+        if (!HubMeetings.sendDecision(m, row, item) || !record(item)) return showToast('Could not finish saving. Retry the same line.');
+        showToast('Added to Decisions');
+      } else {
+        HubTasks.send({ title: text, projectId: m.projectId,
+          source: { tool: 'meetings-hub', id, date, actionId: lineId, key: 'meeting:' + id + ':' + lineId }
+        }, ({ task }) => record({ ...item, text: task.title, done: false, dueDate: task.due || null, taskId: task.id, taskCreated: true }),
+          capture => record({ ...item, text: capture.text, done: false, dueDate: capture.due || null, captureId: capture.id }));
+      }
+    }
+
+    function openMeetingInHub(targetDate) {
       if (!_meetingPanel) return;
       if (!flushMeetingPanel()) return;
       const { id, date } = _meetingPanel;
       closeMeetingPanel();
-      parent.postMessage({ type: 'hub-navigate', tool: 'meetings-hub', itemId: id, occurrenceDate: date }, window.location.origin || '*');
+      parent.postMessage({ type: 'hub-navigate', tool: 'meetings-hub', itemId: id, occurrenceDate: targetDate || date }, window.location.origin || '*');
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -1736,8 +1875,22 @@ ${calendarTagButton(iso, tagDef)}
       updateTypeHint();
     };
     renderLayerToggle();
-    // Initialize view state (sets view-hidden classes + filter section visibility) then render
+    // A short-lived tab-local bookmark. Never include notes or meeting text.
+    const bookmarkKey = 'schedule-position-v1';
+    const scroller = () => document.querySelector(ui.activeView === 'timeline' ? '#multi-gantt-scroll' : '.cal-grid-wrap');
+    HubStorage.onFlush(() => {
+      const { activeView, calYear, calMonth, calWeekMode, calWeekStart, multiZoom, multiOffset } = ui;
+      try {
+        sessionStorage.setItem(bookmarkKey, JSON.stringify({ at: Date.now(), top: scroller().scrollTop,
+          left: scroller().scrollLeft, view: { activeView, calYear, calMonth, calWeekMode, calWeekStart, multiZoom, multiOffset } }));
+      } catch {}
+    });
+    let bookmark;
+    try { bookmark = JSON.parse(sessionStorage.getItem(bookmarkKey)); } catch {}
+    if (bookmark?.at > Date.now() - 2 * 3600000) Object.assign(ui, bookmark.view);
+    else bookmark = null;
     switchView(ui.activeView);
+    if (bookmark) scroller().scrollTo(bookmark.left, bookmark.top);
   </script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {

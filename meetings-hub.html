@@ -8,6 +8,7 @@
   <script src="hub-storage.js"></script>
   <script src="hub-utils.js"></script>
   <script src="hub-tasks.js"></script>
+  <script src="hub-meetings.js"></script>
   <script src="hub-obsidian.js"></script>
   <script src="hub-vault-bridge.js"></script>
   <script src="hub-vault-notes.js"></script>
@@ -26,6 +27,7 @@
   <button class="mob-nav-btn" onclick="toggleSidebar()" aria-label="Open meeting list">☰</button>
   <div class="logo-mark">▣</div>
   <div class="logo-text">Meetings</div>
+  <button class="btn btn-ghost" hidden id="back-to-schedule">← Schedule</button>
   <div class="topbar-spacer"></div>
   <button class="btn btn-ghost" onclick="openIcsImportOptions()" style="font-size:12px;padding:6px 12px" title="Import meetings from one or more Outlook/Teams calendar exports (.ics)">📥<span class="tb-text"> Import .ics</span></button>
   <input type="file" id="ics-file-input" accept=".ics,text/calendar" multiple style="display:none" onchange="handleIcsImport(event)">
@@ -347,12 +349,7 @@
     if (!activeOccDate || !m.occurrenceDates.some(o => o.date === activeOccDate)) {
       activeOccDate = pickDefaultOccDate(m);
     }
-    let entry = m.log.find(l => l.date === activeOccDate);
-    if (!entry) {
-      entry = { date: activeOccDate || HubUtils.todayLocal(), notes: '', actionItems: [], decisions: [] };
-      m.log.push(entry);
-    }
-    return entry;
+    return HubMeetings.entry(m, activeOccDate || HubUtils.todayLocal());
   }
 
   function seriesAnchorOccurrence(occurrenceDates, todayStr) {
@@ -1028,23 +1025,14 @@
   }
 
   function sendDecisionToHub(decId) {
+    if (!flushNotes()) return;
     const m = activeMeeting(); if (!m) return;
     const target = activeLogEntry(m);
     const d = (target.decisions || []).find(x => x.id === decId);
-    if (!d) return;
-    const arr = Array.isArray(HubStorage.get('decision-hub-v1')) ? HubStorage.get('decision-hub-v1') : [];
-    const id = 'dh-' + Date.now().toString(36);
-    arr.push({
-      id, title: d.text || 'Decision from ' + (m.title || 'meeting'),
-      summary: `From meeting: ${m.title || ''}${m.desiredOutcome ? '\nOutcome: ' + m.desiredOutcome : ''}`,
-      status: d.status === 'decided' ? 'decided' : 'open', type: 'tactical', cynefin: '',
-      confidence: 3, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-      projectId: m.projectId || '', tags: [], reasoning: '', options: '', outcome: '',
-    });
-    HubStorage.set('decision-hub-v1', arr);
-    d.inHub = true; save(); refreshDecisionsBody();
+    if (!d || !HubMeetings.sendDecision(m, target, d) || !save()) return;
+    refreshDecisionsBody();
     showToast('Decision sent to Decisions');
-    if (typeof HubLinks !== 'undefined') HubLinks.navigateTo('decision-hub', id);
+    HubLinks.navigateTo('decision-hub', d.decisionId);
   }
 
   function deleteDecision(decId) {
@@ -1619,10 +1607,7 @@
         <button class="action-del-btn" onclick="deleteAction('${a.id}')" title="Remove">✕</button>
       </div>`).join('');
 
-    const previousDate = m.recurring ? m.occurrenceDates.map(o => o.date)
-      .filter(date => date < target.date).sort().pop() : null;
-    const previous = previousDate ? m.log.find(entry => entry.date === previousDate) : null;
-    const followUps = (previous?.actionItems || []).filter(action => pendingAction(m, action));
+    const { previousDate, followUps } = HubMeetings.previous(m, target.date, actionIndex);
     const followUpHtml = followUps.length ? `<div class="previous-followups">
       <div class="previous-followups-head">
         <strong>Open follow-ups · ${fmtShortDate(previousDate)}</strong>
@@ -2224,6 +2209,13 @@
     if (e.data?.type === 'hub-highlight' && e.data.itemId) {
       const m = data.meetings.find(x => x.id === e.data.itemId);
       if (m) openMeeting(m.id, e.data.occurrenceDate);
+      if (e.data.fromSchedule && e.source === parent) {
+        const back = document.getElementById('back-to-schedule');
+        back.hidden = false;
+        back.onclick = () => {
+          if (flushNotes()) parent.postMessage({ type: 'hub-navigate', tool: 'schedule' }, location.origin);
+        };
+      }
     }
   });
   document.getElementById('tpl-modal-overlay').addEventListener('click', e => {

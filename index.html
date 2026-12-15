@@ -773,7 +773,7 @@
       if (e.data.type === 'hub-navigate') {
         const { tool, itemId, occurrenceDate } = e.data;
         if (!tool) return;
-        _pendingHighlight = itemId ? { itemId, occurrenceDate } : null;
+        _pendingHighlight = itemId ? { itemId, occurrenceDate, fromSchedule: activeAppId === 'schedule' } : null;
         openApp(tool);
       }
       if (e.data.type === 'hub-first-project') {

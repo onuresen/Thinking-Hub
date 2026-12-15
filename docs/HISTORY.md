@@ -4,6 +4,16 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### Priority 222 — Meetings inside Schedule
+Write notes directly in the calendar, see the previous date’s unfinished actions and send a selection or the current line to a task or decision. Empty slots offer Save as meeting. Full Meetings can return to the original calendar view.
+
+**Key decisions**
+- Both screens use the same meeting record and dated log. Project and desired outcome apply to the series. An intervening edit to the same field keeps the drawer open for review.
+- A stable key per meeting, date, action type and text makes retries safe. Task and decision links point back to the source occurrence. Notes stay intact.
+- Keep the view and scroll position in this tab for two hours to make short round trips easy. The bookmark contains no meeting text. Quick meetings default to 30 minutes and create one meeting record.
+
+Files include `hub-meetings.js`, `hub-tasks.js`, `schedule.html`, `styles/schedule.css`, `meetings-hub.html`, `decision-hub.html`, `index.html`, `sw.js` and `tests/flows.js`.
+
 ### Priority 221 — Consistent tasks and handoffs
 Projects, Home and Schedule share task rules. Meetings, Goals, Journal and Capture use one task creator. The board follows the list filters and includes blocked and on-hold work. Meeting actions and goals show the linked task’s current state. Capture uses the Learning and Risk editors’ defaults.
 

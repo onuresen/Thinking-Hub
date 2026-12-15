@@ -73,7 +73,7 @@ window.HubTasks = (() => {
     return HubStorage.set(key, data) ? { task, project } : null;
   }
 
-  function send(input, onSaved = () => true) {
+  function send(input, onSaved = () => true, onInbox = () => true) {
     function submit(values) {
       const result = create(values);
       if (!result) {
@@ -126,6 +126,7 @@ window.HubTasks = (() => {
           due: form.elements.due.value, source: input.source, capturedAt: new Date().toISOString() });
         if (!HubStorage.set('capture-hub-v1', data)) return fail();
       }
+      if (onInbox(inbox.find(item => item.source?.key === input.source?.key && item.text === title.value.trim())) === false) return fail();
       dialog.close();
       window.showToast?.('Saved in Capture');
     };

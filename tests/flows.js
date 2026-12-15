@@ -1855,6 +1855,112 @@ function startServer() {
     await page.close();
   }
 
+  // Run a recurring meeting from the calendar, then return to the same week.
+  {
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(5500);
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE + '/index.html');
+    await page.evaluate(() => {
+      localStorage.clear();
+      document.getElementById('welcome-overlay').style.display = 'none';
+      localStorage.setItem('tutorial-seen-v1','true');
+      HubStorage.set('project-hub-v1', { members: [], projects: [{ id: 'p', name: 'Garden', tasks: [] }] });
+      HubStorage.set('meetings-hub-v1', { meetings: [{
+        id: 'series', title: 'Tea', recurring: true, projectId: 'p', projectName: 'Garden',
+        date: '2027-03-01', occurrenceDates: ['2027-03-01','2027-03-08'].map(date => ({ date, time: '12:00', durationMins: 30 })),
+        log: [{ date:'2027-03-01', notes:'Keep me', actionItems: [
+          {id:'a', text:'Bring cups'}, {id:'b', text:'Done already', done:true}, {id:'c',text:'Already sent', taskId:'old'}] }]
+      }] });
+      openApp('schedule');
+    });
+    const f = page.frameLocator('#app-frame');
+    const panel = f.locator('#mp-notes');
+    const position = await f.locator('#cal-grid').evaluate(() => {
+      ui.calWeekMode = true; ui.calWeekStart = '2027-03-08'; render();
+      const scroller = document.querySelector('.cal-grid-wrap');
+      scroller.scrollTop = 240; openMeetingPanel('series','2027-03-08');
+      return scroller.scrollTop;
+    });
+    const prior = await f.locator('.mp-prior').innerText();
+    check('Calendar shows only the last date’s unfinished follow-ups', prior.includes('Bring cups') && !/Done already|Already sent/.test(prior));
+    const notes = 'Buy tea\nUse "blue" cups\nPrivate';
+    await panel.fill(notes);
+    await panel.evaluate(el => el.setSelectionRange(0,7));
+    await f.locator('#mp-task').click();
+    await f.locator('.mp-action [data-task-ref]').waitFor();
+    await panel.evaluate(el => el.setSelectionRange(12,12));
+    await f.locator('#mp-decision').click();
+    await f.locator('[data-decision]').waitFor();
+    check('Only the selected text and current line travel with dated sources', await page.evaluate(() => {
+      const tasks = HubStorage.get('project-hub-v1').projects[0].tasks;
+      const decisions = HubStorage.get('decision-hub-v1');
+      return tasks.length === 1 && tasks[0].title === 'Buy tea' && tasks[0].source.date === '2027-03-08' &&
+        decisions.length === 1 && decisions[0].title === 'Use "blue" cups' && decisions[0].source.date === '2027-03-08';
+    }));
+    await panel.fill(notes + ' last word');
+    await f.locator('#mp-outcome').fill('Shared goal');
+    await f.locator('#sch-meeting-drawer .sch-secondary-btn').last().click();
+    await f.locator('#back-to-schedule').waitFor();
+    check('Full meeting opens the same date with the last edit', await f.locator('#dt-notes').inputValue() === notes + ' last word');
+    await f.locator('#dt-notes').fill('Full meeting edit');
+    await f.locator('#back-to-schedule').click();
+    await f.locator('.wg-day-col').first().waitFor();
+    check('Return restores the calendar week and scroll', position > 0 && await f.locator('#cal-grid').evaluate((_, y) =>
+      ui.calWeekMode && ui.calWeekStart === '2027-03-08' && Math.abs(document.querySelector('.cal-grid-wrap').scrollTop - y) < 2, position));
+    check('Shared outcome and separate occurrence notes, decisions and tasks survive the round trip', await page.evaluate(() => {
+      const m = HubStorage.get('meetings-hub-v1').meetings[0];
+      return m.desiredOutcome === 'Shared goal' && m.log[0].notes === 'Keep me' && m.log[1].notes === 'Full meeting edit' &&
+        m.log[1].actionItems.length === 1 && m.log[1].decisions.length === 1;
+    }));
+    await f.locator('.wg-day-col').nth(2).click();
+    await f.locator('#f-title').fill('Coffee');
+    const time = await f.locator('#f-start-time').inputValue();
+    await f.locator('#quick-meeting').click();
+    await panel.fill('Coffee notes');
+    await f.locator('#sch-meeting-drawer .sch-close-btn').click();
+    check('Empty slot creates one timed meeting and closing retains notes', await page.evaluate(time => {
+      const list = HubStorage.get('meetings-hub-v1').meetings;
+      return list.length === 2 && list[0].title === 'Coffee' && list[0].time === time && !!time &&
+        list[0].durationMins === 30 && list[0].notes === 'Coffee notes' && list[0].date === '2027-03-10';
+    }, time));
+    await f.locator('#cal-grid').evaluate(() => openMeetingPanel('series','2027-03-08'));
+    await f.locator('#mp-prior').click();
+    await f.locator('#back-to-schedule').waitFor();
+    check('Previous notes open the original date', await f.locator('#dt-notes').inputValue() === 'Keep me');
+    await f.locator('#back-to-schedule').click();
+    await f.locator('#cal-grid').evaluate(() => openMeetingPanel('series','2027-03-08'));
+    await f.locator('[data-decision]').click();
+    await f.locator('#meeting-source').waitFor();
+    check('Decision title keeps quotes', await f.locator('#i-title').inputValue() === 'Use "blue" cups');
+    await f.locator('#meeting-source').click();
+    await f.locator('#dt-notes').waitFor();
+    await page.waitForFunction(() => document.querySelector('#app-frame').contentDocument?.querySelector('#dt-notes')?.value === 'Full meeting edit');
+    check('Decision returns to its original meeting date', await f.locator('#dt-notes').inputValue() === 'Full meeting edit');
+    await page.evaluate(() => openApp('schedule'));
+    await f.locator('#cal-grid').evaluate(() => openMeetingPanel('series','2027-03-08'));
+    check('Failed meeting link can be retried without duplicate tasks', await panel.evaluate(async el => {
+      el.value = 'One more task'; el.select(); flushMeetingPanel();
+      const original = HubStorage.set;
+      HubStorage.set = (k, v) => k === 'meetings-hub-v1' ? false : original(k,v);
+      try { await useMeetingLine('task'); } finally { HubStorage.set = original; }
+      await useMeetingLine('task');
+      const tasks = HubStorage.get('project-hub-v1').projects[0].tasks;
+      return tasks.length === 2 && HubStorage.get('meetings-hub-v1').meetings.find(m => m.id === 'series').log[1].actionItems.length === 2;
+    }));
+    check('A conflicting edit leaves the notes open and preserves the other version', await panel.evaluate(el => {
+      const data = HubStorage.get('meetings-hub-v1');
+      data.meetings.find(m => m.id === 'series').log[1].notes = 'Other tab';
+      HubStorage.set('meetings-hub-v1', data);
+      el.value = 'Local'; closeMeetingPanel();
+      return document.querySelector('#sch-meeting-drawer').classList.contains('open') && el.value === 'Local' &&
+        HubStorage.get('meetings-hub-v1').meetings.find(m => m.id === 'series').log[1].notes === 'Other tab';
+    }));
+    check('Calendar meeting workflow has no browser errors', !errors.length, errors.join(', '));
+    await page.close();
+  }
+
   await browser.close();
   server.close();
   console.log(failures === 0 ? '\nALL FLOW CHECKS PASSED' : `\n${failures} FLOW CHECK(S) FAILED`);
