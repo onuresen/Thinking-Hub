@@ -131,9 +131,22 @@
 
         <div class="dash-tabs">
           <button class="dash-tab" id="dash-tab-today" onclick="switchDashView('today')">Today</button>
+          <button class="dash-tab" id="dash-tab-evening" onclick="switchDashView('evening')">☾ Evening</button>
           <button class="dash-tab" id="dash-tab-overview" onclick="switchDashView('overview')">Overview</button>
         </div>
 
+        <section id="evening-view" hidden></section>
+        <dialog id="birthday-memory">
+          <form>
+            <h2></h2>
+            <label>What would you like to remember?
+              <textarea class="form-textarea" rows="4" required></textarea>
+            </label>
+            <p>Saved in today’s Journal on this device.</p>
+            <button class="btn btn-ghost" type="button">Cancel</button>
+            <button class="btn btn-primary">Save memory</button>
+          </form>
+        </dialog>
         <div id="today-view"></div>
         <div id="overview-view" style="display:none">
           <div id="overview-kpis"></div>
@@ -1983,7 +1996,7 @@
       }
     }
 
-    function buildReadyReview(projects, resumeProject) {
+    function buildReadyReview(projects, resumeProject, limit = Infinity) {
       const signals = HubStorage.get('signals-hub-v1') || {};
       const readings = Array.isArray(signals.readings) ? signals.readings : [];
       const reactions = Array.isArray(signals.reactions) ? signals.reactions : [];
@@ -1996,7 +2009,7 @@
           if (!reading.requestId || !Array.isArray(reading.directions)) return;
           reading.directions.forEach((move, index) => {
             const prepared = HubUtils.preparedMove(reading, move);
-            if (!prepared || !Array.isArray(move.projectIds) || taken.has(JSON.stringify([reading.requestId, index]))) return;
+            if (!prepared || prepared.minutes > limit || !Array.isArray(move.projectIds) || taken.has(JSON.stringify([reading.requestId, index]))) return;
             move.projectIds.forEach(id => {
               const direct = projects.find(p => p.id === id);
               const name = normalizeName(reading.projects?.[id]);
@@ -2596,6 +2609,67 @@
       });
     })();
 
+    function memoryInvitation(person) {
+      const invite = document.createElement('button');
+      invite.className = 'btn btn-ghost';
+      invite.textContent = 'Write a memory · ' + person.name;
+      invite.onclick = () => {
+        const dialog = document.getElementById('birthday-memory');
+        const field = dialog.querySelector('textarea');
+        const title = person.isMe ? 'My birthday' : person.name + '’s birthday';
+        dialog.querySelector('h2').textContent = title;
+        field.value = '';
+        dialog.querySelector('button').onclick = () => dialog.close();
+        dialog.querySelector('form').onsubmit = event => {
+          event.preventDefault();
+          if (!field.value.trim()) return field.focus();
+          if (HubSearch.writeLog(title + ' — ' + field.value.trim())) {
+            dialog.close();
+            showToast('Memory saved in Journal');
+          } else showToast('Could not save. Your memory is still here.');
+        };
+        dialog.showModal();
+      };
+      return invite;
+    }
+
+    function renderEvening(today, tomorrow, dates, people) {
+      const host = document.getElementById('evening-view');
+      host.innerHTML = '<h2>☾ A little time for yourself</h2>';
+      const memory = HubUtils.journalMemory(today);
+      if (memory) {
+        const link = document.createElement('button');
+        link.className = 'evening-memory';
+        link.textContent = 'From ' + memory.date + ' · ' + memory.text.slice(0,220);
+        link.onclick = () => pulseNav('journal-hub', memory.date);
+        host.append(link);
+      }
+      for (const item of dates) {
+        const person = people.get(item.personId);
+        if (item.start === today && item.kind === 'birthday' && person) host.append(memoryInvitation(person));
+        if (item.start !== tomorrow) continue;
+        const button = document.createElement('button');
+        button.className = 'evening-memory';
+        button.textContent = 'Tomorrow · ' + (person && item.kind === 'birthday' ? person.name + '’s birthday' : item.title);
+        button.onclick = () => pulseNav('schedule', { itemId:item.id, occurrenceDate:tomorrow, fromWeek:true });
+        host.append(button);
+      }
+      const journal = document.createElement('button');
+      journal.className = 'btn btn-ghost';
+      journal.textContent = 'A line about today ↗';
+      journal.onclick = () => pulseNav('journal-hub', today);
+      host.append(journal);
+      const projects = (HubStorage.get('project-hub-v1')?.projects || []).filter(p =>
+        !p._captureInbox && !p.archived && !p.archivedAt && !/^(done|closed|completed|complete|cancelled|archived|onhold|blocked)$/i.test(p.status));
+      const action = buildReadyReview(projects, null, 10);
+      if (action) {
+        const fold = document.createElement('details');
+        fold.innerHTML = '<summary>Have ten minutes?</summary>';
+        fold.append(action);
+        host.append(fold);
+      }
+    }
+
     // A rolling week, including today. Only source records are ever opened.
     function renderHomeWeek() {
       const host = document.getElementById('home-week');
@@ -2632,9 +2706,12 @@
           _pendingHighlight = { itemId: item.id, occurrenceDate: date, fromWeek: true };
           openApp('schedule');
         };
-        (index < 3 ? host : extra).append(row);
+        const parentRow = index < 3 ? host : extra;
+        parentRow.append(row);
+        if (item.start === today && item.kind === 'birthday' && person) parentRow.append(memoryInvitation(person));
       });
       if (dates.length > 3) host.append(extra);
+      if (!document.getElementById('evening-view').hidden) renderEvening(today, tomorrow, dates, people);
 
       const pending = homeOpenTasks(HubStorage.get('project-hub-v1'))
         .filter(t => !t.archivedAt && t._pStatus !== 'done' && (t.application || t._pName?.trim().toLowerCase() === 'applications')
@@ -2662,14 +2739,17 @@
 
     function switchDashView(v) {
       setGreeting();
+      document.getElementById('evening-view').hidden = v !== 'evening';
+      document.getElementById('home-dashboard').classList.toggle('is-evening', v === 'evening');
       renderHomeWeek();
-      if (v !== 'today') v = 'overview'; // old saved 'exec' / 'analytics' land on Overview
+      if (v !== 'today' && v !== 'evening') v = 'overview'; // old saved 'exec' / 'analytics' land on Overview
       saveSession({ dashView: v });
       document.querySelectorAll('.dash-tab').forEach(t => t.classList.toggle('active', t.id === 'dash-tab-' + v));
       const todayOnly = document.getElementById('today-only-content');
       document.getElementById('today-view').style.display    = v === 'today' ? '' : 'none';
       document.getElementById('overview-view').style.display = v === 'overview' ? '' : 'none';
       if (todayOnly) todayOnly.style.display = v === 'today' ? '' : 'none';
+      if (v === 'evening') return;
       if (v === 'today') { buildTodayView(); return; }
       buildOverviewKpis();
       buildStatusWidgets();

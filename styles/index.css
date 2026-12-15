@@ -282,6 +282,20 @@
       letter-spacing: -0.3px;
     }
 
+    .is-evening #home-week { display:none; }
+    #birthday-memory, #evening-view {
+      background:var(--surface); color:var(--text); border:1px solid var(--border);
+      padding:clamp(16px,4vw,32px); border-radius:var(--r); max-width:660px;
+    }
+    #birthday-memory { margin:auto; width:min(440px,92vw); }
+    #birthday-memory textarea { display:block; width:100%; margin:12px 0; }
+    #birthday-memory p { color:var(--text2); margin:12px 0; }
+    #evening-view { margin:18px auto; }
+    #evening-view:not([hidden]) { display:grid; gap:16px; justify-items:start; }
+    #evening-view h2, #birthday-memory h2 { font-size:20px; margin-bottom:10px; }
+    #evening-view summary { cursor:pointer; color:var(--text2); margin-bottom:10px; }
+    .evening-memory { cursor:pointer; background:none; border:0; border-left:3px solid var(--accent);
+      padding:6px 14px; text-align:left; font:inherit; line-height:1.7; color:var(--text); overflow-wrap:anywhere; }
     #home-week {
       margin: 0 0 16px; padding: 8px 12px;
       background: linear-gradient(100deg, var(--accent2-dim), transparent);

@@ -1,6 +1,6 @@
 # Thinking Hub · Everyday use
 
-December 15, 2026 · Review baseline `d17ed50`. Groups 1–7 are complete. See [the change history](HISTORY.md) for details. Groups 8–10 are proposals. Keep the existing records, links and deeper views available.
+December 15, 2026 · Review baseline `d17ed50`. Groups 1–8 are complete. See [the change history](HISTORY.md) for details. Groups 9–10 are proposals. Keep the existing records, links and deeper views available.
 
 ## 1 · Protect edits
 - [x] Save pending Journal entries, weekly reviews, Canvas edits and meeting notes before changing records, redrawing or leaving a tool. Preserve the original date and occurrence.
@@ -35,8 +35,8 @@ December 15, 2026 · Review baseline `d17ed50`. Groups 1–7 are complete. See [
 - [x] Resume a meeting occurrence, calendar week, board viewport, book, application or decision. Gather prior notes and decisions before a meeting.
 
 ## 8 · Personal Home
-- [ ] Try an optional evening view with fewer statistics, memories and tomorrow’s personal dates.
-- [ ] Offer one short prepared action when time is limited. Let a birthday invite a private memory without reminders or scoring.
+- [x] Try an optional evening view with fewer statistics, memories and tomorrow’s personal dates.
+- [x] Offer one short prepared action when time is limited. Let a birthday invite a private memory without reminders or scoring.
 
 ## 9 · Postcards and Cabinet
 - [ ] Create an optional weekly postcard from a line, a discovery and a finished item. Allow saving or skipping it.

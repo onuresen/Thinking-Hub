@@ -2195,6 +2195,35 @@ function startServer() {
     check('Search and resume without page errors', !errors.length, errors.join(','));
     await page.close();
   }
+  {
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(5000);
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE + '/index.html');
+    await page.evaluate(() => {
+      localStorage.clear();
+      document.getElementById('welcome-overlay')?.remove();
+      const today = HubUtils.todayLocal(), next = new Date();
+      next.setDate(next.getDate()+1);
+      HubStorage.set('log-hub-v1',{entries:{[today]:{text:'First line'},'2020-01-01':{text:'Pine trees'}}});
+      HubStorage.set('people-hub-v1',{members:[{id:'p',name:'Robin'}]});
+      HubStorage.set('schedule-v1',{items:[{id:'b',type:'observance',kind:'birthday',personId:'p',start:today,end:today},
+        {id:'c',type:'observance',kind:'custom',title:'Tea day',start:HubUtils.localYmd(next),end:HubUtils.localYmd(next)}]});
+      HubStorage.set('project-hub-v1',{projects:[{id:'g',name:'Garden',tasks:[]}]});
+      HubStorage.set('signals-hub-v1',{readings:[{requestId:'r',docs:{a:{url:'https://example.org'}},
+        directions:[30,8,9].map(minutes=>({projectIds:['g'],title:'Walk '+minutes,citations:['a'],prepared:{summary:'Step outside',minutes}}))}]});
+      switchDashView('evening');
+    });
+    const view = page.locator('#evening-view');
+    const content = await view.textContent();
+    check('Evening has a memory, tomorrow and one short review', /Pine trees/.test(content) && /Tea day/.test(content) && /Walk 8/.test(content) && !/Walk 30|Walk 9/.test(content) && await page.isHidden('#today-view'));
+    await view.getByText('Write a memory',{exact:false}).click();
+    await page.fill('#birthday-memory textarea','Tea in the garden');
+    await page.click('#birthday-memory .btn-primary');
+    check('Birthday memory appends to Journal',await page.evaluate(()=>/First line[\s\S]*Tea in the garden/.test(HubStorage.get('log-hub-v1').entries[HubUtils.todayLocal()].text)) && !errors.length,errors.join(','));
+    await page.close();
+  }
   await browser.close();
   server.close();
   console.log(failures === 0 ? '\nALL FLOW CHECKS PASSED' : `\n${failures} FLOW CHECK(S) FAILED`);

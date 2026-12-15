@@ -206,6 +206,14 @@ const HubUtils = (() => {
     });
   }
 
-  return { occasions, occasionKind, repeatsYearly, scheduleOccurrences, esc, trapFocus, preparedMove, stampCreate, stampUpdate, stampArchive, relativeAge, daysSince, todayLocal, localYmd, isoToLocalDay,
+  function journalMemory(today = todayLocal()) {
+    const entries = HubStorage.get('log-hub-v1')?.entries || {};
+    const dates = Object.keys(entries).filter(day => day < today && !entries[day]?.archived &&
+      typeof entries[day]?.text === 'string' && entries[day].text.trim()).sort().reverse();
+    const date = dates.find(day => day.slice(5) === today.slice(5)) || dates[0];
+    return date ? { date, text:entries[date].text.trim() } : null;
+  }
+
+  return { journalMemory, occasions, occasionKind, repeatsYearly, scheduleOccurrences, esc, trapFocus, preparedMove, stampCreate, stampUpdate, stampArchive, relativeAge, daysSince, todayLocal, localYmd, isoToLocalDay,
            aiVisible, setAiVisible, applyAiVisibility };
 })();
