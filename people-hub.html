@@ -255,6 +255,10 @@
     .ph-cap-row input[type=range] { flex: 1; accent-color: var(--accent); }
     .ph-cap-val { font-size: 12px; font-family: var(--font-mono); min-width: 36px; }
     .ph-check-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+    .birthday-badge { color:var(--text2); font-size:12px; margin:5px 0; }
+    .birthday-box { display:grid; gap:7px; padding:12px; background:var(--accent2-dim); border-radius:var(--r); font-size:13px; min-width:0; }
+    .birthday-box .select { max-width:100%; min-width:0; width:100%; }
+    .birthday-box #m-birthday-hint { font-size:12px; color:var(--text2); overflow-wrap:anywhere; }
     .ph-modal-footer { display: flex; gap: 8px; justify-content: flex-end; }
     .load-sources { margin-top:6px; font-size:11px; color:var(--text2); }
     .load-sources summary { cursor:pointer; }
@@ -335,6 +339,15 @@
           <label class="ph-form-label">Reports To</label>
           <select class="select" id="m-reports"></select>
         </div>
+      </div>
+      <div class="birthday-box">
+        <span>🎂 Birthday <small>· optional</small></span>
+        <div class="ph-form-row">
+          <select class="select" id="m-month" aria-label="Birthday month"><option value="">Month</option></select>
+          <select class="select" id="m-day" aria-label="Birthday day"></select>
+        </div>
+        <select class="select" id="m-birthday" aria-label="Link a birthday from Schedule"></select>
+        <div id="m-birthday-hint" role="status"></div>
       </div>
       <div class="ph-form-group">
         <label class="ph-form-label">
@@ -495,7 +508,117 @@
       if (el) el.textContent = n + ' member' + (n !== 1 ? 's' : '');
     }
 
+    // Schedule owns the date. People only attaches a member ID to that entry.
+    function birthdayRows() {
+      return (HubStorage.get('schedule-v1')?.items || []).filter(i => HubUtils.occasionKind(i) === 'birthday');
+    }
+    let birthdayByPerson = new Map();
+    function birthdayBadge(member) {
+      const row = birthdayByPerson.get(member.id);
+      if (!row) return '';
+      const date = new Date(row.start + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      return `<div class="birthday-badge">🎂 ${esc(date)}</div>`;
+    }
+    const birthMonth = document.getElementById('m-month');
+    const birthDay = document.getElementById('m-day');
+    const birthLink = document.getElementById('m-birthday');
+    const birthHint = document.getElementById('m-birthday-hint');
+    for (let i = 0; i < 12; i++) {
+      birthMonth.add(new Option(new Date(2000, i, 1).toLocaleDateString('en', { month: 'long' }), String(i + 1).padStart(2, '0')));
+    }
+    function setBirthdayDate(date) {
+      birthMonth.value = date?.slice(5, 7) || '';
+      const day = date?.slice(8, 10) || '';
+      birthDay.replaceChildren(new Option('Day', ''));
+      const count = new Date(2000, Number(birthMonth.value) || 1, 0).getDate();
+      for (let i = 1; i <= count; i++) birthDay.add(new Option(i, String(i).padStart(2, '0')));
+      birthDay.value = Number(day) <= count ? day : '';
+    }
+    birthMonth.onchange = () => setBirthdayDate('2000-' + birthMonth.value + '-' + birthDay.value);
+    birthLink.onchange = () => {
+      const row = birthdayRows().find(i => i.id === birthLink.value);
+      setBirthdayDate(row?.start);
+      birthHint.textContent = row ? 'Changes here also update Schedule.' : 'No birth year needed.';
+    };
+    function prepareBirthday(member) {
+      const rows = birthdayRows();
+      const linked = member && rows.find(i => i.personId === member.id);
+      birthLink.dataset.original = linked?.id || '';
+      birthLink.replaceChildren(new Option(linked ? 'Unlink and keep in Schedule' : 'Choose from Schedule…', ''));
+      for (const row of rows) {
+        if (!row.personId || row === linked) birthLink.add(new Option(row.title + ' · ' + row.start.slice(5), row.id));
+      }
+      birthLink.value = linked?.id || '';
+      birthLink.onchange();
+      const match = !linked && member && rows.find(row => {
+        if (row.personId) return false;
+        const name = row.title.replace(/^🎂\s*/, '').replace(/\s+birthday$/i, '').trim().toLowerCase();
+        return name === member.name.trim().toLowerCase() || (member.isMe && name === 'my');
+      });
+      if (match) {
+        const use = document.createElement('button');
+        use.type = 'button';
+        use.className = 'btn btn-ghost';
+        use.textContent = 'Link ' + match.title + ' · ' + match.start.slice(5);
+        use.onclick = () => { birthLink.value = match.id; birthLink.onchange(); };
+        birthHint.replaceChildren(use);
+      }
+    }
+    function birthdayChange(id, name) {
+      const calendar = HubStorage.get('schedule-v1') || { items: [], settings: {}, dayTags: {} };
+      const rows = calendar.items.filter(i => HubUtils.occasionKind(i) === 'birthday');
+      const old = rows.find(i => i.personId === id);
+      if ((old?.id || '') !== birthLink.dataset.original) {
+        showToast('The birthday link changed. Reopen this person.');
+        return false;
+      }
+      let row = rows.find(i => i.id === birthLink.value);
+      const month = birthMonth.value, day = birthDay.value;
+      if (birthLink.value && (!row || (row.personId && row.personId !== id))) {
+        showToast('This birthday changed. Reopen the person and try again.');
+        return false;
+      }
+      if ((month || day || row) && (!month || !day)) {
+        showToast('Choose both month and day, or unlink the birthday.');
+        return false;
+      }
+      if (!month && !old) return null;
+      if (old && old !== row) delete old.personId;
+      if (month) {
+        const md = month + '-' + day;
+        if (!row) {
+          const same = rows.find(i => {
+            const label = i.title.replace(/^🎂\s*/, '').replace(/\s+birthday$/i, '').trim().toLowerCase();
+            return !i.personId && i.start.slice(5) === md && (label === name.toLowerCase() ||
+              (document.getElementById('m-isme').checked && label === 'my'));
+          });
+          if (same) {
+            birthLink.value = same.id;
+            birthLink.onchange();
+            birthHint.textContent = 'Found this birthday in Schedule. Save again to link it.';
+            return false;
+          }
+          row = { id: 'si-' + crypto.randomUUID(), type: 'observance', kind: 'birthday', repeat: 'yearly',
+            title: name + ' Birthday', color: HubUtils.occasions.birthday.color, done: false, createdAt: new Date().toISOString() };
+          calendar.items.push(row);
+        }
+        const previous = getMembers().find(m => m.id === id);
+        const rename = row === old && previous && previous.name !== name && row.title === previous.name + ' Birthday';
+        if (rename) row.title = name + ' Birthday';
+        if (!rename && row === old && row.start.slice(5) === md) return null;
+        if (row.start?.slice(5) !== md) {
+          let year = row.start ? Number(row.start.slice(0, 4)) : new Date().getFullYear();
+          if (md === '02-29') while (new Date(year, 1, 29).getMonth() !== 1) year--;
+          row.start = row.end = year + '-' + md;
+        }
+        row.personId = id;
+        row.updatedAt = new Date().toISOString();
+      }
+      return calendar;
+    }
+
     function renderOrgTree() {
+      birthdayByPerson = new Map(birthdayRows().filter(i => i.personId).map(i => [i.personId, i]));
       const members = getMembers();
       const el = document.getElementById('org-content');
       updateMemberCount(members.length);
@@ -556,6 +679,7 @@
           </div>
         </div>
         <div class="org-role">${esc(m.role || '')}${dept}</div>
+        ${birthdayBadge(m)}
         ${open > 0 ? `<div class="load-row">
           <div class="load-track"><div class="load-fill ${loadCls(load)}" style="width:${load}%"></div></div>
           <span class="load-pct">${load}%</span>
@@ -582,6 +706,7 @@
           </div>
         </div>
         <div class="org-role" style="font-size:10px">${esc(m.role || '')}</div>
+        ${birthdayBadge(m)}
         <div class="load-row">
           <div class="load-track"><div class="load-fill ${loadCls(load)}" style="width:${load}%"></div></div>
           <span class="load-pct">${load}%</span>
@@ -845,6 +970,7 @@
       document.getElementById('m-isme').checked = m ? !!m.isMe : false;
       document.getElementById('m-confidence').value = m ? (m.confidence || 'confirmed') : 'confirmed';
 
+      prepareBirthday(m);
       const cap = m ? (m.capacity || 100) : 100;
       document.getElementById('m-capacity').value = cap;
       document.getElementById('m-cap-disp').textContent = cap + '%';
@@ -870,7 +996,10 @@
       const isMe = document.getElementById('m-isme').checked;
       const data = getData();
 
+      const calendar = birthdayChange(id, name);
+      if (calendar === false) return;
       const member = {
+        ...data.members.find(m => m.id === id),
         id,
         name,
         role: document.getElementById('m-role').value.trim(),
@@ -890,6 +1019,7 @@
       else data.members.push(member);
 
       saveData(data);
+      if (calendar) HubStorage.set('schedule-v1', calendar);
       closeMemberModal();
       showToast(idx >= 0 ? 'Member updated' : 'Member added');
       renderAll();
@@ -898,6 +1028,12 @@
     function deleteMember(id) {
       if (!confirm('Remove this member from People?')) return;
       const data = getData();
+      const calendar = HubStorage.get('schedule-v1');
+      const linked = calendar?.items?.find(i => i.personId === id && HubUtils.occasionKind(i) === 'birthday');
+      if (linked) {
+        delete linked.personId;
+        HubStorage.set('schedule-v1', calendar);
+      }
       // Clear dangling reportsTo refs
       data.members.forEach(m => { if (m.reportsTo === id) m.reportsTo = null; });
       data.members = data.members.filter(m => m.id !== id);
@@ -968,6 +1104,7 @@
     });
 
     HubStorage.subscribe(STORAGE_KEY, renderAll);
+    HubStorage.subscribe('schedule-v1', renderAll);
     HubStorage.subscribe('project-hub-v1', () => { syncFromProjectHub(); renderAll(); });
 
     // ── Init ─────────────────────────────────────────────────────────────────────

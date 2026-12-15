@@ -282,6 +282,24 @@
       letter-spacing: -0.3px;
     }
 
+    #home-week {
+      margin: 0 0 16px; padding: 8px 12px;
+      background: linear-gradient(100deg, var(--accent2-dim), transparent);
+      border-radius: var(--r); font-size: 14px;
+    }
+    #home-week button, #home-week summary {
+      cursor: pointer; padding: 6px 4px; color: var(--text);
+      background: transparent; font: inherit; border: 0; text-align: left;
+    }
+    #home-week button { display: flex; align-items: baseline; gap: 12px; max-width: 100%; overflow-wrap: anywhere; }
+    #home-week time { flex: 0 0 100px; color: var(--text2); font-size: 12px; }
+    #home-week .week-applications, #home-week summary { font-size: 13px; color: var(--text2); }
+    #home-week button:hover, #home-week summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+    @media (max-width: 520px) {
+      #home-week button { gap: 6px; }
+      #home-week time { flex-basis: 78px; }
+    }
+
     .home-sub {
       font-size: 13px;
       color: var(--text3);

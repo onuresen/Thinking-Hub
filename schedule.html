@@ -96,19 +96,41 @@
         <div class="sch-source-badge">Imported from Projects — edit the source there to update the origin.</div>
       </div>
       <div class="sch-field">
-        <label class="sch-label">Title</label>
+        <label class="sch-label" for="f-title">Title</label>
         <input class="sch-input" id="f-title" type="text" placeholder="Item title…" />
       </div>
       <div class="sch-field">
-        <label class="sch-label">Layer</label>
+        <label class="sch-label" for="f-type">What kind of day?</label>
         <select class="sch-select" id="f-type">
           <option value="commitment">Commitment</option>
           <option value="personal">Personal plan</option>
-          <option value="observance">Observance</option>
+          <optgroup label="Days to remember">
+            <option value="birthday">🎂 Birthday</option>
+            <option value="anniversary">🎁 Anniversary</option>
+            <option value="memorial">🤍 Memorial</option>
+            <option value="religious">🌙 Religious day</option>
+            <option value="holiday">🎌 Holiday</option>
+            <option value="family">🏡 Family occasion</option>
+            <option value="special">🌷 Special day</option>
+            <option value="observance">Other observance</option>
+          </optgroup>
           <option value="goal">Goal line</option>
           <option value="focus">Focus window</option>
         </select>
+        <div id="birthday-person" hidden>
+          <label for="f-person">Link to People · optional</label>
+          <select class="sch-select" id="f-person"></select>
+        </div>
+        <label id="yearly-row" hidden><input type="checkbox" id="f-yearly"> Every year</label>
         <div class="sch-field-hint" id="f-type-hint"></div>
+        <details class="sch-optional" id="religious-list" hidden>
+          <summary>Add several religious dates</summary>
+          <label for="dates-text">Paste one date and name per line. For several days, include the end date too.</label>
+          <textarea class="sch-textarea" id="dates-text" placeholder="YYYY-MM-DD Name&#10;YYYY-MM-DD YYYY-MM-DD Name"></textarea>
+          <button type="button" class="btn" onclick="previewReligiousDates()">Preview</button>
+          <div id="dates-preview" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere"></div>
+          <button type="button" class="btn btn-primary" id="dates-add" hidden></button>
+        </details>
       </div>
       <div class="sch-date-row">
         <div class="sch-field">
@@ -365,9 +387,10 @@
     // Schedule's own items. Hides old copies made by the Meetings tool's retired
     // "→ Schedule" button while that meeting still exists: Schedule already
     // draws every meeting, so the copy showed twice.
-    function filteredItems() {
+    function filteredItems(from, through) {
       const copies = meetingCopyIds();
-      return state.items.filter(it => !copies.has(it.id) && ui.visibleLayers.has(itemLayer(it)));
+      const visible = state.items.filter(it => !copies.has(it.id) && ui.visibleLayers.has(itemLayer(it)));
+      return HubUtils.scheduleOccurrences(visible, from, through);
     }
 
     // Old Task / Milestone / Event records stay valid and appear as commitments.
@@ -388,9 +411,68 @@
       saveState(); renderLayerToggle(); render();
     }
 
+    function drawerKind() {
+      const choice = document.getElementById('f-type').value;
+      return Object.hasOwn(HubUtils.occasions, choice) ? choice : '';
+    }
     function updateTypeHint() {
-      const type = document.getElementById('f-type').value;
-      document.getElementById('f-type-hint').textContent = (LAYERS[type] || LAYERS.commitment).hint;
+      const kind = drawerKind();
+      const type = kind ? 'observance' : document.getElementById('f-type').value;
+      const religious = kind === 'religious';
+      document.getElementById('birthday-person').hidden = kind !== 'birthday';
+      const repeat = document.getElementById('f-yearly');
+      document.getElementById('yearly-row').hidden = type !== 'observance' || religious;
+      document.getElementById('religious-list').hidden = !religious || !!ui.drawerItemId;
+      if (!religious) document.getElementById('religious-list').open = false;
+      document.querySelector('.sch-done-row').style.display = type === 'observance' ? 'none' : '';
+      document.getElementById('f-title').placeholder = kind === 'birthday' ? 'Whose birthday?' : 'Give it a name';
+      const source = state.items.find(i => i.id === ui.drawerItemId);
+      const series = source && HubUtils.repeatsYearly(source);
+      document.getElementById('drawer-delete-btn').textContent = series ? 'Delete series' : 'Delete';
+      document.getElementById('f-type-hint').textContent = [
+        religious ? 'Dates can move each year. Only these dates will appear.' :
+        type === 'observance' && repeat.checked ? document.getElementById('f-start').value.endsWith('-02-29') ? 'In shorter years this appears on Feb 28.' : 'Repeats from the start year.' : LAYERS[type].hint,
+        series ? 'Changes apply to every year.' : ''
+      ].join(' ');
+    }
+
+    // Paste a reviewed list locally. Preview is invalidated on every edit.
+    function previewReligiousDates() {
+      const output = document.getElementById('dates-preview');
+      const add = document.getElementById('dates-add');
+      add.hidden = true;
+      const rows = [];
+      const seen = new Set();
+      const key = item => item.start + '|' + item.title.replace(/^🌙\s*/, '').trim().toLowerCase();
+      state.items.filter(i => HubUtils.occasionKind(i) === 'religious').forEach(i => seen.add(key(i)));
+      const valid = date => Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date;
+      const lines = document.getElementById('dates-text').value.split('\n');
+      let skipped = 0;
+      for (const [index, line] of lines.entries()) {
+        if (!line.trim()) continue;
+        const parts = line.trim().match(/^(\d{4}-\d\d-\d\d)(?:\s+(\d{4}-\d\d-\d\d))?\s+(.+)$/);
+        if (!parts || !valid(parts[1]) || (parts[2] && (!valid(parts[2]) || parts[2] < parts[1]))) {
+          output.textContent = 'Check the dates on line ' + (index + 1);
+          return;
+        }
+        const row = { start: parts[1], end: parts[2] || parts[1], title: parts[3], type: 'observance',
+          kind: 'religious', repeat: 'none', done: false, color: HubUtils.occasions.religious.color };
+        if (seen.has(key(row))) { skipped++; continue; }
+        seen.add(key(row));
+        rows.push(row);
+      }
+      output.textContent = rows.map(r => r.start + (r.end === r.start ? '' : ' – ' + r.end) + ' · ' + r.title).join('\n')
+        + (skipped ? '\nAlready listed: ' + skipped : '') || 'Paste dates first.';
+      if (!rows.length) return;
+      add.hidden = false;
+      add.textContent = 'Add ' + rows.length + (rows.length === 1 ? ' date' : ' dates');
+      add.onclick = () => {
+        rows.forEach(r => state.items.push({ ...HubUtils.stampCreate({}), ...r, id: uid() }));
+        saveState();
+        closeDrawer();
+        render();
+        showToast('Dates added');
+      };
     }
 
     function meetingCopyIds() {
@@ -483,7 +565,6 @@
     function renderCalMonth() {
       const { calYear: year, calMonth: month } = ui;
       document.getElementById('cal-title').textContent = fmtMonth(year, month);
-      const items = filteredItems();
       const meetingsByDate = getMeetingsByDate();
       const colors = projectColors();
 
@@ -500,6 +581,7 @@
 
       const gridEnd = new Date(lastDay);
       gridEnd.setDate(gridEnd.getDate() + daysForward);
+      const items = filteredItems(dateToIso(gridStart), dateToIso(gridEnd));
 
       const days = [];
       const cur = new Date(gridStart);
@@ -638,7 +720,7 @@ ${calendarTagButton(iso, tagDef)}
       const colors = projectColors();
       const days = [];
       for (let i = 0; i < 7; i++) days.push(addDays(weekStart, i));
-      const items = filteredItems();
+      const items = filteredItems(days[0], days[6]);
       const meetingsByDate = getMeetingsByDate();
 
       const d0 = isoToDate(days[0]);
@@ -924,6 +1006,7 @@ ${calendarTagButton(iso, tagDef)}
     function moveItem(id, newIso, newStartTime, newEndTime) {
       const it = state.items.find(x => x.id === id);
       if (!it) return;
+      if (HubUtils.repeatsYearly(it)) return showToast('Open the date to change the whole series.');
       it.start = newIso;
       it.end = newIso;
       it.startTime = newStartTime;
@@ -935,6 +1018,7 @@ ${calendarTagButton(iso, tagDef)}
     function resizeItem(id, newEndTime) {
       const it = state.items.find(x => x.id === id);
       if (!it) return;
+      if (HubUtils.repeatsYearly(it)) return showToast('Open the date to change the whole series.');
       it.endTime = newEndTime;
       saveState();
     }
@@ -1033,11 +1117,11 @@ ${calendarTagButton(iso, tagDef)}
 
     // Schedule's own items by project id. Copies of Projects tasks are skipped
     // when their task is still there: the task row already shows it.
-    function ownItemsByProject(projects) {
+    function ownItemsByProject(projects, cfg) {
       const known = new Set();
       projects.forEach(p => { (p.tasks || []).forEach(t => known.add(t.id)); (p.milestones || []).forEach(ms => known.add(ms.id)); });
       const out = {};
-      filteredItems().forEach(it => {
+      filteredItems(cfg.startIso, addDays(cfg.endIso, -1)).forEach(it => {
         if (it.sourceTool === 'project-hub' && known.has(it.sourceId)) return;
         (out[it.projectId || ''] = out[it.projectId || ''] || []).push(it);
       });
@@ -1062,7 +1146,7 @@ ${calendarTagButton(iso, tagDef)}
       let projects = [];
       try { projects = (JSON.parse(localStorage.getItem('project-hub-v1') || '{}').projects || []); } catch {}
       const meetings = ui.visibleLayers.has('commitment') ? meetingsByProject() : {};
-      const own = ownItemsByProject(projects);
+      const own = ownItemsByProject(projects, cfg);
       const groups = projects.filter(p => p.status !== 'done').map(p => ({ proj: p, id: p.id, name: p.name, color: p.color || 'var(--text3)' }));
       if ((meetings[''] || []).length || (own[''] || []).length) groups.push({ proj: null, id: '', name: 'No project', color: 'var(--text3)' });
 
@@ -1233,6 +1317,17 @@ ${calendarTagButton(iso, tagDef)}
     // ═══════════════════════════════════════════════════════════════
     // Selection
     // ═══════════════════════════════════════════════════════════════
+    window.addEventListener('message', e => {
+      if (e.source !== parent || e.origin !== location.origin || e.data?.type !== 'hub-highlight' || !e.data.fromWeek) return;
+      const { itemId, occurrenceDate } = e.data;
+      if (!state.items.some(i => i.id === itemId) || !/^\d{4}-\d{2}-\d{2}$/.test(occurrenceDate)) return;
+      const date = isoToDate(occurrenceDate);
+      ui.calYear = date.getFullYear();
+      ui.calMonth = date.getMonth();
+      switchView('calendar');
+      selectAndEdit(itemId);
+    });
+
     function selectAndEdit(id) {
       ui.selectedId = id;
       openDrawer(id);
@@ -1309,8 +1404,22 @@ ${calendarTagButton(iso, tagDef)}
 
       const defaultDate = prefillDate || TODAY;
       document.getElementById('f-title').value = item ? (item.title || '') : '';
-      document.getElementById('f-type').value = item ? itemLayer(item) : 'commitment';
+      const kind = HubUtils.occasionKind(item);
+      const people = document.getElementById('f-person');
+      people.replaceChildren(new Option('No link', ''));
+      const linked = new Set(state.items.filter(i => i !== item && HubUtils.occasionKind(i) === 'birthday').map(i => i.personId));
+      for (const m of HubStorage.get('people-hub-v1')?.members || []) {
+        if (!linked.has(m.id)) people.add(new Option(m.name, m.id));
+      }
+      people.value = item?.personId || '';
+      document.getElementById('f-type').value = kind || (item ? itemLayer(item) : 'commitment');
+      document.getElementById('f-yearly').checked = !!item && HubUtils.repeatsYearly(item);
+      document.getElementById('religious-list').open = false;
+      document.getElementById('dates-text').value = '';
+      document.getElementById('dates-preview').textContent = '';
+      document.getElementById('dates-add').hidden = true;
       document.getElementById('f-start').value = item ? (item.start || defaultDate) : defaultDate;
+      document.getElementById('f-start').dataset.previous = document.getElementById('f-start').value;
       document.getElementById('f-end').value = item ? (item.end || defaultDate) : defaultDate;
       document.getElementById('f-start-time').value = item ? (item.startTime || '') : (prefillTime || '');
       document.getElementById('f-end-time').value = item ? (item.endTime || '') : '';
@@ -1320,7 +1429,7 @@ ${calendarTagButton(iso, tagDef)}
       document.getElementById('f-optional').open = !!(item && (item.startTime || item.projectId || item.notes || item.done));
       updateTypeHint();
 
-      _drawerColor = item ? (item.color || PALETTE[2]) : PALETTE[2];
+      _drawerColor = kind && item.kind == null && item.color === PALETTE[2] ? HubUtils.occasions[kind].color : item?.color || PALETTE[2];
       buildSwatches(_drawerColor);
 
       document.getElementById('sch-drawer').classList.add('open');
@@ -1333,7 +1442,9 @@ ${calendarTagButton(iso, tagDef)}
     }
 
     function saveDrawer() {
-      const title = document.getElementById('f-title').value.trim();
+      const personId = drawerKind() === 'birthday' ? document.getElementById('f-person').value : '';
+      const person = personId && (HubStorage.get('people-hub-v1')?.members || []).find(m => m.id === personId);
+      const title = document.getElementById('f-title').value.trim() || (person ? person.name + ' Birthday' : '');
       if (!title) { showToast('Please enter a title.'); return; }
 
       const start = document.getElementById('f-start').value || TODAY;
@@ -1344,9 +1455,11 @@ ${calendarTagButton(iso, tagDef)}
       let endTime = document.getElementById('f-end-time').value;
       if (startTime && (!endTime || endTime <= startTime)) endTime = addMinutesToTime(startTime, 30);
 
+      const kind = drawerKind();
+      const type = kind ? 'observance' : document.getElementById('f-type').value;
+      const yearly = type === 'observance' && kind !== 'religious' && document.getElementById('f-yearly').checked;
       const patch = {
-        title,
-        type: document.getElementById('f-type').value,
+        title, type, kind, repeat: yearly ? 'yearly' : 'none',
         start, end,
         startTime: startTime || null,
         endTime: startTime ? endTime : null,
@@ -1358,9 +1471,10 @@ ${calendarTagButton(iso, tagDef)}
           return proj ? proj.name : null;
         })(),
         notes: document.getElementById('f-notes').value.trim(),
-        done: document.getElementById('f-done').checked,
+        done: type !== 'observance' && document.getElementById('f-done').checked,
       };
 
+      if (personId || state.items.some(i => i.id === ui.drawerItemId && i.personId)) patch.personId = personId || null;
       if (ui.drawerItemId) {
         const idx = state.items.findIndex(it => it.id === ui.drawerItemId);
         if (idx >= 0) Object.assign(state.items[idx], patch);
@@ -1371,15 +1485,17 @@ ${calendarTagButton(iso, tagDef)}
         });
       }
 
+      const editing = !!ui.drawerItemId;
       saveState();
       closeDrawer();
       render();
-      showToast(ui.drawerItemId ? 'Item updated.' : 'Item added.');
+      showToast(editing ? 'Item updated.' : 'Item added.');
     }
 
     function deleteCurrentItem() {
       const id = ui.drawerItemId;
-      if (!id || !confirm('Delete this item?')) return;
+      const item = state.items.find(i => i.id === id);
+      if (!item || !confirm(HubUtils.repeatsYearly(item) ? 'Delete this date for every year?' : 'Delete this item?')) return;
       state.items = state.items.filter(it => it.id !== id);
       if (ui.selectedId === id) ui.selectedId = null;
       saveState();
@@ -1558,6 +1674,7 @@ ${calendarTagButton(iso, tagDef)}
     // ═══════════════════════════════════════════════════════════════
     // Init
     // ═══════════════════════════════════════════════════════════════
+    document.documentElement.classList.toggle('in-shell', window.parent !== window);
     state = loadState();
     try {
       _populateProjectSelect();
@@ -1569,7 +1686,32 @@ ${calendarTagButton(iso, tagDef)}
     } catch { }
     const savedLayers = state.settings && state.settings.visibleLayers;
     if (Array.isArray(savedLayers)) ui.visibleLayers = new Set(savedLayers.filter(x => LAYERS[x]));
-    document.getElementById('f-type').addEventListener('change', updateTypeHint);
+    document.getElementById('f-type').addEventListener('change', () => {
+      const style = HubUtils.occasions[drawerKind()];
+      document.getElementById('f-yearly').checked = !!style?.yearly;
+      const title = document.getElementById('f-title');
+      const oldIcon = HubUtils.occasions[HubUtils.occasionKind(state.items.find(i => i.id === ui.drawerItemId))]?.icon;
+      if (oldIcon && title.value.startsWith(oldIcon)) title.value = title.value.slice(oldIcon.length).trimStart();
+      if (style) pickColor(style.color);
+      if (style && !ui.drawerItemId && !document.getElementById('f-optional').open) {
+        document.getElementById('f-start-time').value = '';
+        document.getElementById('f-end-time').value = '';
+      }
+      updateTypeHint();
+    });
+    document.getElementById('f-yearly').onchange = updateTypeHint;
+    document.getElementById('dates-text').oninput = () => {
+      document.getElementById('dates-add').hidden = true;
+      document.getElementById('dates-preview').textContent = '';
+    };
+    const startField = document.getElementById('f-start');
+    startField.onfocus = () => { startField.dataset.previous = startField.value; };
+    startField.onchange = () => {
+      const end = document.getElementById('f-end');
+      if (end.value === startField.dataset.previous || end.value < startField.value) end.value = startField.value;
+      startField.dataset.previous = startField.value;
+      updateTypeHint();
+    };
     renderLayerToggle();
     // Initialize view state (sets view-hidden classes + filter section visibility) then render
     switchView(ui.activeView);

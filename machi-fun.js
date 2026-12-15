@@ -162,9 +162,10 @@ const MachiFun = (() => {
       .filter((p) => p.status === 'done' && p.updatedAt && new Date(p.updatedAt).getTime() >= cutoff)
       .map((p) => `Project completed · ${p.name || 'Project'}`);
     const today = HubUtils.todayLocal();
-    arr((HubStorage.get('schedule-v1') || {}).items)
-      .filter((item) => item && item.type === 'observance' && item.start <= today && (item.end || item.start) >= today)
-      .forEach((item) => festival.push(`Observance · ${item.title || 'A meaningful day'}`));
+    const days = HubUtils.scheduleOccurrences(arr((HubStorage.get('schedule-v1') || {}).items), today, today)
+      .filter(item => item.type === 'observance' && item.kind !== 'memorial' && item.start <= today && (item.end || item.start) >= today);
+    days.forEach(item => festival.push(`Observance · ${item.title || 'A meaningful day'}`));
+    const occasion = ['birthday', 'anniversary', 'religious'].find(kind => days.some(item => item.kind === kind));
     const todayEntry = (((HubStorage.get('log-hub-v1') || {}).entries || {})[today] || {});
     const rituals = todayEntry.rituals || {};
     if (rituals.lanternAt) festival.push('Tiny ritual · lantern lighting');
@@ -174,7 +175,7 @@ const MachiFun = (() => {
       .filter((r) => r && r.status === 'mitigating' && r.owner).length;
     return {
       projects: { total: projects.length, open: projects.filter((p) => p.status !== 'done').length },
-      responders, festival,
+      responders, festival, occasion,
       tags: arr((HubStorage.get('hub-tags-v1') || {}).tags).length,
     };
   }
@@ -600,6 +601,32 @@ const MachiFun = (() => {
     spring: ['#ff9fc4', '#ffc4dc'], summer: ['#3f8a4f', '#5bd67a'],
     autumn: ['#e0803a', '#ffb84d'], winter: ['#c9d3de', '#f4f8fc'],
   };
+  // The same little sign hangs above the stalls in both town views.
+  const festivalSeasons = {
+    spring: { name: 'Cherry blossom', ink: '#eb6c9a', light: '#ffc6dd', sign: ['..oo..','o.oo.o','oo**oo','.o**o.','.o..o.'] },
+    summer: { name: 'Summer lantern', ink: '#ed5149', light: '#ffc966', sign: ['.####.','.oooo.','oo**oo','oo**oo','.oooo.','.####.'] },
+    autumn: { name: 'Maple leaf', ink: '#d85632', light: '#ffa52e', sign: ['..oo..','o.oo.o','oooooo','.o**o.','..##..'] },
+    winter: { name: 'Snow crystal', ink: '#537acf', light: '#a5e6ff', sign: ['o.oo.o','.oooo.','oo**oo','.oooo.','o.oo.o'] },
+  };
+  const occasionSigns = {
+    birthday: { name: 'Birthday cake', sign: ['..*.*..','..o.o..','.*****.','.o#o#o.','.*****.','#######'] },
+    anniversary: { name: 'Anniversary heart', sign: ['.oo.oo.','o*ooooo','ooooooo','.ooooo.','..ooo..','...o...'] },
+    religious: { name: 'Lantern', sign: ['.####.','.o**o.','o****o','.o**o.','.####.','..**..'] },
+  };
+  function festivalArt(season, occasion) {
+    const palette = festivalSeasons[season] || festivalSeasons.spring;
+    return { ...palette, ...occasionSigns[occasion] };
+  }
+  function drawFestivalSign(ctx, x, y, art) {
+    const ink = { '#': '#593943', o: art.light, '*': '#fff4ca' };
+    const left = x - Math.floor(art.sign[0].length / 2);
+    art.sign.forEach((row, dy) => {
+      for (let i = 0; i < row.length; i++) {
+        if (ink[row[i]]) px(ctx, ink[row[i]], left + i, y + dy + 1 - art.sign.length);
+      }
+    });
+  }
+
   let seasonOf = () => 'summer';
   const placeSmoke = [];
   const SHORT_PLACES = new Set(['market', 'festival', 'koban', 'stadium', 'ferris', 'shrine', 'home', 'school', 'clocktower', 'dovecote']);
@@ -629,7 +656,7 @@ const MachiFun = (() => {
     }
     if (data.festival.length) {
       out.push({ id: 'fun-festival', name: 'Festival', kind: 'building', district: 'Civic', tier: 3,
-        activity: 1, hostDrawn: true, meta: { lens: 'fun-festival', look: 'festival' } });
+        activity: 1, hostDrawn: true, meta: { lens: 'fun-festival', look: 'festival', occasion: data.occasion } });
     }
     return out;
   }
@@ -928,18 +955,20 @@ const MachiFun = (() => {
       px(ctx, '#e8d5c0', ox + 1, b.baseline - 3 - (Math.floor(api.time * 2) % 2), 1, 1);
     },
     festival(ctx, api, b) {
+      const art = festivalArt(seasonOf(), b.entity.meta.occasion);
       const n = Math.max(1, Math.min(3, Math.floor((b.w + 1) / 5)));
       for (let i = 0; i < n; i++) {
-        const tx = b.x + i * 5, c = PAINT[(i * 2 + 1) % PAINT.length];
+        const tx = b.x + i * 5, c = i % 2 ? art.light : art.ink;
         for (let r = 0; r < 3; r++) px(ctx, r % 2 ? '#ffffff' : c, tx + 2 - r, b.baseline - 7 + r, 1 + r * 2, 1);
         px(ctx, c, tx, b.baseline - 4, 5, 4);
         px(ctx, '#2a2f3a', tx + 2, b.baseline - 2, 1, 2);
       }
       const night = api.dayness < 0.45;
       for (let lx = b.x - 1; lx < b.x + b.w + 1; lx += 2) {
-        px(ctx, (lx / 2) % 2 ? '#ffffff' : '#e34d4d', lx, b.baseline - 9 + ((lx / 2) % 2), 1, 1);
+        px(ctx, (lx / 2) % 2 ? '#ffffff' : art.light, lx, b.baseline - 9 + ((lx / 2) % 2), 1, 1);
         if (night) px(ctx, 'rgba(255,120,90,0.2)', lx - 1, b.baseline - 10, 3, 3);
       }
+      drawFestivalSign(ctx, b.x + Math.floor(b.w / 2), b.baseline - 10, art);
     },
   };
 
@@ -1400,7 +1429,7 @@ const MachiFun = (() => {
         note: 'The ambulances drive out from here.', link: ['risk-hub.html', 'Open Risks →'] };
     }
     if (m.lens === 'fun-festival') {
-      return { title: '🎪 Machi festival', status: 'A temporary celebration drawn from today',
+      return { title: '🎪 Machi festival', status: festivalArt(seasonOf(), m.occasion).name + ' · Today in Machi',
         note: data.festival.join('\n'), link: ['schedule.html', 'Open Schedule →'] };
     }
     if (m.lens === 'fun-train') {
@@ -1447,7 +1476,7 @@ const MachiFun = (() => {
   function setMotion(on) { motion = Boolean(on); }
 
   return {
-    refresh, tweak, treeify, civicBuildings, setSeasonSource, treeNote, wantedBuildings, draw, drawIso, trainCars, sparkle, buildingNote, describe, setMotion, setToolNames,
+    refresh, tweak, treeify, civicBuildings, festivalArt, drawFestivalSign, setSeasonSource, treeNote, wantedBuildings, draw, drawIso, trainCars, sparkle, buildingNote, describe, setMotion, setToolNames,
     _debug: () => ({ data, pigeons: pigeons.size, vehicles: vehicles.size, vans: vans.length, pendingVans }),
   };
 })();

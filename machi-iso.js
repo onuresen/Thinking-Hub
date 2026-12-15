@@ -622,15 +622,17 @@ const MachiIso = (() => {
         return;
       }
       if (look === 'festival') {
+        const art = MachiFun.festivalArt(this._season, b.entity.meta.occasion);
         [[-4, -1], [3, -1], [0, 2]].forEach(([dx, dy], i) => {
-          const sx = cx + dx, sy = cy + dy, c = RAINBOW[(i * 2 + 1) % RAINBOW.length];
+          const sx = cx + dx, sy = cy + dy, c = i % 2 ? art.light : art.ink;
           this.#poly(ctx, c, [[sx, sy - 8], [sx - 3, sy], [sx, sy + 1]]);
           this.#poly(ctx, shade(toHex(c), -0.3), [[sx, sy - 8], [sx, sy + 1], [sx + 3, sy]]);
           ctx.fillStyle = '#2a2f3a'; ctx.fillRect(sx, sy - 2, 1, 2);
         });
+        MachiFun.drawFestivalSign(ctx, cx, cy - 12, art);
         for (let i = 0; i < 9; i++) {
           const lx = cx - 7 + i * 1.75, ly = cy - 11 + Math.abs(i - 4) * 0.5;
-          const col = i % 2 ? '#ffffff' : '#e34d4d';
+          const col = i % 2 ? '#ffffff' : art.light;
           if (night) lights.push([Math.round(lx), Math.round(ly), 1, 1, col]); else { ctx.fillStyle = col; ctx.fillRect(Math.round(lx), Math.round(ly), 1, 1); }
         }
       }

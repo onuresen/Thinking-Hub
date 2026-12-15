@@ -116,7 +116,8 @@
       <!-- Home dashboard -->
       <div id="home-dashboard" role="main">
         <h1 class="home-greeting" id="greeting">Good morning.</h1>
-        <div class="home-sub" style="margin-bottom:16px">What are we working on?</div>
+        <div class="home-sub" id="home-date" style="margin-bottom:12px"></div>
+        <section id="home-week" aria-label="Days to remember this week" hidden></section>
 
         <!-- P181: one place to write. Capture (sort later) or today's journal. -->
         <form class="home-write" id="home-write" autocomplete="off">
@@ -949,13 +950,14 @@
         const sc = JSON.parse(localStorage.getItem('schedule-v1') || '{}');
         const today = new Date(); today.setHours(0, 0, 0, 0);
         const weekEnd = new Date(today); weekEnd.setDate(weekEnd.getDate() + 7);
-        const upcoming = (sc.items || [])
-          .filter(it => { const d = new Date(it.start); return !it.done && d >= today && d <= weekEnd; })
+        const from = HubUtils.localYmd(today), through = HubUtils.localYmd(weekEnd);
+        const upcoming = HubUtils.scheduleOccurrences(sc.items || [], from, through)
+          .filter(it => !it.done && (it.end || it.start) >= from && it.start <= through)
           .sort((a, b) => a.start.localeCompare(b.start));
         if (upcoming.length) {
           const shown = upcoming.slice(0, 3);
           const rows = shown.map(it => {
-            const label = new Date(it.start).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            const label = new Date(it.start + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
             return `<div class="stat-item" data-tool="schedule" data-item-id="${_esc(it.id || '')}">
           <div class="stat-item-dot" style="background:${it.color || 'var(--text3)'}"></div>
           <div class="stat-item-text">${_esc(it.title)}</div>
@@ -2533,7 +2535,73 @@
       });
     })();
 
+    // A rolling week, including today. Only source records are ever opened.
+    function renderHomeWeek() {
+      const host = document.getElementById('home-week');
+      const now = new Date();
+      const offset = n => HubUtils.localYmd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + n));
+      const today = offset(0), tomorrow = offset(1), end = offset(6);
+      const subtitle = document.getElementById('home-date');
+      subtitle.textContent = now.toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric' });
+      host.replaceChildren();
+      const people = new Map((HubStorage.get('people-hub-v1')?.members || []).map(m => [m.id, m]));
+      const items = (HubStorage.get('schedule-v1')?.items || []).filter(i => i.type === 'observance' && !i.done);
+      const dates = HubUtils.scheduleOccurrences(items, today, end)
+        .filter(i => i.start && i.start <= end && (i.end || i.start) >= today)
+        .sort((a,b) => a.start.localeCompare(b.start));
+      const extra = document.createElement('details');
+      const summary = document.createElement('summary');
+      summary.textContent = '+' + (dates.length - 3) + ' more this week';
+      extra.append(summary);
+      dates.forEach((item, index) => {
+        const date = item.start < today ? today : item.start;
+        const when = date === today ? 'Today' : date === tomorrow ? 'Tomorrow' :
+          new Date(date + 'T12:00:00').toLocaleDateString('en-US', { weekday:'short', day:'numeric', month:'short' });
+        const row = document.createElement('button');
+        const label = document.createElement('span');
+        const time = document.createElement('time');
+        time.dateTime = date;
+        time.textContent = when;
+        const person = people.get(item.personId);
+        label.textContent = item.kind === 'birthday' && person
+          ? person.isMe ? (date === today ? '🎂 Happy birthday!' : '🎂 Your birthday') : '🎂 ' + person.name + '’s birthday'
+          : item.title;
+        row.append(time, label);
+        row.onclick = () => {
+          _pendingHighlight = { itemId: item.id, occurrenceDate: date, fromWeek: true };
+          openApp('schedule');
+        };
+        (index < 3 ? host : extra).append(row);
+      });
+      if (dates.length > 3) host.append(extra);
+
+      const pending = homeOpenTasks(HubStorage.get('project-hub-v1'))
+        .filter(t => !t.archivedAt && t._pStatus !== 'done' && (t.application || t._pName?.trim().toLowerCase() === 'applications')
+          && ['blocked', 'onhold'].includes(t.status));
+      if (pending.length) {
+        const back = pending.filter(t => /^(returned|差戻し)/i.test(t.blockedReason || '')).length;
+        const waiting = pending.length - back;
+        const button = document.createElement('button');
+        button.className = 'week-applications';
+        button.textContent = '✉  Applications · ' + [back && back + ' sent back', waiting && waiting + ' waiting'].filter(Boolean).join(' · ') + '  →';
+        button.onclick = () => {
+          _pendingHighlight = { view: 'applications' };
+          openApp('project-hub');
+        };
+        host.append(button);
+      }
+      host.hidden = !host.childElementCount;
+    }
+    for (const key of ['schedule-v1', 'people-hub-v1', 'project-hub-v1']) {
+      HubStorage.subscribe(key, () => { if (!activeAppId) renderHomeWeek(); });
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && !activeAppId) { setGreeting(); renderHomeWeek(); }
+    });
+
     function switchDashView(v) {
+      setGreeting();
+      renderHomeWeek();
       if (v !== 'today') v = 'overview'; // old saved 'exec' / 'analytics' land on Overview
       saveSession({ dashView: v });
       document.querySelectorAll('.dash-tab').forEach(t => t.classList.toggle('active', t.id === 'dash-tab-' + v));

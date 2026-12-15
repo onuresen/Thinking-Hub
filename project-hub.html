@@ -56,6 +56,9 @@
           <span class="nav-icon">✓</span> All Tasks
           <span class="nav-badge" id="badge-tasks">0</span>
         </div>
+        <div class="nav-item" onclick="setView('applications')">
+          <span class="nav-icon">✉</span> Applications
+        </div>
         <div class="nav-item" onclick="setView('milestones')">
           <span class="nav-icon">◎</span> Milestones
           <span class="nav-badge" id="badge-milestones">0</span>
@@ -856,11 +859,11 @@
       document.querySelectorAll('.nav-item').forEach(el => {
         el.classList.toggle('active', el.getAttribute('onclick')?.includes(`'${view}'`));
       });
-      const titles = { overview: 'Overview', constellation: 'Constellation', attention: 'Attention', groupings: 'Groupings', tasks: 'All Tasks', milestones: 'Milestones', goals: 'Goals', concepts: 'Concept Matrix' };
+      const titles = { overview: 'Overview', constellation: 'Constellation', attention: 'Attention', groupings: 'Groupings', tasks: 'All Tasks', applications: 'Applications', milestones: 'Milestones', goals: 'Goals', concepts: 'Concept Matrix' };
       document.getElementById('topbar-title').textContent = titles[view] || view;
       const btnLabels = { overview: '+ Task', tasks: '+ Task', milestones: '+ Milestone', goals: '+ Goal', matrix: '+ Item', concepts: '+ Concept' };
       document.getElementById('main-action-btn').textContent = btnLabels[view] || '+ Task';
-      document.getElementById('main-action-btn').style.display = ['groupings', 'attention', 'constellation'].includes(view) ? 'none' : '';
+      document.getElementById('main-action-btn').style.display = ['groupings', 'attention', 'constellation', 'applications'].includes(view) ? 'none' : '';
       document.getElementById('view-toggle').style.display = view === 'tasks' ? 'flex' : 'none';
       renderContent();
     }
@@ -1078,6 +1081,7 @@
         if (state.currentSubView === 'kanban') renderKanban(c);
         else renderAllTasks(c);
       }
+      else if (state.currentView === 'applications') renderApplications(c);
       else if (state.currentView === 'milestones') renderAllMilestones(c);
       else if (state.currentView === 'goals') renderAllGoals(c);
       else if (state.currentView === 'concepts') renderConceptMatrix(c);
@@ -1626,6 +1630,335 @@
       container.appendChild(wrap);
     }
 
+    // ─── APPLICATIONS ───────────────────────────────────────────────────────────
+    // Applications share their task's status and identity. Old "Route:" notes
+    // are suggestions only. Opening a card never migrates data or awards stamps.
+    const applicationRoutes = {
+      'Simple': ['Prepare', 'Submit', 'Get a reply'],
+      '稟議': ['Discuss first', 'Draft', 'Submit', 'Approval', 'File copy'],
+      'Expense': ['Receipt', 'Check details', 'Submit', 'Approval', 'Payment'],
+      'Software access': ['Check requirements', 'Request access', 'Approval', 'Try it']
+    };
+
+    function applicationInfo(task) {
+      if (Array.isArray(task.application?.steps)) return task.application;
+      const route = String(task.desc || '').match(/^Route:\s*([^\n]+?)(?:\.(?:\s|$)|$)/i);
+      const labels = route ? route[1].split(/\s*>\s*/).filter(Boolean) : applicationRoutes.Simple;
+      return { steps: labels.map(label => ({ label })), note: route ? task.desc.slice(route[0].length).trim() : '' };
+    }
+
+    function applicationTopic(title, route) {
+      if (route && route !== 'Simple') return route;
+      if (/\bnda\b|稟議|ringi|non.disclosure/i.test(title)) return '稟議';
+      if (/expense|concur|reimburs|精算/i.test(title)) return 'Expense';
+      if (/copilot|software|licen[cs]e|非標準|access request/i.test(title)) return 'Software access';
+      // Other applications only share suggestions when their titles match.
+      return title.trim().toLowerCase();
+    }
+
+    function applicationHistory(task, info) {
+      if (Array.isArray(info.history)) return info.history;
+      const history = [];
+      if (info.note) history.push({ action: 'Earlier note', text: info.note });
+      if (task.blockedReason) {
+        const back = /^(returned|差戻し)/i.test(task.blockedReason);
+        history.push({ action: back ? 'Sent back' : 'Earlier note',
+          text: task.blockedReason.replace(/^Returned[.:]\s*/i, ''), lesson: back });
+      }
+      return history;
+    }
+
+    function logApplication(task, info, action, text = '', lesson = false) {
+      info.history = applicationHistory(task, info);
+      info.history.push({ at: new Date().toISOString(), action, text, lesson });
+      task.application = info;
+    }
+
+    // Changes through the normal task editor, checkbox and Kanban also count.
+    function trackApplicationStatus(task, project, status, reason = '') {
+      if (!task.application && project?.name?.trim().toLowerCase() !== 'applications') return;
+      if (status === task.status && reason === (task.blockedReason || '')) return;
+      const info = applicationInfo(task);
+      const back = status === 'blocked' && /^(returned|差戻し)/i.test(reason);
+      logApplication(task, info, back ? 'Sent back' : taskStatusLabel(status), reason.replace(/^Returned[.:]\s*/i, ''), back);
+    }
+
+    // A seal is a view of the finished task, with no separate collection to sync.
+    function passportStamp(task) {
+      const designs = [
+        ['Fuji', '<path d="M11 42L26 20H34L49 42ZM21 28L26 31L30 27L34 31L39 28M14 46H46"/><circle cx="42" cy="18" r="4" fill="currentColor"/>'],
+        ['Blossom', Array.from({ length: 5 }, (_, i) => `<path transform="rotate(${i*72} 30 30)" d="M30 29Q15 17 27 11L30 15L33 11Q45 17 30 29Z"/>`).join('') + '<circle cx="30" cy="30" r="4" fill="currentColor"/>'],
+        ['Sail', '<path d="M29 12V35H14ZM33 19V35H45ZM12 39H48L42 45H18ZM17 49Q22 46 27 49T37 49T44 49"/>'],
+        ['Lantern', '<rect x="18" y="16" width="24" height="26" rx="10"/><path d="M24 12H36M24 46H36M30 46V51M19 24H41M19 34H41M27 17Q22 29 27 41M33 17Q38 29 33 41"/>']
+      ];
+      const hash = Array.from(String(task.id)).reduce((n, ch) => (31 * n + ch.codePointAt(0)) >>> 0, 0);
+      const [name, drawing] = designs[hash % designs.length];
+      const date = new Date(task.completedAt);
+      const when = task.completedAt && Number.isFinite(date.getTime())
+        ? date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Finished';
+      const stamp = document.createElement('button');
+      stamp.type = 'button';
+      stamp.className = 'passport-stamp';
+      stamp.style.setProperty('--tilt', (hash % 13 - 6) + 'deg');
+      stamp.innerHTML = `<svg viewBox="0 0 60 60" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="30" cy="30" r="28"/><circle cx="30" cy="30" r="25" stroke-width="1" stroke-dasharray="2 1"/>${drawing}</svg>
+        <small>${name} · ${HubUtils.esc(when)}</small><strong>${HubUtils.esc(task.title)}</strong>`;
+      return stamp;
+    }
+
+    function renderApplications(container) {
+      const esc = HubUtils.esc;
+      const home = state.projects.find(p => String(p.name || '').trim().toLowerCase() === 'applications');
+      const sources = state.projects.flatMap(project => project.tasks
+        .filter(t => t.application || project === home)
+        .map(task => ({ project, task })));
+      const rows = sources.filter(({ task }) => !task.archived && !task.archivedAt);
+      const open = rows.filter(row => !row.task.done);
+      const sheet = document.createElement('div');
+      sheet.className = 'rally';
+      container.append(sheet);
+      sheet.innerHTML = `
+        <form class="rally-create">
+          <input class="form-input" name="title" aria-label="Application name" placeholder="What are you applying for?" required>
+          <button class="btn btn-primary">+ Add</button>
+          <details><summary>Choose steps or project</summary>
+            <div class="rally-row">
+              <label>Starting steps<select class="form-input" name="route">${Object.keys(applicationRoutes).map(k => `<option>${k}</option>`).join('')}</select></label>
+              <label>Project<select class="form-input" name="project">
+                ${home ? '' : '<option value="">Applications (new project)</option>'}
+                ${state.projects.map(p => `<option value="${esc(p.id)}" ${p === home ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+              </select></label>
+            </div>
+          </details>
+          <div class="rally-tips" hidden></div>
+        </form>
+        <div class="rally-welcome"><span aria-hidden="true">✿</span><div><strong>Stamp rally</strong><br>Tap a step to stamp it. Tap again to undo.</div></div>
+        <div class="rally-list"></div>
+        <details class="rally-finished"><summary>Stamp passport · ${rows.length - open.length} finished</summary>
+          <div class="passport-page"></div></details>`;
+      const finished = sheet.querySelector('.rally-finished');
+      finished.hidden = rows.length === open.length;
+      const list = sheet.querySelector('.rally-list');
+      if (!open.length) list.textContent = rows.length ? 'All caught up. Enjoy the breathing room.' : 'Start with a name. You can change the steps along the way.';
+      const form = sheet.querySelector('form');
+      const tips = sheet.querySelector('.rally-tips');
+      function suggest() {
+        const title = form.elements.namedItem('title').value;
+        const topic = applicationTopic(title, form.elements.route.value);
+        const matches = [];
+        for (const { task } of sources) {
+          const info = applicationInfo(task);
+          if (!topic || applicationTopic(task.title, info.route) !== topic) continue;
+          for (const entry of applicationHistory(task, info)) {
+            if (entry.lesson && entry.text) matches.push({ ...entry, source: task.title });
+          }
+        }
+        matches.sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+        const seen = new Set();
+        const unique = matches.filter(m => !seen.has(m.text) && seen.add(m.text));
+        tips.hidden = !unique.length;
+        tips.innerHTML = '<strong>From last time</strong>' + unique.slice(0, 3).map(m =>
+          `<label><input type="checkbox" name="tip" value="${esc(m.text)}"> ${esc(m.text)} <small>· ${esc(m.source)}</small></label>`
+        ).join('') + '<small>Tick a reminder to add it as a first step.</small>';
+      }
+      let lastTopic = '';
+      function refreshSuggestions() {
+        const topic = applicationTopic(form.elements.namedItem('title').value, form.elements.route.value);
+        if (lastTopic !== topic) { lastTopic = topic; suggest(); }
+      }
+      form.elements.namedItem('title').oninput = refreshSuggestions;
+      form.elements.route.onchange = refreshSuggestions;
+
+      form.onsubmit = e => {
+        e.preventDefault();
+        const fields = new FormData(form);
+        const title = fields.get('title').trim();
+        if (!title) return form.elements.namedItem('title').focus();
+        let project = getProject(fields.get('project'));
+        const now = new Date().toISOString();
+        if (!project) {
+          project = { id: uid(), name: 'Applications', status: 'active', desc: '', color: '#f0a93e', members: [], goals: [], milestones: [], tasks: [], createdAt: now };
+          state.projects.push(project);
+        }
+        const route = fields.get('route');
+        const steps = [...new Set([...fields.getAll('tip'), ...applicationRoutes[route]])].map(label => ({ label }));
+        const history = [{ action: 'Started', at: now }];
+        project.tasks.unshift({ id: uid(), title, application: { steps, route, history }, status: 'todo', priority: 'medium',
+          done: false, due: '', milestoneId: '', assigneeId: '', blockedReason: '', completedAt: '', createdAt: now, updatedAt: now });
+        touchProject(project.id);
+        saveState();
+        renderContent();
+        showToast('Application added');
+      };
+
+      const passport = finished.querySelector('.passport-page');
+      const completed = rows.filter(r => r.task.done).sort((a, b) =>
+        (Date.parse(b.task.completedAt) || 0) - (Date.parse(a.task.completedAt) || 0));
+      for (const { project, task } of [...open, ...completed]) {
+        const info = applicationInfo(task);
+        const card = document.createElement('article');
+        card.className = 'rally-card';
+        (task.done ? finished : list).append(card);
+        if (task.done) {
+          const stamp = passportStamp(task);
+          card.hidden = !!passport.childElementCount;
+          stamp.setAttribute('aria-pressed', String(!card.hidden));
+          stamp.onclick = () => {
+            for (const button of passport.children) button.setAttribute('aria-pressed', String(button === stamp));
+            for (const entry of finished.querySelectorAll('article')) entry.hidden = entry !== card;
+            card.scrollIntoView({ block: 'nearest' });
+          };
+          passport.append(stamp);
+        }
+        function drawHistory() {
+          const entries = applicationHistory(task, info);
+          const log = card.querySelector('.rally-history');
+          const expanded = log.open;
+          log.hidden = !entries.length;
+          log.innerHTML = `<summary>History · ${entries.length}</summary>` + entries.map((entry, index) => {
+            const date = entry.at ? new Date(entry.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Before tracking';
+            return `<div class="rally-event"><small>${esc(date)}</small> <strong>${esc(entry.action)}</strong>
+              ${entry.text ? `<p>${esc(entry.text)}</p><button type="button" class="btn btn-ghost" data-lesson="${index}" aria-pressed="${!!entry.lesson}">${entry.lesson ? '✓ Remembered · Undo' : 'Remember for next time'}</button>` : ''}</div>`;
+          }).reverse().join('');
+          log.open = expanded;
+          log.querySelectorAll('[data-lesson]').forEach(b => b.onclick = () => {
+            const entry = entries[Number(b.dataset.lesson)];
+            entry.lesson = !entry.lesson;
+            info.history = entries;
+            save(entry.lesson ? 'Saved for similar requests' : 'Removed from suggestions');
+            drawHistory();
+            suggest();
+          });
+        }
+        function save(message) {
+          task.application = info;
+          task.updatedAt = new Date().toISOString();
+          touchProject(project.id);
+          saveState();
+          updateBadges();
+          if (message) showToast(message);
+        }
+        function draw() {
+          const waiting = task.status === 'blocked' || task.status === 'onhold';
+          const returned = waiting && /^(returned|差戻し)/i.test(task.blockedReason || '');
+          const status = task.done ? '✓ Finished' : returned ? 'Sent back' : waiting ? 'Waiting' : 'Your turn';
+          const note = returned ? task.blockedReason.replace(/^Returned[.:]\s*/i, '') : waiting ? task.blockedReason : info.note;
+          card.innerHTML = `
+            <div class="rally-row"><span class="rally-status" data-tone="${returned ? 'back' : waiting ? 'wait' : 'ready'}">${status}</span> ${project === home ? '' : esc(project.name)}
+              <button class="rally-edit" type="button">Edit task</button></div>
+            <h3>${esc(task.title)}</h3>
+            ${!task.done && note ? `<p>${esc(note)}</p>` : ''}
+            ${waiting && info.note && info.note !== note && !info.history?.some(e => e.action === 'Resubmitted' || e.action === 'Submitted') ? `<details><summary>More context</summary><p>${esc(info.note)}</p></details>` : ''}
+            <div class="rally-steps" aria-label="Application steps">${info.steps.map(s =>
+              `<button type="button" aria-pressed="${!!s.stamped}" ${task.done ? 'disabled' : ''}><span aria-hidden="true">${s.stamped ? '✓' : '○'}</span> ${esc(s.label)}</button>`).join('')}</div>
+            <div class="rally-row">
+              ${task.done ? '' : '<button class="btn rally-update">Update</button><button class="btn btn-ghost rally-change">Change steps</button>'}
+              <button class="btn btn-ghost rally-done">${task.done ? 'Reopen' : 'Finish'}</button>
+            </div>
+            <div class="rally-editor"></div>
+            <details class="rally-history"></details>
+            <details class="rally-remember"><summary>Remember for next time</summary>
+              <form class="rally-row"><input class="form-input" name="lesson" aria-label="Lesson" placeholder="What would help next time?" required>
+              <button class="btn">Remember</button></form>
+            </details>`;
+          drawHistory();
+          const remember = card.querySelector('.rally-remember form');
+          remember.onsubmit = e => {
+            e.preventDefault();
+            const text = remember.elements.lesson.value.trim();
+            if (!text) return;
+            logApplication(task, info, 'Lesson', text, true);
+            save('Saved for similar requests');
+            remember.reset();
+            remember.parentElement.open = false;
+            drawHistory();
+            suggest();
+          };
+          card.querySelector('.rally-edit').onclick = () => openEditTask(task.id, project.id);
+          card.querySelector('.rally-done').onclick = () => {
+            logApplication(task, info, task.done ? 'Reopened' : 'Finished');
+            task.done = !task.done;
+            task.status = task.done ? 'done' : 'todo';
+            task.completedAt = task.done ? new Date().toISOString() : '';
+            if (task.blockedReason) info.note = task.blockedReason;
+            task.blockedReason = '';
+            save(task.done ? 'A new stamp in your passport!' : 'Reopened');
+            renderContent();
+            if (task.done) {
+              const book = container.querySelector('.rally-finished');
+              book.open = true;
+              book.querySelector('.passport-stamp')?.focus();
+            }
+          };
+          if (task.done) return;
+          card.querySelectorAll('.rally-steps button').forEach((button, i) => {
+            button.onclick = () => {
+              const step = info.steps[i];
+              step.stamped = !step.stamped;
+              logApplication(task, info, step.stamped ? 'Stamped' : 'Stamp removed', step.label);
+              drawHistory();
+              button.setAttribute('aria-pressed', String(step.stamped));
+              button.firstElementChild.textContent = step.stamped ? '✓' : '○';
+              save();
+            };
+          });
+          const editor = card.querySelector('.rally-editor');
+          function edit(steps) {
+            editor.innerHTML = `<form>${steps ?
+              '<label>One step per line. Move, add or remove any step.<textarea class="form-input" rows="5" name="steps" required></textarea></label>' :
+              `<label>Whose turn is it?<select class="form-input" name="turn">
+                <option value="me">Mine</option><option value="wait">Waiting for someone</option><option value="back">Sent back to me</option>
+                <option value="submit">Submitted</option><option value="resubmit">Resubmitted</option>
+              </select></label><label>What happens next?<input class="form-input" name="note" placeholder="A short note, if helpful"></label>
+              <label><input type="checkbox" name="remember"> Remember this note next time</label>`}
+              <div class="rally-row"><button class="btn btn-primary">Save</button><button class="btn" type="button">Cancel</button></div></form>`;
+            const f = editor.querySelector('form');
+            if (steps) f.elements.steps.value = info.steps.map(s => s.label).join('\n');
+            else {
+              f.elements.turn.value = returned ? 'back' : waiting ? 'wait' : 'me';
+              f.elements.note.value = note || '';
+              f.elements.remember.checked = returned;
+              f.elements.turn.onchange = () => {
+                f.elements.remember.checked = f.elements.turn.value === 'back';
+                if (f.elements.note.value === (note || '')) f.elements.note.value = '';
+              };
+            }
+            f.elements[0].focus();
+            f.querySelector('[type=button]').onclick = () => draw();
+            f.onsubmit = e => {
+              e.preventDefault();
+              if (steps) {
+                const labels = f.elements.steps.value.split('\n').map(s => s.trim()).filter(Boolean);
+                if (!labels.length) return showToast('Keep at least one step');
+                const old = [...info.steps];
+                logApplication(task, info, 'Steps changed', labels.join(' → '));
+                info.steps = labels.map(label => {
+                  const i = old.findIndex(s => s.label === label);
+                  return i < 0 ? { label } : old.splice(i, 1)[0];
+                });
+              } else {
+                const turn = f.elements.turn.value;
+                const text = f.elements.note.value.trim();
+                const action = { me: 'Your turn', back: 'Sent back', wait: 'Waiting', submit: 'Submitted', resubmit: 'Resubmitted' }[turn];
+                logApplication(task, info, action, text, !!text && f.elements.remember.checked);
+                task.status = turn === 'me' ? 'inprogress' : 'blocked';
+                task.blockedReason = turn === 'back' ? ('Returned. ' + text).trim() :
+                  turn === 'me' ? '' : text || (turn === 'wait' ? '' : action);
+                if (turn === 'me') info.note = text;
+              }
+              save('Saved');
+              draw();
+              suggest();
+            };
+          }
+          card.querySelector('.rally-change').onclick = () => edit(true);
+          card.querySelector('.rally-update').onclick = () => edit(false);
+        }
+        draw();
+      }
+    }
+
+
     // ─── ALL TASKS (LIST) ─────────────────────────────────────────────────────────
     function renderAllTasks(container) {
       const atf = state.allTasksFilter;
@@ -1760,6 +2093,7 @@
           const proj = getProject(projectId);
           const task = proj?.tasks.find(t => t.id === taskId);
           if (task && task.status !== col.id) {
+            trackApplicationStatus(task, proj, col.id);
             task.status = col.id;
             task.done = col.id === 'done';
             if (task.done && !task.completedAt) task.completedAt = new Date().toISOString();
@@ -2011,6 +2345,7 @@
       e.stopPropagation();
       const task = findTask(taskId, projectId);
       if (!task) return;
+      trackApplicationStatus(task, getProject(projectId) || state.projects.find(p => p.tasks.includes(task)), task.done ? 'todo' : 'done');
       task.done = !task.done;
       task.status = task.done ? 'done' : 'todo';
       task.completedAt = task.done ? new Date().toISOString() : '';
@@ -2170,6 +2505,7 @@
 
     function markVaultTaskDone(projId, taskId) {
       const task = findTask(taskId, projId); if (!task || task.done) return;
+      trackApplicationStatus(task, getProject(projId), 'done');
       task.done = true; task.status = 'done'; task.completedAt = new Date().toISOString(); task.blockedReason = '';
       HubUtils.stampUpdate(task);
       touchProject(projId); saveState();
@@ -2814,6 +3150,7 @@
         task.assigneeId = document.getElementById('task-assignee').value;
         task.priority = document.getElementById('task-priority').value;
         task.due = document.getElementById('task-due').value;
+        trackApplicationStatus(task, oldProj, statusVal, blockedReason);
         task.status = statusVal;
         task.done = statusVal === 'done';
         task.completedAt = statusVal === 'done' ? (task.completedAt || new Date().toISOString()) : '';
@@ -3147,6 +3484,10 @@
     // ─── HUB HIGHLIGHT ────────────────────────────────────────────────────────────
     // Handles navigation from Decision Log (or any tool) to a specific task/project.
     window.addEventListener('message', e => {
+      if (e.source === parent && e.origin === location.origin && e.data?.type === 'hub-highlight' && e.data.view === 'applications') {
+        setView('applications');
+        return;
+      }
       if (!e.data || e.data.type !== 'hub-highlight' || !e.data.itemId) return;
       if (e.origin !== window.location.origin) return;
       const itemId = e.data.itemId;

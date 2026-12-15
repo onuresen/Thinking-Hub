@@ -161,6 +161,51 @@ const HubUtils = (() => {
     return { summary, minutes, details };
   }
 
-  return { esc, trapFocus, preparedMove, stampCreate, stampUpdate, stampArchive, relativeAge, daysSince, todayLocal, localYmd, isoToLocalDay,
+  // Keep a single source item. Occurrences use calendar dates, never elapsed local hours.
+  const occasions = {
+    birthday: { icon: '🎂', color: '#f472b6', yearly: true },
+    anniversary: { icon: '🎁', color: '#fb923c', yearly: true },
+    memorial: { icon: '🤍', color: '#94a3b8', yearly: true },
+    religious: { icon: '🌙', color: '#a78bfa' },
+    holiday: { icon: '🎌', color: '#34d399' },
+    family: { icon: '🏡', color: '#4ade80' },
+    special: { icon: '🌷', color: '#f472b6' },
+  };
+  function occasionKind(item) {
+    if (item?.type !== 'observance') return '';
+    if (item.kind != null) return Object.hasOwn(occasions, item.kind) ? item.kind : '';
+    // Earlier exports used these icons as their only category.
+    return Object.keys(occasions).find(k => item.title?.trimStart().startsWith(occasions[k].icon)) || '';
+  }
+  function repeatsYearly(item) {
+    const kind = occasionKind(item);
+    return item.type === 'observance' && kind !== 'religious' &&
+      (item.repeat === 'yearly' || (item.repeat == null && !!occasions[kind]?.yearly));
+  }
+  function scheduleOccurrences(items, from, through) {
+    return items.flatMap(item => {
+      if (!item) return [];
+      const kind = occasionKind(item);
+      const style = occasions[kind];
+      const view = style ? { ...item, kind,
+        title: item.title?.trimStart().startsWith(style.icon) ? item.title : style.icon + ' ' + (item.title || ''),
+        color: item.kind == null && item.color === '#60a5fa' ? style.color : item.color || style.color } : item;
+      if (!from || !through || !item.start || !repeatsYearly(item)) return [view];
+      const span = Math.max(0, Date.parse(item.end || item.start) - Date.parse(item.start));
+      if (!Number.isFinite(span)) return [view];
+      const first = Math.max(+item.start.slice(0, 4), +from.slice(0, 4) - Math.ceil(span / 31536000000));
+      const dates = [];
+      for (let year = first; year <= +through.slice(0, 4); year++) {
+        let start = String(year).padStart(4, '0') + item.start.slice(4);
+        // Remember leap-day occasions on the last day of February.
+        if (start.endsWith('-02-29') && new Date(start).getUTCDate() !== 29) start = year + '-02-28';
+        const end = new Date(Date.parse(start) + span).toISOString().slice(0, 10);
+        if (start <= through && end >= from) dates.push({ ...view, start, end });
+      }
+      return dates;
+    });
+  }
+
+  return { occasions, occasionKind, repeatsYearly, scheduleOccurrences, esc, trapFocus, preparedMove, stampCreate, stampUpdate, stampArchive, relativeAge, daysSince, todayLocal, localYmd, isoToLocalDay,
            aiVisible, setAiVisible, applyAiVisibility };
 })();

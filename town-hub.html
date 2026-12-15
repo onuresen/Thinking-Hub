@@ -157,7 +157,7 @@
       Trouble shows as incidents: 🔥 a page gone cold, 🍂 a tool tree wilting, 💥 a blocked project, ⚠️ an overdue one.
       🚑 marks a risk being mitigated. Too much trouble and a storm rolls in.<br>
       Some places have a life of their own: the 📚 library, 📮 post office, 🚏 bus stop, 🎨 art studio and 🚒 fire station.
-      A 🎪 festival opens for project completions, today's observances, or a Tiny Ritual in Journal. Each season has its own festival.
+      A 🎪 festival opens for project completions, today's observances, or a Tiny Ritual in Journal. Watch for a cake on birthdays, a heart on anniversaries and a lantern on religious days. Memorials stay quiet.
       🕊 Pigeons carry your Graph links between tools.
       🚃 The Journal Line gets a carriage for each day you wrote this week.
     </p>
@@ -1115,7 +1115,7 @@
     // celebrations only fire when something real actually changed.
     for (const key of ['tool-portfolio-v1', 'project-hub-v1', 'people-hub-v1', 'hub-activity-v1', 'risk-hub-v1',
                        'decision-hub-v1', 'hub-vault-bridge-v1', 'learning-hub-v1', 'cabinet-v1', 'capture-hub-v1',
-                       'meetings-hub-v1', 'canvas-v1', 'hub-links-v1', 'log-hub-v1']) {
+                       'meetings-hub-v1', 'canvas-v1', 'hub-links-v1', 'log-hub-v1', 'schedule-v1']) {
       HubStorage.subscribe(key, () => rebuild(true));
     }
 

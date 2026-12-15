@@ -611,6 +611,8 @@ function startServer() {
   // with real mouse timing, and checks the state file and natural comments.
   {
     const page = await ctx.newPage();
+    // Keep the November fixtures inside the Library's rolling 30-day window.
+    await page.clock.setFixedTime(new Date('2026-11-09T12:00:00Z'));
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.goto(`${BASE}/signals-hub.html`, { waitUntil: 'load' });
@@ -1336,6 +1338,20 @@ function startServer() {
     });
     check("flow26: today's observance and ritual open Machi festival with no festival configuration",
       festival.festival && festival.names.some(name => /Eid/.test(name)) && festival.names.some(name => /lantern/.test(name)), JSON.stringify(festival));
+    const signs = await machi.evaluate(() => {
+      const today = HubUtils.todayLocal();
+      const select = kind => {
+        HubStorage.set('schedule-v1', { items: [{ id:'day', type:'observance', kind, title:'Test day', start:today, end:today }] });
+        MachiFun.refresh();
+        return MachiFun.civicBuildings().find(e => e.meta.look === 'festival')?.meta.occasion;
+      };
+      const kinds = ['birthday', 'anniversary', 'religious'].map(select);
+      select('memorial');
+      return { kinds, quiet: !MachiFun._debug().data.festival.some(s => s.includes('Test day')),
+        colors: new Set(['spring','summer','autumn','winter'].map(s => MachiFun.festivalArt(s).ink)).size };
+    });
+    check('Machi: four seasonal palettes, three personal signs and quiet memorials',
+      signs.quiet && signs.colors === 4 && signs.kinds.join() === 'birthday,anniversary,religious');
     await machi.close();
 
     const projects = await ctx.newPage();
@@ -1521,6 +1537,180 @@ function startServer() {
     await page.evaluate(() => goHome());
     check('flow30: taken-forward work leaves Home without changing the project', await ready.count() === 0
       && await page.evaluate(() => HubStorage.get('project-hub-v1').projects[0].tasks.length === 0));
+    await page.close();
+  }
+
+  // Applications live on tasks. Existing routes must never imply approval.
+  {
+    const page = await ctx.newPage();
+    await page.goto(BASE + '/project-hub.html');
+    await page.evaluate(() => HubStorage.set('project-hub-v1', { members: [], projects: [
+      { id: 'a', name: 'Applications', status: 'active', milestones: [], goals: [], members: [], tasks: [
+        { id: 'one', title: 'Travel expense', desc: 'Route: Ask > Submit. Check receipt.', status: 'blocked', blockedReason: 'Waiting for reply' },
+        { id: 'two', title: 'Old', archived: true }
+      ] }
+    ] }));
+    await page.reload();
+    async function press(selector) {
+      const el = page.locator(selector).first();
+      await el.scrollIntoViewIfNeeded();
+      const box = await el.boundingBox();
+      await page.mouse.move(box.x + box.width/2, box.y + box.height/2);
+      await page.mouse.down();
+      await page.waitForTimeout(80);
+      await page.mouse.up();
+    }
+    await press('.nav-item:has-text("Applications")');
+    check('applications: open existing routes without stamping', await page.locator('.rally-card').count() === 1 &&
+      await page.locator('.rally-steps [aria-pressed=false]').count() === 2 &&
+      await page.evaluate(() => !HubStorage.get('project-hub-v1').projects[0].tasks[0].application));
+    await press('.rally-steps button');
+    await press('.rally-change');
+    await page.fill('.rally textarea', 'Check\nAsk\nSubmit');
+    await press('.rally-editor .btn-primary');
+    await press('.rally-update');
+    await page.selectOption('.rally-editor select', 'back');
+    await page.fill('.rally-editor input', 'Add receipt');
+    await press('.rally-editor .btn-primary');
+    await page.reload();
+    await press('.nav-item:has-text("Applications")');
+    check('applications: reordered stamp and return survive reload', await page.locator('.rally-steps [aria-pressed=true]').count() === 1 &&
+      (await page.locator('.rally-steps [aria-pressed=true]').innerText()).includes('Ask') &&
+      await page.evaluate(() => HubStorage.get('project-hub-v1').projects[0].tasks[0].blockedReason === 'Returned. Add receipt'));
+    await press('.rally-update');
+    await page.selectOption('.rally-editor select', 'resubmit');
+    await press('.rally-editor .btn-primary');
+    await press('.rally-done');
+    check('passport: finishing opens a dated seal', await page.locator('.passport-stamp').isVisible() &&
+      (await page.locator('.passport-stamp').innerText()).includes('Travel expense'));
+    const seal = await page.locator('.passport-stamp').innerHTML();
+    await page.reload();
+    await press('.nav-item:has-text("Applications")');
+    await press('.rally-finished summary');
+    check('passport: same seal after reload', await page.locator('.passport-stamp').innerHTML() === seal);
+    await press('.rally-done');
+    check('passport: reopening removes the seal', await page.locator('.passport-stamp').count() === 0);
+    await page.fill('.rally-create input', 'Library card');
+    check('applications: unrelated titles have no suggestions', await page.locator('.rally-tips').isHidden());
+    await press('.rally-create button');
+    check('applications: reopen and add with only a title', await page.locator('.rally-list article').count() === 2 &&
+      await page.evaluate(() => HubStorage.get('project-hub-v1').projects[0].tasks.length === 3));
+    await page.fill('.rally-create input', 'Concur claim');
+    await press('.rally-tips input');
+    await press('.rally-create button');
+    await page.reload();
+    await press('.nav-item:has-text("Applications")');
+    check('applications: reuse return as first step and keep resubmission history', await page.evaluate(() => {
+      const tasks = HubStorage.get('project-hub-v1').projects[0].tasks;
+      const history = tasks.find(t => t.id === 'one').application.history;
+      return tasks[0].application.steps[0].label === 'Add receipt' &&
+        history.some(e => e.action === 'Sent back' && e.lesson && e.at) && history.some(e => e.action === 'Resubmitted');
+    }));
+    await page.close();
+  }
+
+  // Annual occasions are views of one source, including across calendar years.
+  {
+    const page = await ctx.newPage();
+    await page.goto(BASE + '/schedule.html');
+    const result = await page.evaluate(() => {
+      const items = [
+        { id: 'b', type: 'observance', title: '🎂 Friend', start: '2024-02-29', end: '2024-02-29' },
+        { id: 'm', type: 'observance', title: '🤍 Remember', start: '2024-12-31', end: '2025-01-02' },
+        { id: 'r', type: 'observance', title: '🌙 Holiday', start: '2024-02-12', end: '2024-02-14' }
+      ];
+      const snapshot = JSON.stringify(items);
+      const dates = HubUtils.scheduleOccurrences(items, '2026-01-01', '2026-02-28');
+      state = { items, settings: {}, dayTags: { '2026-02-28': 'off-am' } };
+      ui.visibleLayers = new Set(Object.keys(LAYERS));
+      ui.calYear = 2026; ui.calMonth = 1;
+      renderCalMonth();
+      const month = document.querySelectorAll('.cal-pill[title="🎂 Friend"]').length;
+      ui.calWeekStart = '2026-02-23';
+      renderCalWeek();
+      const week = document.querySelectorAll('[title="🎂 Friend"]').length;
+      openDrawer('b');
+      const yearly = document.getElementById('f-yearly').checked;
+      const untouched = snapshot === JSON.stringify(items);
+      document.getElementById('f-yearly').checked = false;
+      saveDrawer();
+      return { month, week, yearly, untouched, dates: dates.map(it => [it.start, it.end]),
+        disabled: !HubUtils.repeatsYearly(items[0]), count: items.length, tag: state.dayTags['2026-02-28'] };
+    });
+    check('occasions: leap day, new year span, fixed religious dates and no duplicates', result.month === 1 &&
+      result.week === 1 && result.yearly && result.untouched && result.disabled && result.count === 3 && result.tag === 'off-am' &&
+      JSON.stringify(result.dates) === '[["2026-02-28","2026-02-28"],["2025-12-31","2026-01-02"],["2024-02-12","2024-02-14"]]', JSON.stringify(result));
+    await page.evaluate(() => openDrawer(null, '2026-01-01'));
+    await page.selectOption('#f-type', 'religious');
+    await page.locator('#religious-list summary').click({ delay: 80 });
+    await page.fill('#dates-text', '2026-02-30 Wrong');
+    await page.locator('#religious-list button').first().click({ delay: 80 });
+    check('occasions: reject invalid calendar days', await page.locator('#dates-add').isHidden());
+    await page.fill('#dates-text', '2026-01-09 2026-01-11 Holiday\n2026-01-09 2026-01-11 Holiday');
+    await page.locator('#religious-list button').first().click({ delay: 80 });
+    await page.locator('#dates-add').click({ delay: 80 });
+    await page.reload();
+    check('occasions: reviewed import persists once without annual recurrence', await page.evaluate(() =>
+      state.items.length === 4 && state.items[3].end === '2026-01-11' && !HubUtils.repeatsYearly(state.items[3])));
+    await page.close();
+  }
+
+  // People and Schedule use one birthday record. Home opens its source.
+  {
+    const page = await ctx.newPage();
+    await page.clock.setFixedTime(new Date('2026-12-31T12:00:00Z'));
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(BASE + '/people-hub.html');
+    await page.evaluate(() => {
+      HubStorage.set('project-hub-v1', { members: [], projects: [{ id:'p', name:'Applications', status:'active', members:[], goals:[], milestones:[], tasks:[
+        { id:'a', title:'First', status:'blocked', blockedReason:'Returned. Add a note' },
+        { id:'b', title:'Second', status:'blocked' }, { id:'c', title:'Old', status:'blocked', archived:true }
+      ] }] });
+      HubStorage.set('people-hub-v1', { members:[{ id:'friend', name:'Robin', skills:[], capacity:100 }] });
+      HubStorage.set('schedule-v1', { items:[
+        { id:'one', type:'observance', title:'🎂 Robin', start:'2026-01-01', end:'2026-01-01', notes:'Keep this' },
+        { id:'two', type:'observance', title:'Quiet day', start:'2027-01-07', end:'2027-01-07' }
+      ], settings:{}, dayTags:{ '2026-12-31':'off-am' } });
+      openMemberModal('friend');
+    });
+    const press = locator => locator.click({ delay: 80, timeout: 5000 });
+    await press(page.locator('#m-birthday-hint button'));
+    await press(page.locator('.ph-modal-footer .btn-primary'));
+    check('birthdays: link without creating a duplicate or changing notes', await page.evaluate(() => {
+      const s = HubStorage.get('schedule-v1');
+      return s.items.length === 2 && s.items[0].personId === 'friend' && s.items[0].notes === 'Keep this';
+    }));
+    await page.goto(BASE + '/index.html');
+    await page.evaluate(() => { document.getElementById('welcome-overlay').style.display='none'; goHome(); });
+    const week = page.locator('#home-week');
+    check('home: next seven days include January 1, exclude January 7 and omit archived requests',
+      /Tomorrow.*Robin.*1 sent back.*1 waiting/s.test(await week.textContent()) && !(await week.textContent()).includes('Quiet day'));
+    await press(week.locator('button').first());
+    const frame = page.frameLocator('#app-frame');
+    await frame.locator('#sch-drawer.open').waitFor({ timeout: 5000 });
+    check('home: opens the right year and source', await frame.locator('#f-person').inputValue() === 'friend' &&
+      (await frame.locator('#cal-title').textContent()).includes('2027'));
+    await frame.locator('#f-start').fill('2026-01-02');
+    await press(frame.locator('#sch-drawer .sch-save-btn'));
+    await page.evaluate(() => goHome());
+    await press(week.locator('.week-applications'));
+    await frame.locator('.rally-create').waitFor({ timeout: 5000 });
+    await page.goto(BASE + '/people-hub.html');
+    await page.evaluate(() => openMemberModal('friend'));
+    check('birthdays: Schedule change is visible in People', await page.locator('#m-day').inputValue() === '02');
+    await page.selectOption('#m-birthday','');
+    await press(page.locator('.ph-modal-footer .btn-primary'));
+    await page.evaluate(() => openMemberModal('friend'));
+    await page.selectOption('#m-month','02');
+    await page.selectOption('#m-day','29');
+    await press(page.locator('.ph-modal-footer .btn-primary'));
+    check('birthdays: unlink preserves date and creating a leap birthday needs no year', await page.evaluate(() => {
+      const s = HubStorage.get('schedule-v1');
+      return !s.items[0].personId && s.items[0].start === '2026-01-02' && s.items.length === 3 &&
+        s.items[2].personId === 'friend' && s.items[2].start.endsWith('-02-29') && s.dayTags['2026-12-31'] === 'off-am';
+    }));
+    check('birthdays and Home: no page errors', !errors.length, errors.join(', '));
     await page.close();
   }
 

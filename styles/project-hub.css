@@ -1,5 +1,62 @@
 
     /* ONLY styles unique to this tool go here */
+
+    /* Applications */
+    .rally { width: min(100%, 920px); margin: 0 auto; color: var(--text2); font-size: 13px; line-height: 1.5; }
+    .rally-create { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-bottom: 20px; }
+    .rally-create details { grid-column: 1 / -1; }
+    .rally summary, .rally button { cursor: pointer; }
+    .rally summary { width: fit-content; padding: 4px 0; }
+    .rally summary:hover, .rally-edit:hover { color: var(--accent); }
+    .rally label { display: block; flex: 1; min-width: min(220px,100%); margin: 8px 0; }
+    .rally .form-input { width: 100%; min-width: 0; margin-top: 3px; font: inherit; }
+    .rally textarea { resize: vertical; }
+    .rally-row, .rally-steps { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .rally-card { border: 1px solid var(--border); border-radius: 16px; padding: clamp(14px, 2vw, 22px); margin-bottom: 14px; overflow-wrap: anywhere;
+      background: linear-gradient(115deg, var(--accent2-dim), transparent 42%), var(--surface); }
+    .rally-card h3 { font-family: inherit; margin: 10px 0 4px; font-size: 17px; color: var(--text); }
+    .rally-card p { margin: 0 0 6px; white-space: pre-wrap; }
+    .rally-welcome { display: flex; align-items: center; gap: 12px; margin-bottom: 15px; }
+    .rally-welcome strong { font-size: 16px; color: var(--text); }
+    .rally-welcome span { display: grid; place-items: center; width: 40px; height: 40px; flex: none; transform: rotate(-12deg); border: 3px double currentColor; border-radius: 45% 50%; color: var(--accent2); font-size: 24px; }
+    .rally-status { color: color-mix(in srgb, var(--accent) 60%, var(--text)); font-weight: 700; }
+    .rally-status[data-tone=back] { color: color-mix(in srgb, var(--accent2) 65%, var(--text)); }
+    .rally-status[data-tone=wait] { color: color-mix(in srgb, #80b4ef 55%, var(--text)); }
+    .rally-edit { margin-left: auto; border: none; background: transparent; color: inherit; font: inherit; }
+    .rally-steps { margin: 16px 0; }
+    .rally-steps button { background: var(--surface); color: var(--text2); border: 1px dashed var(--border2); font: inherit; border-radius: 9px; padding: 6px 10px; max-width: 100%; }
+    .rally-steps button[aria-pressed=true] { color: color-mix(in srgb, var(--accent2) 65%, var(--text)); border: 3px double currentColor; padding: 4px 8px; background: var(--accent2-dim); font-weight: 600; transform: rotate(-1deg); }
+    .rally-steps button:disabled { cursor: default; }
+    .rally button:enabled:hover { border-color: var(--accent); }
+    .rally-done { margin-left: auto; }
+    .rally-editor form { margin-top: 12px; border-top: 1px solid var(--border); }
+    .rally-finished { margin: 14px 0; }
+    .rally-finished > summary { color: var(--text); font-size: 14px; font-weight: 600; }
+    .passport-page {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(min(155px,100%),1fr));
+      gap: 8px; padding: 12px; margin: 10px 0 14px; background-color: var(--surface);
+      background-image: radial-gradient(var(--border2) 1px, transparent 1px);
+      background-size: 12px 12px; border: 1px solid var(--border2); border-radius: var(--r);
+    }
+    .passport-stamp {
+      display: flex; align-items: center; flex-direction: column; gap: 5px;
+      font: inherit; padding: 12px 8px; color: var(--text); background: var(--surface);
+      border-radius: var(--r); border: 1px dashed var(--border2); overflow-wrap: anywhere; min-width: 0;
+    }
+    .passport-stamp svg { width: 74px; height: 74px; color: var(--accent2); transform: rotate(var(--tilt)); }
+    .passport-stamp small { color: var(--text2); }
+    .passport-stamp[aria-pressed=true] { border: 1px solid var(--accent2); background: linear-gradient(var(--accent2-dim),var(--accent2-dim)), var(--surface); }
+    .passport-stamp strong { max-width: 100%; }
+    .rally-finished article[hidden] { display: none; }
+    .rally-history, .rally-remember { margin-top: 8px; font-size: 12px; }
+    .rally-remember input { flex: 1; }
+    .rally-event { margin: 8px 0; padding: 4px 12px; border-left: 2px solid var(--border2); }
+    .rally-event small { margin-right: 6px; font-size: 11px; }
+    .rally-tips { grid-column: 1 / -1; padding: 12px; border-radius: var(--r); background: var(--accent2-dim); overflow-wrap: anywhere; }
+    .rally-tips label { cursor: pointer; }
+    .rally-event button[aria-pressed=true] { background: var(--accent2-dim); }
+
+
     .special-button {
       background: var(--surface2);
       border-radius: var(--r);
