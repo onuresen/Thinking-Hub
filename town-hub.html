@@ -129,6 +129,10 @@
       .topbar-sub { display: none; }
       .mayor-hud { margin-left: 0; gap: 4px 10px; font-size: 11px; }
     }
+    #walk-stops:not([hidden]) { display:inline-flex; flex-wrap:wrap; gap:4px; }
+    #walk-stops button { font-size:12px; padding:6px; }
+    #detail .d-note { overflow-wrap:anywhere; }
+    #detail button.d-use { white-space:normal; overflow-wrap:anywhere; max-width:100%; }
     .landmark-finder { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 10px; font-size:12px; }
     .landmark-finder[hidden] { display:none; }
     .landmark-finder select { width:min(220px,100%); min-width:0; }
@@ -167,6 +171,8 @@
       <button class="view-tab" role="tab" id="tab-iso" data-view="iso">🗾 Bird's-eye</button>
     </div>
 
+    <div><button id="walk-toggle" class="btn btn-ghost" aria-pressed="false">🌿 Take a walk</button>
+      <span id="walk-stops" hidden></span></div>
     <div class="lens-bar" id="lens-bar"></div>
     <div class="env-bar" id="env-bar"></div>
 
@@ -832,6 +838,100 @@
       if (window.HubToast) HubToast.show('Logged — the lights are on ✨');
     }
 
+    // A walk temporarily changes the displayed places, never the activity records.
+    const stops = [
+      ['bookshop','Bookshop','📚','library','learning-hub'],
+      ['cafe','Café','☕','cafe','idea-swiper'],
+      ['bench','Park bench','🌳','tree','journal-hub'],
+      ['post','Post office','✉','post','cabinet-hub'],
+      ['observatory','Observatory','🔭','cityhall','graph-hub'],
+      ['station','Station','🚉','terminal','schedule'],
+      ['museum','Museum','🏛','school','project-hub']
+    ];
+    let walking = false;
+    const walkButton = document.getElementById('walk-toggle');
+    const stopBar = document.getElementById('walk-stops');
+    function walkEntities() {
+      return stops.map(([id,name,icon,look,appId]) => MachiHub.createEntity({
+        id:'walk-' + id, name, kind:'building', district:'A quiet walk', hostDrawn:true,
+        activity:0.8, tier:3, color:GROUP_COLORS.Think,
+        meta:{lens:'walk', stop:id, icon, look, tree:'round', appId, group:'A quiet walk'}
+      }));
+    }
+    walkButton.onclick = () => {
+      walking = !walking;
+      walkButton.textContent = walking ? '← Back to town' : '🌿 Take a walk';
+      walkButton.setAttribute('aria-pressed', String(walking));
+      stopBar.hidden = !walking;
+      document.getElementById('lens-bar').style.display = walking ? 'none' : '';
+      rebuild();
+    };
+    for (const [id,name,icon] of stops) {
+      const button = document.createElement('button');
+      button.className = 'btn btn-ghost';
+      button.textContent = icon + ' ' + name;
+      button.dataset.stop = id;
+      button.onclick = () => {
+        landmarkSelect.value = 'walk-' + id;
+        locateLandmark();
+      };
+      stopBar.append(button);
+    }
+
+    function visitStop(stop, actions) {
+      const note = text => line(detail,'d-note',String(text).slice(0,260));
+      function go(label,tool,itemId,resume=false) {
+        const button = document.createElement('button');
+        button.className = 'd-use';
+        button.textContent = label;
+        button.onclick = () => {
+          if (parent === window) { location.href = tool + '.html'; return; }
+          parent.postMessage({type:resume ? 'machi-resume' : 'hub-navigate',tool,itemId}, location.origin);
+        };
+        actions.append(button);
+      }
+      const live = item => !item.archived && !item.archivedAt;
+      const list = value => Array.isArray(value) ? value : [];
+      const pick = items => items[Number(HubUtils.todayLocal().split('-').join('')) % items.length];
+      if (stop === 'bookshop') {
+        const books = (HubStorage.get('learning-hub-v1')?.items || []).filter(live);
+        const page = pick(books.flatMap(book => (book.highlights || []).filter(h => h.text).map(h => ({book,text:h.text}))));
+        note(page ? '“' + page.text + '”' : 'A quiet shelf. Your saved highlights will turn up here.');
+        go(page?.book.title || 'Browse Learning','learning-hub',page?.book.id);
+      } else if (stop === 'cafe') {
+        const idea = pick(list(HubStorage.get('ideaswipe_history_v6')).filter(i => i?.idea && ['like','super'].includes(i.vote)));
+        note(idea?.idea || 'A table for your next idea.');
+        go(idea ? 'Revisit this idea' : 'Open Ideas','idea-swiper',idea && String(idea.ts));
+      } else if (stop === 'bench') {
+        const memory = HubUtils.journalMemory();
+        note(memory?.text || 'What would you like to remember from today?');
+        go(memory?.date || 'Write a line','journal-hub',memory?.date || HubUtils.todayLocal());
+      } else if (stop === 'post') {
+        const [day,card] = Object.entries(HubStorage.get('cabinet-v1')?.postcards || {}).sort(([a],[b])=>b.localeCompare(a))[0] || [];
+        note(card ? card.lines.join(' · ') : 'An empty letterbox, ready for a little piece of your week.');
+        if (day) go('Week of ' + day,'cabinet-hub','postcards');
+        go('This week','journal-hub','postcards');
+      } else if (stop === 'observatory') {
+        const link = pick(list(HubLinks.getAll()).filter(l => HUB_PAGES[l?.a?.tool] && HUB_PAGES[l.b?.tool]));
+        if (link) {
+          note(link.a.label + ' ↔ ' + link.b.label);
+          for (const end of [link.a,link.b]) go(end.label || HUB_PAGES[end.tool][0],end.tool,end.itemId);
+        } else note('See how your notes and projects fit together.');
+        go('Explore Graph','graph-hub');
+      } else if (stop === 'station') {
+        const routes = HubLinks.resumeOptions();
+        note(routes.length ? 'Your most recent stop' : 'No recent stops in this tab. Where next?');
+        if (routes.length) go(routes[0].label,routes[0].tool,null,true);
+        else go('Open Schedule','schedule');
+      } else if (stop === 'museum') {
+        const projects = HubStorage.get('project-hub-v1')?.projects || [];
+        const win = pick(projects.filter(live).flatMap(p => (p.tasks || []).filter(t => live(t) && (t.done || t.status === 'done') && t.title)));
+        note(win ? 'You finished ' + win.title : 'A place to look back at what you’ve made.');
+        if (win) go('See the task','project-hub',win.id);
+        go('Finished projects','cabinet-hub','museum');
+      }
+    }
+
     const landmarkSelect = document.getElementById('landmark-select');
     const landmarkMarker = document.getElementById('landmark-marker');
 
@@ -842,7 +942,7 @@
 
     function renderLandmarkFinder(entities) {
       const selected = landmarkSelect.value;
-      const landmarks = entities.filter(entity => entity.meta?.lens === 'hub-page');
+      const landmarks = entities.filter(entity => ['walk','hub-page'].includes(entity.meta?.lens));
       document.getElementById('landmark-finder').hidden = landmarks.length === 0;
       landmarkSelect.replaceChildren();
       const groups = new Map();
@@ -873,7 +973,7 @@
       requestAnimationFrame(() => {
         landmarkMarker.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         detail.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-        (detail.querySelector('a') || detail.querySelector('.d-close'))?.focus({ preventScroll: true });
+        (detail.querySelector('.d-use, a') || detail.querySelector('.d-close'))?.focus({ preventScroll: true });
       });
     }
 
@@ -964,7 +1064,7 @@
       }
 
       // Trees wilt instead of burning; treeNote above already says so.
-      if ((e.kind === 'building' && m.look !== 'tree') || e.kind === 'vehicle') incidentLine(detail, e.incident);
+      if ((e.kind === 'building' && m.look !== 'tree' && m.lens !== 'walk') || e.kind === 'vehicle') incidentLine(detail, e.incident);
 
       if (e.achievements && e.achievements.length && (m.lens === 'portfolio' || m.lens === 'hub-page')) {
         const ach = document.createElement('div');
@@ -979,6 +1079,7 @@
 
       const actions = document.createElement('div');
       actions.className = 'd-actions';
+      if (m.lens === 'walk') visitStop(m.stop, actions);
       if (m.lens === 'portfolio') {
         const btn = document.createElement('button');
         btn.className = 'd-use';
@@ -1050,9 +1151,10 @@
       }
       // buildings need achievement evaluation; other kinds pass through untouched
       entities = MachiAchievements.evaluate(entities.map(MachiHub.createEntity), hubRules);
-      renderLandmarkFinder(entities);
+      const displayed = walking ? walkEntities() : entities;
+      renderLandmarkFinder(displayed);
 
-      const hasAnything = entities.length > 0;
+      const hasAnything = displayed.length > 0;
       empty.style.display = hasAnything ? 'none' : '';
       canvas.style.display = hasAnything ? '' : 'none';
       if (!hasAnything) {
@@ -1089,7 +1191,7 @@
       canvas.style.display = '';
       if (view === 'iso') town.setFitWidth(availWidth()).setTrainCars(MachiFun.trainCars());
       else town.setMaxPerRow(colsForContainer());
-      town.setEntities(entities)
+      town.setEntities(displayed)
         .setCelebration(celebrationLevel())
         .setWeather(weather)
         .render()

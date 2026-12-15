@@ -1168,6 +1168,16 @@ On-demand tutoring market"></textarea>
     function showOriginalIdea() {
       const note = canvasNotes.find(n => n.id === selectedNote);
       if (!note) return;
+      showSavedIdea(note);
+    }
+
+    window.addEventListener('message', event => {
+      if (event.origin !== location.origin || event.source !== parent || event.data?.type !== 'hub-highlight') return;
+      const row = swipeHistory.find(r => String(r.ts) === String(event.data.itemId) && ['like','super'].includes(r.vote));
+      if (row) showSavedIdea({text:row.idea});
+    });
+
+    function showSavedIdea(note) {
       const dialog = document.getElementById('idea-original-dialog');
       const historyButton = document.getElementById('idea-show-history');
       const index = swipeHistory.findLastIndex(r => r.idea === note.text && (r.vote === 'like' || r.vote === 'super'));

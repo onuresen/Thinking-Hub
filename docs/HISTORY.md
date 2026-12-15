@@ -4,6 +4,13 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### Priority 229 — Take a walk in Machi
+town-hub.html adds seven optional stops in Street and Bird’s-eye. machi-fun.js and machi-iso.js draw the bench. Ideas opens the original saved thought.
+
+Key decisions
+- Share the walk and use existing landmarks to keep both views aligned without modifying stamped engines.
+- Read existing Hub data on each visit. The station shares hub-links.js resume options with Home. The walk has no separate activity records.
+
 ### Priority 228 — A postcard and a loose thread
 Weekly Journal can keep a postcard in Cabinet. Cabinet pairs a liked idea with a recent Canvas card. Group 7 already surfaces one linked highlight in both meeting views.
 

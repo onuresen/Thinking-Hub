@@ -1025,6 +1025,45 @@ window.HubLinks = (() => {
       return recent.filter(r => r.at > Date.now() - 86400000).sort((a,b) => b.at - a.at);
     } catch { return []; }
   }
+  function resumeOptions() {
+    const options = [];
+    const live = x => x && !x.archived && !x.archivedAt && x.status !== 'archived';
+    for (const r of locations()) {
+      const { tool, itemId, occurrenceDate, calendar } = r;
+      const match = x => x.id === itemId && live(x);
+      let label, target = { itemId };
+      if (tool === 'schedule' && calendar) {
+        label = calendar.activeView === 'timeline' ? 'Timeline' : calendar.calWeekMode
+          ? 'Week of ' + calendar.calWeekStart : 'Calendar · ' + calendar.calYear + '/' + (calendar.calMonth + 1);
+        target = null; // Schedule restores its own scroll and date.
+      } else if (tool === 'project-hub') {
+        for (const p of HubStorage.get('project-hub-v1')?.projects || []) {
+          const task = live(p) && p.tasks?.find(match);
+          if (task && (task.application || /^applications$/i.test(p.name?.trim()))) label = 'Application · ' + task.title;
+        }
+        target.view = 'applications';
+      } else if (tool === 'canvas-hub') {
+        const board = HubStorage.get('canvas-v1')?.boards?.find(match);
+        if (board) {
+          label = 'Board · ' + board.name;
+          target = { itemId, view:'board', panX:r.panX, panY:r.panY, zoom:r.zoom };
+        }
+      } else if (tool === 'meetings-hub') {
+        const m = HubStorage.get('meetings-hub-v1')?.meetings?.find(match);
+        if (m && (!m.recurring || m.occurrenceDates?.some(o => o.date === occurrenceDate))) {
+          label = (occurrenceDate || m.date || 'Meeting') + ' · ' + m.title;
+          target.occurrenceDate = occurrenceDate;
+        }
+      } else if (tool === 'learning-hub' || tool === 'decision-hub') {
+        const raw = HubStorage.get(tool + '-v1');
+        const item = (raw?.items || raw)?.find?.(match);
+        if (item) label = (tool === 'learning-hub' ? 'Reading' : 'Decision') + ' · ' + item.title;
+      }
+      if (label) options.push({label,tool,target});
+    }
+    return options;
+  }
+
   function remember(tool, itemId, detail = {}) {
     if (!itemId) return;
     try {
@@ -1063,7 +1102,7 @@ window.HubLinks = (() => {
   return {
     init,
     getAll,
-    getLinksFor, countsFor, remember, locations, recentProject, offerProject,
+    getLinksFor, countsFor, remember, locations, resumeOptions, recentProject, offerProject,
     addLink,
     removeLink,
     resolveItems,

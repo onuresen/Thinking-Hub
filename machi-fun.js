@@ -238,7 +238,8 @@ const MachiFun = (() => {
 
   function boxFor(api, appId) {
     if (!api.buildingsVisible) return null;
-    return api.hitboxes.find((b) => b.entity.id === 'hub-' + appId) || null;
+    const stop = appId === 'learning-hub' ? 'walk-bookshop' : appId === 'capture-hub' ? 'walk-post' : null;
+    return api.hitboxes.find(b => b.entity.id === 'hub-' + appId || b.entity.id === stop) || null;
   }
 
   // Spare sidewalk space to the right of a building, inside its own cell.
@@ -704,6 +705,12 @@ const MachiFun = (() => {
   }
 
   // ── street landmarks ──────────────────────────────────────────────────────
+  function telescope(ctx, x, y) {
+    for (let i=0; i<7; i++) px(ctx, BUS_COLORS[2], x+i, y-Math.floor(i/2), 1, 3);
+    px(ctx, BUS_COLORS[4], x+6, y-4, 2, 5);
+    px(ctx, BUS_COLORS[0], x+8, y-3, 1, 3);
+  }
+
   const PLACE_DRAW = {
     depot(ctx, api, b) {
       const { x, y, w, h } = b;
@@ -815,8 +822,11 @@ const MachiFun = (() => {
         const half = Math.round(Math.sqrt(dome * dome - (dome - r) * (dome - r)));
         px(ctx, '#ffd24d', x + Math.floor(w / 2) - half, y + r + 1, half * 2, 1);
       }
-      px(ctx, '#c9cfdb', x + Math.floor(w / 2), y - 4, 1, 5);
-      px(ctx, '#5bd67a', x + Math.floor(w / 2) + 1, y - 4 + (Math.floor(api.time * 2) % 2), 3, 2);
+      if (b.entity.meta.stop === 'observatory') telescope(ctx, x + Math.floor(w/2), y);
+      else {
+        px(ctx, '#c9cfdb', x + Math.floor(w / 2), y - 4, 1, 5);
+        px(ctx, '#5bd67a', x + Math.floor(w / 2) + 1, y - 4 + (Math.floor(api.time * 2) % 2), 3, 2);
+      }
       for (let cx = x + 1; cx < x + w - 1; cx += 2) px(ctx, '#ffffff', cx, b.baseline - 7, 1, 7);
       windowsIn(ctx, api, b.entity, x + 2, y + dome + 3, x + w - 3, b.baseline - 10);
       door(ctx, x + Math.floor(w / 2) - 1, b);
@@ -1256,7 +1266,16 @@ const MachiFun = (() => {
     for (const b of api.hitboxes) {
       const look = lookOf(b.entity);
       if (!b.entity.hostDrawn || !look) continue;
-      if (look === 'tree') { drawTree(ctx, api, b); continue; }
+      if (look === 'tree') {
+        drawTree(ctx, api, b);
+        if (b.entity.meta.stop === 'bench') {
+          const x = b.x + Math.floor(b.w/2), y = b.baseline;
+          px(ctx, BUS_COLORS[0], x, y-5, 9, 2);
+          px(ctx, BUS_COLORS[0], x, y-2, 9, 1);
+          for (const dx of [1,7]) px(ctx, BUS_COLORS[2], x+dx, y-4, 1, 4);
+        }
+        continue;
+      }
       if (PLACE_DRAW[look]) { shadow(ctx, b); PLACE_DRAW[look](ctx, api, b); }
       drawStatus(ctx, api, b, dt);
     }
@@ -1476,7 +1495,7 @@ const MachiFun = (() => {
   function setMotion(on) { motion = Boolean(on); }
 
   return {
-    refresh, tweak, treeify, civicBuildings, festivalArt, drawFestivalSign, setSeasonSource, treeNote, wantedBuildings, draw, drawIso, trainCars, sparkle, buildingNote, describe, setMotion, setToolNames,
+    telescope, refresh, tweak, treeify, civicBuildings, festivalArt, drawFestivalSign, setSeasonSource, treeNote, wantedBuildings, draw, drawIso, trainCars, sparkle, buildingNote, describe, setMotion, setToolNames,
     _debug: () => ({ data, pigeons: pigeons.size, vehicles: vehicles.size, vans: vans.length, pendingVans }),
   };
 })();

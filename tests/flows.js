@@ -2264,6 +2264,36 @@ function startServer() {
     }) && !errors.length,errors.join(','));
     await page.close();
   }
+  {
+    const page=await ctx.newPage();
+    page.setDefaultTimeout(5000);
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.goto(BASE+'/index.html');
+    await page.evaluate(()=>{
+      document.getElementById('welcome-overlay')?.remove();
+      HubLinks.addLink({tool:'project-hub',itemId:'g',label:'Flowers'},{tool:'learning-hub',itemId:'l',label:'Seeds'});
+      HubLinks.remember('learning-hub','l');
+      HubStorage.set('log-hub-v1',{entries:{'2020-01-01':{text:'A summer night'}}});
+      openApp('town-hub');
+    });
+    const f=page.frameLocator('#app-frame');
+    await f.locator('#walk-toggle').click();
+    for (const view of ['street','iso']) {
+      await f.locator('#tab-'+view).click();
+      const places={bookshop:'Water early',cafe:'Start <spring>',bench:'A summer night',post:'First bloom',observatory:'Flowers',station:'Seeds',museum:'Plant seeds'};
+      for (const [stop,text] of Object.entries(places)) {
+        await f.locator('[data-stop="'+stop+'"]').click();
+        const panel=await f.locator('#detail.open').textContent();
+        check(view+' walk opens '+stop,panel.includes(text),panel);
+      }
+    }
+    await f.locator('[data-stop="cafe"]').click();
+    await f.locator('#detail .d-use').first().click();
+    await f.locator('#idea-original-dialog[open]').waitFor();
+    check('Walk opens the original idea without errors', !errors.length,errors.join(','));
+    await page.close();
+  }
   await browser.close();
   server.close();
   console.log(failures === 0 ? '\nALL FLOW CHECKS PASSED' : `\n${failures} FLOW CHECK(S) FAILED`);

@@ -600,7 +600,9 @@
     });
 
     function looseThread() {
-      const ideas = (HubStorage.get('ideaswipe_history_v6') || []).filter(i =>
+      const history = HubStorage.get('ideaswipe_history_v6');
+      if (!Array.isArray(history)) return;
+      const ideas = history.filter(i => i &&
         ['like','super'].includes(i.vote) && i.idea && i.ts > 0 && i.ts < Date.now() - 7*86400000);
       if (!ideas.length) return;
       const boards = HubStorage.get('canvas-v1')?.boards || [];
@@ -631,8 +633,8 @@
         itemId:sketch.node.id, ideaTs:idea.ts}, location.origin);
       body.append(button);
     }
-    looseThread();
     switchRoom('echoes');
+    looseThread();
     HubBootstrap.start('cabinet-hub');
   </script>
 </body>

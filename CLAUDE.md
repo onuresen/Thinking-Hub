@@ -192,7 +192,7 @@ Every persisted **record** should carry a consistent lifecycle-timestamp trio so
 
 ## Machi
 Built by a Codex agent (history in `docs/HISTORY.md`). **For fun, not insight** (Onur, 2026-10-01): add playful, data-driven life; no stats or dashboards. Buildings burn only on evidence of neglect (real `lastUsedAt` ≥ 60 days). `machi-milestones-v1` stays out of backups.
-Two views behind a tab (P160): Street (`machi-engine.js` + `machi-fun.js`) and Bird's-eye (`machi-iso.js`). New Machi features go in both until Onur retires one. The tab choice lives in `machi-milestones-v1.view`. Places carry `meta.look`; each view draws its own version of a look. The shared festival ground appears for recent project completions, today's Schedule observances except memorials, or today's Tiny Rituals (P194). Both views use MachiFun.festivalArt for seasonal colors and occasion signs.
+Take a walk (P229) uses seven shared stops and leaves activity statistics unchanged. Two views behind a tab (P160): Street (`machi-engine.js` + `machi-fun.js`) and Bird's-eye (`machi-iso.js`). New Machi features go in both until Onur retires one. The tab choice lives in `machi-milestones-v1.view`. Places carry `meta.look`; each view draws its own version of a look. The shared festival ground appears for recent project completions, today's Schedule observances except memorials, or today's Tiny Rituals (P194). Both views use MachiFun.festivalArt for seasonal colors and occasion signs.
 
 ## Decision Log Convention
 <!-- decision-schema v1 · canonical: esen-vault/work/playbook/Decision Schema (Canonical).md -->

@@ -577,7 +577,18 @@ const MachiIso = (() => {
 
     #customPlace(ctx, b, night, lights) {
       const look = b.entity.meta.look, { cx, cy } = b, t = this._time;
-      if (look === 'tree') return this.#toolTree(ctx, b, night, lights);
+      if (look === 'tree') {
+        this.#toolTree(ctx, b, night, lights);
+        if (b.entity.meta.stop === 'bench') {
+          for (let i=0; i<8; i++) {
+            const y = cy - Math.floor(i/2);
+            ctx.fillStyle = PLACES.cafe.color;
+            ctx.fillRect(cx+i, y-3, 1, 2);
+            ctx.fillRect(cx+i, y, 1, i===1 || i===6 ? 3 : 1);
+          }
+        }
+        return;
+      }
       if (look === 'ferris') {
         const r = 8, wy = cy - 11;
         ctx.fillStyle = '#8a8f9c'; ctx.fillRect(cx - 4, wy, 1, 11); ctx.fillRect(cx + 4, wy, 1, 11);
@@ -667,8 +678,11 @@ const MachiIso = (() => {
       } else if (x === 'dome') {
         const r = Math.max(2, Math.round(hw * 0.6));
         ctx.fillStyle = '#ffd24d'; ctx.beginPath(); ctx.arc(cx, top, r, Math.PI, 0); ctx.fill();
-        ctx.fillStyle = '#c9cfdb'; ctx.fillRect(cx, top - r - 5, 1, 5);
-        ctx.fillStyle = '#5bd67a'; ctx.fillRect(cx + 1, top - r - 5 + (Math.floor(t * 2) % 2), 3, 2);
+        if (b.entity.meta.stop === 'observatory') MachiFun.telescope(ctx, cx, top-r);
+        else {
+          ctx.fillStyle = '#c9cfdb'; ctx.fillRect(cx, top - r - 5, 1, 5);
+          ctx.fillStyle = '#5bd67a'; ctx.fillRect(cx + 1, top - r - 5 + (Math.floor(t * 2) % 2), 3, 2);
+        }
       } else if (x === 'torii') {
         const fx = cx, fy = cy + hw / 2 + 2;
         ctx.fillStyle = '#e34d4d';
