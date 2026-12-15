@@ -41,7 +41,8 @@ Shared modules and other files:
 |------|------|
 | `index.html` | Shell: sidebar, home (Today · Overview), iframe router, Settings in 3 tabs (P173): Export & Import (default) · Integrations (AI, Obsidian/Vault Bridge) · Snapshots & Reset, Cmd+K |
 | `theme.css` | **Only** global CSS — every tool uses its tokens. Dark + light + ink themes |
-| `hub-storage.js` | `get/set/subscribe` + quota guard. Loads first |
+| `hub-storage.js` | Loads first. `set` reports write success. Use `editor` and `onFlush` for delayed saves and navigation. |
+| `hub-tasks.js` | Shared task scope, legacy readers, source links, destination picker and storage writes. See [everyday use roadmap](docs/ROADMAP.md). |
 | `hub-utils.js` | `esc`, `trapFocus`, timestamp helpers (P90), local-day helpers (P126), AI visibility pref (P109) |
 | `hub-data.js` | Read API for `project-hub-v1` (`getProjects`, `getProjectsSorted` for grouped lists only) |
 | `hub-links.js` | Cross-tool links, picker, `resolveItems(tool)`, `suggestLinks`, canvas placements |
@@ -69,7 +70,7 @@ Shared modules and other files:
 Deleted tools (code in git history, data handling in `docs/HISTORY.md`): KMQT Board, Scrum Board, War Room, Reflection Board, Argument Hub, Frameworks, Blocked Depth, standalone Daily Log / Weekly Review / Time Journal / Retro / Assumptions / Priority Matrix pages, Priority Matrix view, Local MCP Sync.
 
 ## Script load order (required)
-`hub-storage.js` → `hub-utils.js` → `hub-starter-data.js` (index.html only) → `hub-obsidian.js` → `hub-vault-bridge.js` (index.html, project-hub, meetings-hub) → `hub-changes.js` (index.html only) → `hub-vault-notes.js` (project-hub, meetings-hub) → `hub-tags.js` (tools with tag inputs + `tags-hub.html`) → `hub-links.js` → `hub-search.js` → `hub-toast.js` → `hub-bootstrap.js` → `enterprise-config.js` → `hub-ai.js` (last two on index.html + tools with a manual AI feature)
+`hub-storage.js` → `hub-utils.js` → `hub-tasks.js` (task handoffs and views) → `hub-starter-data.js` (index.html only) → `hub-obsidian.js` → `hub-vault-bridge.js` (index.html, project-hub, meetings-hub) → `hub-changes.js` (index.html only) → `hub-vault-notes.js` (project-hub, meetings-hub) → `hub-tags.js` (tools with tag inputs + `tags-hub.html`) → `hub-links.js` → `hub-search.js` → `hub-toast.js` → `hub-bootstrap.js` → `enterprise-config.js` → `hub-ai.js` (last two on index.html + tools with a manual AI feature)
 
 ## CSS token conventions
 All color, font, radius via CSS variables from `theme.css`. Never hardcode hex values — use:

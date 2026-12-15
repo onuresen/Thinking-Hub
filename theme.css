@@ -440,6 +440,17 @@ body {
    SHARED UI PRIMITIVES (extracted from tools)
    ======================================================================= */
 
+/* Task handoffs */
+.task-destination { width: min(420px, 92vw); background: var(--surface); color: var(--text); border-radius: var(--r); border: 1px solid var(--border); padding: 20px; }
+.task-destination::backdrop { background: rgba(0,0,0,.55); }
+.task-destination form, .task-destination label { display: grid; gap: 10px; font: 14px var(--font-body); }
+.task-destination form { grid-template-columns: minmax(0, 1fr); }
+.task-destination label { grid-template-columns: minmax(0,1fr); color: var(--text2); }
+.task-destination input, .task-destination select { background: var(--surface2); color: var(--text); min-width: 0; padding: 10px; border-radius: var(--r-sm); border: 1px solid var(--border2); font: inherit; }
+.task-destination form > div { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.task-ref { font: 12px var(--font-body); border: 0; color: var(--text2); background: var(--surface2); border-radius: var(--r-sm); padding: 4px 7px; }
+button.task-ref { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
 /* Buttons */
 .btn {
   padding: 8px 12px;

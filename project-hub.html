@@ -8,6 +8,7 @@
   <title>Projects</title>
   <script src="hub-storage.js"></script>
   <script src="hub-utils.js"></script>
+  <script src="hub-tasks.js"></script>
   <script src="hub-obsidian.js"></script>
   <script src="hub-vault-bridge.js"></script>
   <script src="hub-vault-notes.js"></script>
@@ -432,16 +433,17 @@
     // ─── PERSISTENCE ─────────────────────────────────────────────────────────────
     const STORAGE_KEY = 'project-hub-v1';
 
+    const projectStore = HubStorage.editor(STORAGE_KEY);
     function loadState() {
       try {
-        const saved = HubStorage.get(STORAGE_KEY);
+        const saved = projectStore.read();
         if (saved) {
           saved.projects?.forEach(p => {
             if (!p.group) p.group = '';
             if (!p.updatedAt) p.updatedAt = '';
             if (!Array.isArray(p.workstreams)) p.workstreams = [];
             p.tasks?.forEach(t => {
-              if (!t.status) t.status = t.done ? 'done' : 'todo';
+              Object.assign(t, HubTasks.normalize(t));
               if (!t.blockedReason) t.blockedReason = '';
               if (!t.completedAt) t.completedAt = '';
               if (!t.createdAt) t.createdAt = '';
@@ -459,7 +461,7 @@
     }
 
     function saveState() {
-      HubStorage.set(STORAGE_KEY, { members: state.members, projects: state.projects, concepts: state.concepts, groupOrder: state.groupOrder });
+      return projectStore.write({ members: state.members, projects: state.projects, concepts: state.concepts, groupOrder: state.groupOrder });
     }
 
     // Stamp a project's last-activity time (drives the "Recent" overview sort).
@@ -568,8 +570,8 @@
     }
     function priorityClass(p) { return { high: 'p-high', medium: 'p-medium', low: 'p-low' }[p] || ''; }
     function projectProgress(proj) {
-      if (!proj.tasks.length) return 0;
-      return Math.round((proj.tasks.filter(t => t.done).length / proj.tasks.length) * 100);
+      const visible = proj.tasks.filter(t => !HubTasks.archived(t));
+      return visible.length ? Math.round(visible.filter(HubTasks.done).length / visible.length * 100) : 0;
     }
 
     // ── Project One-Pager (P99): aggregate a printable/exportable brief ──
@@ -829,9 +831,9 @@
 
     // ─── BADGES ──────────────────────────────────────────────────────────────────
     function updateBadges() {
-      const allTasks = state.projects.flatMap(p => p.tasks);
+      const allTasks = state.projects.filter(HubTasks.available).flatMap(p => p.tasks.filter(HubTasks.live));
       document.getElementById('badge-overview').textContent = state.projects.length;
-      document.getElementById('badge-tasks').textContent = allTasks.filter(t => !t.done).length;
+      document.getElementById('badge-tasks').textContent = allTasks.length;
       document.getElementById('badge-milestones').textContent = state.projects.flatMap(p => p.milestones).length;
       document.getElementById('badge-goals').textContent = state.projects.flatMap(p => p.goals).length;
       document.getElementById('badge-concepts').textContent = (state.concepts || []).length;
@@ -1078,8 +1080,7 @@
       else if (state.currentView === 'constellation') renderConstellation(c);
       else if (state.currentView === 'attention') renderAttention(c);
       else if (state.currentView === 'tasks') {
-        if (state.currentSubView === 'kanban') renderKanban(c);
-        else renderAllTasks(c);
+        renderAllTasks(c);
       }
       else if (state.currentView === 'applications') renderApplications(c);
       else if (state.currentView === 'milestones') renderAllMilestones(c);
@@ -1129,8 +1130,8 @@
 
     function renderOverview(container) {
       const display = overviewDisplay();
-      const allTasks = state.projects.flatMap(p => p.tasks);
-      const open = allTasks.filter(t => !t.done);
+      const allTasks = state.projects.filter(HubTasks.available).flatMap(p => p.tasks.filter(t => !HubTasks.archived(t)));
+      const open = allTasks.filter(HubTasks.live);
       const overdue = open.filter(t => isOverdue(t.due));
       const of = state.overviewFilter;
       const filteredMembers = of.members;
@@ -1142,7 +1143,7 @@
         ? 'assigned to ' + getMember(filteredMembers[0])?.name
         : filteredMembers.length > 1
           ? `assigned to ${filteredMembers.length} members`
-          : 'across all projects';
+          : 'in unfinished projects';
       statsDiv.innerHTML = `
     <div class="stat-card c-accent">
       <div class="stat-card-top"><div class="stat-label">Open Tasks</div><div class="stat-icon">✓</div></div>
@@ -1290,7 +1291,7 @@
         const ord = { active: 0, maintenance: 1, onhold: 2, planning: 3, done: 4 };
         visible.sort((a, b) => (ord[a.status] ?? 9) - (ord[b.status] ?? 9));
       } else if (of.sort === 'tasks')
-        visible.sort((a, b) => b.tasks.filter(t => !t.done).length - a.tasks.filter(t => !t.done).length);
+        visible.sort((a, b) => b.tasks.filter(HubTasks.live).length - a.tasks.filter(HubTasks.live).length);
 
       // Count badge
       const countEl = document.createElement('div');
@@ -1451,7 +1452,7 @@
 
           if (display === 'compact') {
             const q = of.search.trim().toLowerCase();
-            const openN = proj.tasks.filter(t => !t.done && !t.archived).length;
+            const openN = proj.tasks.filter(HubTasks.live).length;
             const next = doing.length ? `▶ ${HubUtils.esc(doing[0].title)}` : nm ? `▣ ${formatDate(nm.date)} · ${HubUtils.esc(nm.title)}` : '';
             card.classList.toggle('is-done', proj.status === 'done');
             card.style.setProperty('--ct-color', proj.color || 'var(--accent)');
@@ -1489,7 +1490,7 @@
         ${goalLineHtml}
         <div class="project-meta">
           <div class="avatar-stack">${avatars}</div>
-          <div class="project-task-count">${proj.tasks.filter(t => !t.done).length} open · ${proj.tasks.length} total</div>
+          <div class="project-task-count">${proj.tasks.filter(HubTasks.live).length} open · ${proj.tasks.filter(t => !t.archived).length} total</div>
           ${goalsMap[proj.id] ? `<span class="proj-link-badge goals" title="${goalsMap[proj.id]} linked OKR${goalsMap[proj.id] !== 1 ? 's' : ''}">🎯 ${goalsMap[proj.id]}</span>` : ''}
           ${risksMap[proj.id] ? `<span class="proj-link-badge risks" title="${risksMap[proj.id]} risk${risksMap[proj.id] !== 1 ? 's' : ''}">⚠ ${risksMap[proj.id]}</span>` : ''}
           ${toolsMap[proj.id] ? `<span class="proj-link-badge tools" title="${toolsMap[proj.id]} enabling tool${toolsMap[proj.id] !== 1 ? 's' : ''}">🛠 ${toolsMap[proj.id]}</span>` : ''}
@@ -1555,7 +1556,7 @@
       let dragSrc = null;
 
       function statsFor(projects) {
-        const openTasks = projects.reduce((s, p) => s + p.tasks.filter(t => !t.done).length, 0);
+        const openTasks = projects.filter(HubTasks.available).reduce((s, p) => s + p.tasks.filter(HubTasks.live).length, 0);
         const avgProgress = Math.round(projects.reduce((s, p) => s + projectProgress(p), 0) / projects.length);
         const goalProgresses = projects.flatMap(p => p.goals.map(g => g.progress));
         const avgGoal = goalProgresses.length
@@ -1960,10 +1961,17 @@
 
 
     // ─── ALL TASKS (LIST) ─────────────────────────────────────────────────────────
+    document.addEventListener('click', event => {
+      const button = event.target.closest('[data-source-task]');
+      if (!button) return;
+      const source = findTask(button.dataset.sourceTask)?.source;
+      if (source) parent.postMessage({ type: 'hub-navigate', tool: source.tool, itemId: source.id, occurrenceDate: source.date }, location.origin || '*');
+    });
+
     function renderAllTasks(container) {
       const atf = state.allTasksFilter;
-      let tasks = state.projects.flatMap(p => p.tasks
-        .filter(t => showArchivedTasks ? t.archived : !t.archived)
+      let tasks = state.projects.filter(p => atf.archive || HubTasks.available(p)).flatMap(p => p.tasks
+        .filter(t => atf.archive ? t.archived : !t.archived)
         .map(t => ({ ...t, projectId: p.id, projectName: p.name, projectColor: p.color })));
 
       // ── All Tasks filter bar ──
@@ -2018,6 +2026,11 @@
         prioWrap.appendChild(chip);
       });
       filterBar.appendChild(prioWrap);
+      const scope = document.createElement('button');
+      scope.className = 'ov-chip' + (atf.archive ? ' active' : '');
+      scope.textContent = atf.archive ? '← Unfinished projects' : 'Archived tasks';
+      scope.onclick = () => { atf.archive = !atf.archive; renderContent(); };
+      filterBar.append(scope);
       container.appendChild(filterBar);
 
       // ── Apply filters ──
@@ -2027,6 +2040,11 @@
       else if (atf.status === 'blocked') tasks = tasks.filter(t => t.status === 'blocked');
       else if (atf.status === 'onhold') tasks = tasks.filter(t => t.status === 'onhold');
       if (atf.priority !== 'all') tasks = tasks.filter(t => t.priority === atf.priority);
+      const caption = document.createElement('div');
+      caption.className = 'task-group-label';
+      caption.textContent = atf.archive ? 'Archived tasks · all projects' : 'Unfinished projects · archived tasks hidden';
+      container.append(caption);
+      if (state.currentSubView === 'kanban') return renderKanban(container, tasks);
 
       const open = tasks.filter(t => !t.done);
       const done = tasks.filter(t => t.done);
@@ -2056,17 +2074,14 @@
     const KANBAN_COLS = [
       { id: 'todo', label: 'To Do', color: '#787895' },
       { id: 'inprogress', label: 'In Progress', color: '#38c8eb' },
+      { id: 'blocked', label: 'Blocked', color: '#fb923c' },
+      { id: 'onhold', label: 'On Hold', color: '#94a3b8' },
       { id: 'done', label: 'Done', color: '#b8f033' },
     ];
     let dragSrc = null;
     let projDragSrc = null;
 
-    function renderKanban(container) {
-      let allTasks = state.projects.flatMap(p => p.tasks.map(t => ({ ...t, projectId: p.id, projectName: p.name, projectColor: p.color })));
-      const atf = state.allTasksFilter;
-      if (atf.members.length > 0) allTasks = allTasks.filter(t => atf.members.includes(t.assigneeId));
-      if (atf.priority !== 'all') allTasks = allTasks.filter(t => t.priority === atf.priority);
-
+    function renderKanban(container, allTasks) {
       const board = document.createElement('div');
       board.className = 'kanban-board animate-in';
 
@@ -2108,7 +2123,9 @@
         colTasks.forEach(t => {
           const card = document.createElement('div');
           card.className = 'kanban-card';
-          card.draggable = true;
+          card.draggable = !t.archived;
+          card.dataset.taskId = t.id;
+          card.onclick = () => openEditTask(t.id, t.projectId);
           const assignee = getMember(t.assigneeId);
           const { bg, fg } = assignee ? avatarColors(assignee.color) : { bg: '#333', fg: '#999' };
           const overdue = !t.done && isOverdue(t.due);
@@ -2132,7 +2149,7 @@
         addBtn.className = 'kanban-col-add';
         addBtn.innerHTML = `<span style="font-size:15px;line-height:1">+</span> Add task`;
         addBtn.onclick = () => showAddTask(null, col.id);
-        colEl.appendChild(addBtn);
+        if (!state.allTasksFilter.archive) colEl.appendChild(addBtn);
 
         board.appendChild(colEl);
       });
@@ -2205,6 +2222,8 @@
           ${ageBadge}
           ${linkBadge}
           ${obsidianBadge}
+          ${task.source && ['meetings-hub','goals-hub','journal-hub','capture-hub'].includes(task.source.tool)
+            ? `<button class="task-ref" data-source-task="${HubUtils.esc(task.id)}">From ${({'meetings-hub':'Meetings','goals-hub':'Goals','journal-hub':'Journal','capture-hub':'Capture'})[task.source.tool]} ↗</button>` : ''}
         </div>
         ${blockedNote}
       </div>
@@ -2569,10 +2588,10 @@
       renderPanel(projId); renderContent();
       const proj = getProject(projId);
       if (proj) {
-        const nextDue = proj.tasks.filter(t => !t.done && t.due).map(t => t.due).sort()[0] || null;
+        const nextDue = proj.tasks.filter(t => HubTasks.live(t) && t.due).map(t => t.due).sort()[0] || null;
         const riskCount = ((HubStorage.get('risk-hub-v1') || {}).risks || []).filter(r => r.projectId === projId).length;
         const goalCount = ((HubStorage.get('goals-hub-v1') || {}).quarters || []).flatMap(q => q.objectives || []).filter(o => o.projectId === projId).length;
-        parent.postMessage({ type: 'hub-project-active', project: { id: proj.id, name: proj.name, color: proj.color, openTasks: proj.tasks.filter(t => !t.done).length, nextDue, riskCount, goalCount } }, window.location.origin || '*');
+        parent.postMessage({ type: 'hub-project-active', project: { id: proj.id, name: proj.name, color: proj.color, openTasks: proj.tasks.filter(HubTasks.live).length, nextDue, riskCount, goalCount } }, window.location.origin || '*');
       }
     }
 
@@ -2793,7 +2812,7 @@
         projMemberEntries.forEach(({ memberId, role }) => {
           const m = getMember(memberId); if (!m) return;
           const { bg, fg } = avatarColors(m.color);
-          const assigned = proj.tasks.filter(t => t.assigneeId === m.id);
+          const assigned = proj.tasks.filter(t => !t.archived && t.assigneeId === m.id);
           const openCount = assigned.filter(t => !t.done).length;
           const displayRole = role || m.role;
           const el = document.createElement('div'); el.className = 'person-item';
@@ -3029,10 +3048,11 @@
       document.querySelector('#modal-task .modal-sub').textContent = 'Add a task to the project';
       document.querySelector('#modal-task .btn-primary').textContent = 'Add Task';
       const sel = document.getElementById('task-project');
-      sel.innerHTML = state.projects.map(p => `<option value="${p.id}" ${p.id === preProjectId ? 'selected' : ''}>${HubUtils.esc(p.name)}</option>`).join('');
-      populateTaskProjectDependents(preProjectId || state.projects[0]?.id);
+      sel.innerHTML = '<option value="">Choose a project…</option>' + state.projects.filter(HubTasks.available).map(p => `<option value="${p.id}" ${p.id === preProjectId ? 'selected' : ''}>${HubUtils.esc(p.name)}</option>`).join('');
+      populateTaskProjectDependents(sel.value);
       sel.onchange = () => populateTaskProjectDependents(sel.value);
       document.getElementById('task-title').value = '';
+      document.getElementById('task-priority').value = 'medium';
       document.getElementById('task-due').value = '';
       document.getElementById('task-obsidian').value = '';
       document.getElementById('task-blocked-reason').value = '';
@@ -3073,7 +3093,7 @@
       const members = (proj && proj.members && proj.members.length)
         ? getProjMemberIds(proj).map(id => getMember(id)).filter(Boolean)
         : state.members;
-      document.getElementById('task-assignee').innerHTML = members.map(m => `<option value="${m.id}">${HubUtils.esc(m.name)}</option>`).join('');
+      document.getElementById('task-assignee').innerHTML = '<option value="">Unassigned</option>' + members.map(m => `<option value="${m.id}">${HubUtils.esc(m.name)}</option>`).join('');
     }
 
     function openEditTask(taskId, projectId) {
@@ -3128,7 +3148,8 @@
     function saveTask() {
       const title = document.getElementById('task-title').value.trim(); if (!title) return;
       const projId = document.getElementById('task-project').value;
-      const proj = getProject(projId); if (!proj) return;
+      const proj = getProject(projId);
+      if (!proj) { document.getElementById('task-project').focus(); showToast('Choose a project first'); return; }
       const statusVal = document.getElementById('task-status')?.value || 'todo';
       const blockedReason = (['blocked','onhold'].includes(statusVal))
         ? (document.getElementById('task-blocked-reason')?.value.trim() || '') : '';
@@ -3160,7 +3181,9 @@
         task.obsidianNote = document.getElementById('task-obsidian').value.trim();
         HubUtils.stampUpdate(task);
         touchProject(projId); if (projId !== editProjId) touchProject(editProjId);
-        saveState(); closeModal('modal-task'); showToast('Task updated');
+        const saved = saveState();
+        closeModal('modal-task');
+        if (saved) showToast('Task updated');
         renderContent();
         if (state.selectedProject) renderPanel(state.selectedProject);
       } else {
@@ -3168,8 +3191,8 @@
         const nowTs = new Date().toISOString();
         proj.tasks.push({ id: newId, title, milestoneId: document.getElementById('task-milestone').value, assigneeId: document.getElementById('task-assignee').value, priority: document.getElementById('task-priority').value, due: document.getElementById('task-due').value, done: statusVal === 'done', status: statusVal, completedAt: statusVal === 'done' ? nowTs : '', blockedReason, taskCode, taskType, obsidianNote: document.getElementById('task-obsidian').value.trim(), createdAt: nowTs, updatedAt: nowTs, archivedAt: '' });
         touchProject(projId);
-        saveState();
-        if (taskLearningSource) {
+        const saved = saveState();
+        if (saved && taskLearningSource) {
           const { source, insight } = taskLearningSource;
           HubLinks.addLink(
             { tool: 'project-hub', itemId: newId, label: title },
@@ -3178,7 +3201,7 @@
           );
           taskLearningSource = null;
         }
-        closeModal('modal-task'); showToast('Task added');
+        closeModal('modal-task'); if (saved) showToast('Task added');
         renderContent();
         if (state.selectedProject === projId) renderPanel(projId);
         requestAnimationFrame(() => {
@@ -3514,6 +3537,9 @@
         const task = (p.tasks || []).find(t => t.id === itemId);
         if (task) {
           state.currentTab = 'tasks';
+          showArchivedTasks = task.archived;
+          state.overviewFilter.members = [];
+          state.taskFilter = { status: 'all', priority: 'all' };
           openProject(p.id);
           setTimeout(() => {
             const el = document.querySelector(`[data-task-id="${itemId}"]`);

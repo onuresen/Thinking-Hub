@@ -39,6 +39,7 @@
   <script src="hub-snapshots.js"></script>
   <script src="hub-tutorial.js"></script>
   <script src="hub-utils.js"></script>
+  <script src="hub-tasks.js"></script>
   <script src="hub-starter-data.js"></script>
   <script src="hub-obsidian.js"></script>
   <script src="hub-vault-bridge.js"></script>
@@ -652,7 +653,18 @@
     const APP_LOAD_TS = Date.now();
     let activeAppId = null;
 
+    function flushActiveTool() {
+      if (!activeAppId) return true;
+      const frame = document.getElementById('app-frame');
+      const ok = frame.contentWindow?.HubStorage?.flush?.() !== false;
+      if (!ok) {
+        _pendingHighlight = null;
+        showToast('Could not save your changes. Stay here and retry before leaving.', 'error');
+      }
+      return ok;
+    }
     function openApp(id) {
+      if (!flushActiveTool()) return;
       const app = APPS.find(a => a.id === id);
       if (!app) return;
 
@@ -712,6 +724,7 @@
     }
 
     function goHome() {
+      if (!flushActiveTool()) return;
       const frame = document.getElementById('app-frame');
       frame.style.display = 'none';
       // Delay clearing src to avoid flash
@@ -874,8 +887,8 @@
     // P185 — the tasks Home may show: not done and not archived, each with its
     // project. An archived task is hidden everywhere else, so Home hides it too.
     function homeOpenTasks(ph) {
-      return ((ph && ph.projects) || []).flatMap(p => (p.tasks || [])
-        .filter(t => !t.done && t.status !== 'done' && !t.archived)
+      return ((ph && ph.projects) || []).filter(HubTasks.available).flatMap(p => (p.tasks || [])
+        .filter(HubTasks.live).map(HubTasks.normalize)
         .map(t => ({ ...t, _pName: p.name, _pColor: p.color, _pId: p.id, _pStatus: p.status })));
     }
 
@@ -922,12 +935,12 @@
       // ── Projects (project-hub-v1) ──────────────────────────────────────────────
       try {
         const ph = JSON.parse(localStorage.getItem('project-hub-v1') || '{}');
-        const projects = ph.projects || [];
+        const projects = (ph.projects || []).filter(HubTasks.available);
         if (projects.length) {
           const shown = projects.slice(0, 3);
           const rows = shown.map(p => {
-            const open = (p.tasks || []).filter(t => !t.done && !t.archived).length;
-            const all = (p.tasks || []).length;
+            const open = (p.tasks || []).filter(HubTasks.live).length;
+            const all = (p.tasks || []).filter(t => !HubTasks.archived(t)).length;
             return `<div class="stat-item" data-tool="project-hub" data-item-id="${_esc(p.id || '')}">
           <div class="stat-item-dot" style="background:${p.color || 'var(--text3)'}"></div>
           <div class="stat-item-text">${_esc(p.name)}</div>
@@ -1060,8 +1073,9 @@
       // ── Meeting actions (meetings-hub-v1) ──────────────────────────────────
       try {
         const mh = JSON.parse(localStorage.getItem('meetings-hub-v1') || '{}');
-        const actions = (mh.meetings || []).flatMap(m =>
-          mhActionItemsOf(m).filter(a => !a.done && !a.taskCreated)
+        const taskIndex = HubTasks.index();
+        const actions = (mh.meetings || []).filter(m => !m.archived).flatMap(m =>
+          mhActionItemsOf(m).filter(a => HubTasks.pendingAction(m, a, taskIndex))
             .map(a => ({ ...a, _meeting: m.title || 'Meeting' }))
         );
         if (actions.length) {
@@ -1339,8 +1353,9 @@
       // B5 — Overdue meeting action items (have dueDate, not done)
       try {
         const mh2 = JSON.parse(localStorage.getItem('meetings-hub-v1') || '{}');
+        const taskIndex = HubTasks.index();
         (mh2.meetings || []).filter(m => !m.archived).forEach(m => {
-          mhActionItemsOf(m).filter(a => !a.done && a.dueDate && a.dueDate <= todayStr)
+          mhActionItemsOf(m).filter(a => HubTasks.pendingAction(m, a, taskIndex) && a.dueDate && a.dueDate <= todayStr)
             .forEach(a => {
               const key = 'action:' + a.id;
               if (_resurfaceDismissed(key)) return;
@@ -2037,6 +2052,7 @@
           open: () => pulseNav('decision-hub', decision.id)
         });
       });
+      const taskIndex = HubTasks.index();
       meetings.forEach(meeting => {
         if (meeting.archived || !meeting.id || meeting.projectId !== project.id) return;
         const occurrences = meeting.recurring ? meeting.occurrenceDates || [] : [meeting];
@@ -2055,7 +2071,7 @@
         const logs = meeting.recurring ? meeting.log || [] : [meeting];
         logs.forEach(log => {
           const date = (log.date || '').slice(0, 10);
-          const action = (log.actionItems || []).find(a => a.text && !a.done && !a.taskCreated);
+          const action = (log.actionItems || []).find(a => a.text && HubTasks.pendingAction(meeting, a, taskIndex));
           if (!action || date > today) return;
           followUps.push({ label: 'Open follow-up', text: action.text, date, open: () => open(date || undefined) });
         });
@@ -2387,8 +2403,8 @@
       const allRisks   = riskData.risks || [];
 
       // ── Project stats ────────────────────────────────────────────
-      const activeProjects = projects.filter(p => p.status !== 'done' && p.status !== 'archived');
-      const allTasks = projects.flatMap(p => (p.tasks || []).map(t => ({ ...t, _proj: p })));
+      const activeProjects = projects.filter(HubTasks.available);
+      const allTasks = activeProjects.flatMap(p => (p.tasks || []).filter(t => !HubTasks.archived(t)).map(t => ({ ...HubTasks.normalize(t), _proj: p })));
       const doneTasks = allTasks.filter(t => t.done);
       const projPct = allTasks.length ? Math.round(doneTasks.length / allTasks.length * 100) : 0;
       const blockedTasks = allTasks.filter(t => !t.done && !t.archived && t.status === 'blocked');
@@ -2475,7 +2491,7 @@
       const _days = iso => iso ? Math.floor((nowTs - new Date(iso).getTime()) / 86400000) : null;
       const completedWeek = allTasks.filter(t => (t.done || t.status === 'done') && t.completedAt && HubUtils.isoToLocalDay(t.completedAt) >= weekAgo).length;
       const openWithProj = [];
-      (ph.projects || []).forEach(p => (p.tasks || []).forEach(t => { if (!t.done && t.status !== 'done' && !t.archived) openWithProj.push({ t, p }); }));
+      (ph.projects || []).filter(HubTasks.available).forEach(p => (p.tasks || []).filter(HubTasks.live).forEach(t => openWithProj.push({ t: HubTasks.normalize(t), p })));
       const staleTasks = openWithProj.map(x => ({ ...x, age: _days(x.t.updatedAt) })).filter(x => x.age !== null && x.age >= 30).sort((a, b) => b.age - a.age);
       const projRecency = p => { let latest = p.updatedAt || ''; (p.tasks || []).forEach(t => { if (t.completedAt && t.completedAt > latest) latest = t.completedAt; if (t.updatedAt && t.updatedAt > latest) latest = t.updatedAt; }); return latest || null; };
       const inactiveProjects = (ph.projects || []).filter(p => ['active', 'maintenance'].includes(p.status)).map(p => ({ p, age: _days(projRecency(p)) })).filter(x => x.age !== null && x.age >= 60).sort((a, b) => b.age - a.age);
@@ -2953,7 +2969,8 @@
         const ph = JSON.parse(localStorage.getItem('project-hub-v1') || '{}');
         let staleTaskN = 0, staleProjN = 0;
         (ph.projects || []).forEach(p => {
-          const openTasks = (p.tasks || []).filter(t => !t.done && !t.archived);
+          if (!HubTasks.available(p)) return;
+          const openTasks = (p.tasks || []).filter(HubTasks.live);
           if (p.status !== 'done' && p.status !== 'archived' && p.updatedAt &&
               HubUtils.daysSince(p.updatedAt) >= 60 && openTasks.length) staleProjN++;
           openTasks.forEach(t => {
@@ -3326,7 +3343,7 @@
         for (const p of projects) {
           const tasks = p.tasks || [];
           total += tasks.length;
-          open += tasks.filter(t => !t.done).length;
+          if (HubTasks.available(p)) open += tasks.filter(HubTasks.live).length;
         }
         s.open_tasks = open;
         s.total_tasks = total;
@@ -3986,6 +4003,17 @@
       }
     }
 
+    function saveSuggestedRisk(input) {
+      const raw = HubStorage.get('risk-hub-v1') || {};
+      const data = Array.isArray(raw) ? { risks: raw } : raw;
+      (data.risks ||= []).push(HubUtils.stampCreate({
+        id: 'risk-' + crypto.randomUUID(), title: input.title || 'New Risk',
+        description: input.description || '', probability: 3, impact: 3,
+        status: 'open', projectId: input.projectId || null
+      }));
+      return HubStorage.set('risk-hub-v1', data);
+    }
+
     function _executeAction(action) {
       try {
         // ── Links ───────────────────────────────────────────────────
@@ -4057,17 +4085,7 @@
         }
 
         if (action.type === 'create_task') {
-          const raw = JSON.parse(localStorage.getItem('project-hub-v1') || '{}');
-          const proj = (raw.projects || []).find(p => p.id === action.projectId);
-          if (!proj) return false;
-          proj.tasks = proj.tasks || [];
-          proj.tasks.push({
-            id: 'task-' + Date.now(), title: action.title, status: 'open',
-            priority: action.priority || 'medium', due: action.dueDate || null,
-            assigned: action.assignee || null, taskCreated: new Date().toISOString()
-          });
-          localStorage.setItem('project-hub-v1', JSON.stringify(raw));
-          return true;
+          return !!HubTasks.create({ ...action, due: action.dueDate, desc: action.description });
         }
 
         if (action.type === 'create_milestone') {
@@ -4085,14 +4103,7 @@
         }
 
         if (action.type === 'create_risk') {
-          const risks = JSON.parse(localStorage.getItem('risk-hub-v1') || '[]');
-          risks.push({
-            id: 'risk-' + Date.now(), title: action.title,
-            description: action.description || '', probability: 'medium', impact: 'medium',
-            status: 'open', projectId: action.projectId || null, created: new Date().toISOString()
-          });
-          localStorage.setItem('risk-hub-v1', JSON.stringify(risks));
-          return true;
+          return saveSuggestedRisk(action);
         }
 
         if (action.type === 'create_decision') {
@@ -4232,39 +4243,15 @@
 
       const type = r.type || 'task';
       if (type === 'task') {
-        // Save to project hub
-        try {
-          const raw = JSON.parse(localStorage.getItem('project-hub-v1') || '{}');
-          const projects = raw.projects || [];
-          let target = r.projectId ? projects.find(p => p.id === r.projectId) : null;
-          if (!target) target = projects[0]; // fallback to first project
-          if (!target) { showToast('No project found — open Projects to create one first', 'error'); return; }
-          target.tasks = target.tasks || [];
-          target.tasks.push({
-            id: 'task-' + Date.now(),
-            title: r.title || 'New Task',
-            status: 'open',
-            priority: r.priority || 'medium',
-            due: r.dueDate || null,
-            assigned: r.assignee || null,
-            notes: r.description || '',
-            taskCreated: new Date().toISOString()
-          });
-          localStorage.setItem('project-hub-v1', JSON.stringify(raw));
-          showToast(`Task saved to "${target.name}" ✓`);
-        } catch (e) { showToast('Save failed: ' + e.message, 'error'); return; }
+        HubTasks.send({ ...r, title: r.title || '', due: r.dueDate, desc: r.description,
+          preview: !r.title }, () => {
+          const area = document.getElementById('ai-result-area');
+          if (area) { area.className = ''; area.innerHTML = ''; }
+        });
+        return;
       } else if (type === 'risk') {
         try {
-          const risks = JSON.parse(localStorage.getItem('risk-hub-v1') || '[]');
-          risks.push({
-            id: 'risk-' + Date.now(),
-            title: r.title || 'New Risk',
-            description: r.description || '',
-            probability: 'medium', impact: 'medium', status: 'open',
-            projectId: r.projectId || null,
-            created: new Date().toISOString()
-          });
-          localStorage.setItem('risk-hub-v1', JSON.stringify(risks));
+          if (!saveSuggestedRisk(r)) return;
           showToast('Risk saved ✓');
         } catch (e) { showToast('Save failed: ' + e.message, 'error'); return; }
       } else if (type === 'decision') {

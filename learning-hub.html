@@ -492,6 +492,7 @@
     if (!data.items) data.items = [];
     // Normalize missing fields
     data.items.forEach(it => {
+      if (it.status === 'want') it.status = 'to-read';
       if (it.progress === undefined) it.progress = it.status === 'done' ? 100 : 0;
       if (!it.platform) it.platform = '';
       if (it.owned === undefined) it.owned = false;

@@ -7,6 +7,7 @@
   <title>Goals</title>
   <script src="hub-storage.js"></script>
   <script src="hub-utils.js"></script>
+  <script src="hub-tasks.js"></script>
   <script src="hub-links.js"></script>
   <script src="hub-data.js"></script>
   <script src="hub-toast.js"></script>
@@ -386,11 +387,12 @@
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
   function _esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
+  const goalStore = HubStorage.editor(STORAGE_KEY);
   function load() {
-    data = HubStorage.get(STORAGE_KEY) || { quarters: [] };
+    data = goalStore.read() || { quarters: [] };
     if (!data.quarters) data.quarters = [];
   }
-  function save() { HubStorage.set(STORAGE_KEY, data); }
+  function save() { return goalStore.write(data); }
 
   // ── Quarter helpers ──────────────────────────────────────────────────────────
 
@@ -477,7 +479,8 @@
     }
 
     const objs = qtr.objectives || [];
-    const cardsHtml = objs.map(obj => renderObjCard(obj)).join('');
+    const taskIndex = HubTasks.index();
+    const cardsHtml = objs.map(obj => renderObjCard(obj, taskIndex)).join('');
     const addCard = `<div class="add-obj-card" onclick="openObjModal(null)"><span>+</span><span>Add Objective</span></div>`;
 
     const archivedList = archivedQuarters();
@@ -587,7 +590,7 @@
     });
   }
 
-  function renderObjCard(obj) {
+  function renderObjCard(obj, taskIndex) {
     const pct = objProgress(obj);
     const color = obj.color || OBJ_COLORS[0];
     const fillColor = color;
@@ -620,8 +623,9 @@
       }
       const scoreCls = kr.score >= 0.7 ? 'good' : kr.score >= 0.4 ? 'ok' : 'low';
       const scoreBadge = (kr.score !== undefined && kr.score !== '') ? `<div class="kr-score-badge ${scoreCls}" title="OKR score">${parseFloat(kr.score).toFixed(1)}</div>` : '';
-      const taskBtnHtml = kr.taskId
-        ? `<span style="font-size:9px;color:var(--accent);font-family:var(--font-mono);flex-shrink:0" title="Task exists in Projects">✓</span>`
+      const linkedId = kr.taskId || taskIndex.get('source:goal:' + obj.id + ':' + kr.id)?.id;
+      const taskBtnHtml = linkedId
+        ? HubTasks.link({ taskId: linkedId }, taskIndex)
         : `<button class="kr-task-btn" onclick="sendKrAsTask('${obj.id}','${kr.id}')" title="Create task in Projects">→</button>`;
       return `<div class="kr-row" draggable="true" data-drag-type="kr" data-drag-id="${kr.id}" data-obj-id="${obj.id}">
         <div class="kr-check${isDone?' done':''}" onclick="toggleKR('${obj.id}','${kr.id}')" title="Toggle done"></div>
@@ -899,19 +903,12 @@
     if (!obj) return;
     const kr = obj.keyResults.find(k => k.id === krId);
     if (!kr) return;
-    const phData = HubStorage.get('project-hub-v1');
-    const projects = phData && Array.isArray(phData.projects) ? phData.projects : [];
-    if (!projects.length) { showToast('No projects yet — create one in Projects first'); return; }
-    const taskId = 'tsk-' + Date.now().toString(36);
-    let proj = obj.projectId ? projects.find(p => p.id === obj.projectId) : null;
-    if (!proj) proj = projects[0];
-    if (!Array.isArray(proj.tasks)) proj.tasks = [];
-    proj.tasks.push({ taskId, title: kr.title || 'Key Result', status: 'open', priority: 'med', assignees: [], createdAt: new Date().toISOString() });
-    HubStorage.set('project-hub-v1', phData);
-    kr.taskId = taskId;
-    save();
-    showToast('Task added to ' + proj.name);
-    renderMain();
+    HubTasks.send({ title: kr.title || 'Key Result', projectId: obj.projectId, due: kr.due || kr.dueDate,
+      source: { tool: 'goals-hub', id: obj.id, key: 'goal:' + obj.id + ':' + kr.id, resultId: kr.id } }, ({ task }) => {
+      kr.taskId = task.id;
+      if (!save()) return false;
+      renderMain();
+    });
   }
 
   function deleteObj() {
@@ -936,6 +933,9 @@
   window.addEventListener('message', e => {
     if (e.origin !== window.location.origin) return;
     if (e.data?.type === 'hub-highlight' && e.data.itemId) {
+      const quarter = data.quarters.find(q => q.objectives?.some(o => o.id === e.data.itemId));
+      if (!quarter) return;
+      if (quarter.id !== activeQId) selectQuarter(quarter.id);
       openObjModal(e.data.itemId);
     }
   });

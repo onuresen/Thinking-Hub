@@ -199,27 +199,27 @@ window.HubSearch = (() => {
   }
 
   function executeAction(action) {
-    closeSearch();
     const ts = new Date().toISOString();
     const toast = (m) => { if (typeof window.showToast === 'function') window.showToast(m); };
     try {
       if (action.type === 'task' || action.type === 'capture') {
-        writeCapture(action.text, action.type === 'task' ? 'task' : null);
+        if (!writeCapture(action.text, action.type === 'task' ? 'task' : null)) return;
         toast('Captured — sort it later in Capture');
       } else if (action.type === 'log') {
-        writeLog(action.text);
+        if (!writeLog(action.text)) return;
         toast("Added to today's journal");
       } else if (action.type === 'decide') {
         const decisions = HubStorage.get('decision-hub-v1') || [];
         const arr = Array.isArray(decisions) ? decisions : [];
         const id = 'dh-' + Date.now();
         arr.push({ id, title: action.text, summary: '', status: 'open', confidence: 'medium', projectId: null, createdAt: ts });
-        HubStorage.set('decision-hub-v1', arr);
+        if (!HubStorage.set('decision-hub-v1', arr)) return;
         toast('Decision logged');
         _navigate('decision-hub', id);
       } else if (action.type === 'focus') {
         _navigate('journal-hub', null);
       }
+      closeSearch();
     } catch (e) {
       toast('Action failed: ' + (e.message || e));
     }
@@ -233,8 +233,7 @@ window.HubSearch = (() => {
     const raw = HubStorage.get('capture-hub-v1') || {};
     if (!Array.isArray(raw.inbox)) raw.inbox = [];
     raw.inbox.unshift({ id: 'cap-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), text, cat: cat || null, capturedAt: new Date().toISOString() });
-    HubStorage.set('capture-hub-v1', raw);
-    return true;
+    return HubStorage.set('capture-hub-v1', raw);
   }
   // Same line format as Capture's "Promote → Today's journal".
   function writeLog(text) {
@@ -247,8 +246,7 @@ window.HubSearch = (() => {
     const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
     e.text = (e.text ? e.text.replace(/\s+$/, '') + '\n' : '') + `• ${time} ${text}`;
     e.updatedAt = new Date().toISOString();
-    HubStorage.set('log-hub-v1', lh);
-    return true;
+    return HubStorage.set('log-hub-v1', lh);
   }
 
   const _esc = typeof HubUtils !== 'undefined' ? HubUtils.esc

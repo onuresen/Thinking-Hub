@@ -636,6 +636,7 @@
 
 <script src="hub-storage.js"></script>
 <script src="hub-utils.js"></script>
+  <script src="hub-tasks.js"></script>
 <script src="hub-links.js"></script>
 <script src="hub-toast.js"></script>
 <script src="hub-bootstrap.js"></script>
@@ -859,51 +860,51 @@ function removeCard(cardId) {
 
 // ── Routing ───────────────────────────────────────────────────────────────
 
-function routeQuestion(text, ts) {
+function routeQuestion(text, ts, sourceId) {
   try {
     const raw = HubStorage.get('decision-hub-v1');
     const arr = Array.isArray(raw) ? raw : [];
-    arr.push({ id: 'dh-' + Date.now(), title: text, summary: '', type: 'open', tags: [], createdAt: ts });
-    HubStorage.set('decision-hub-v1', arr);
+    if (!arr.some(d => d.id === 'dh-' + sourceId)) arr.push({ id: 'dh-' + sourceId, title: text, summary: '', type: 'open', tags: [], createdAt: ts });
+    if (!HubStorage.set('decision-hub-v1', arr)) return null;
     return 'Decisions';
-  } catch { addToInbox(text, 'question', ts); return 'Inbox'; }
+  } catch { return null; }
 }
 
-function routeDecision(text, ts) {
+function routeDecision(text, ts, sourceId) {
   try {
     const raw = HubStorage.get('decision-hub-v1');
     const arr = Array.isArray(raw) ? raw : [];
-    arr.push({ id: 'dh-' + Date.now(), title: text, summary: '', type: 'decision', tags: [], createdAt: ts });
-    HubStorage.set('decision-hub-v1', arr);
+    if (!arr.some(d => d.id === 'dh-' + sourceId)) arr.push({ id: 'dh-' + sourceId, title: text, summary: '', type: 'decision', tags: [], createdAt: ts });
+    if (!HubStorage.set('decision-hub-v1', arr)) return null;
     return 'Decisions';
-  } catch { addToInbox(text, 'decision', ts); return 'Inbox'; }
+  } catch { return null; }
 }
 
-function routeRisk(text, ts) {
+function routeRisk(text, ts, sourceId) {
   try {
-    const raw = HubStorage.get('risk-hub-v1') || { risks: [] };
+    let raw = HubStorage.get('risk-hub-v1') || { risks: [] };
+    if (Array.isArray(raw)) raw = { risks: raw };
     if (!Array.isArray(raw.risks)) raw.risks = [];
-    raw.risks.push({ id: 'risk-' + Date.now(), title: text, description: '', probability: 'medium', impact: 'medium', status: 'identified', createdAt: ts });
-    HubStorage.set('risk-hub-v1', raw);
+    if (!raw.risks.some(r => r.id === 'risk-' + sourceId)) raw.risks.push({ id: 'risk-' + sourceId, title: text, description: '', probability: 3, impact: 3, status: 'open', category: 'technical', createdAt: ts });
+    if (!HubStorage.set('risk-hub-v1', raw)) return null;
     return 'Risks';
-  } catch { addToInbox(text, 'risk', ts); return 'Inbox'; }
+  } catch { return null; }
 }
 
-function routeLearning(text, ts) {
+function routeLearning(text, ts, sourceId) {
   try {
     const raw = HubStorage.get('learning-hub-v1') || { items: [] };
     if (!Array.isArray(raw.items)) raw.items = [];
-    raw.items.push({ id: 'lh-' + Date.now(), title: text, type: 'article', status: 'want', createdAt: ts });
-    HubStorage.set('learning-hub-v1', raw);
+    if (!raw.items.some(i => i.id === 'lh-' + sourceId)) raw.items.push({ id: 'lh-' + sourceId, title: text, type: 'article', status: 'to-read', createdAt: ts });
+    if (!HubStorage.set('learning-hub-v1', raw)) return null;
     return 'Learning';
-  } catch { addToInbox(text, 'learning', ts); return 'Inbox'; }
+  } catch { return null; }
 }
 
 function addToInbox(text, cat, ts) {
   const raw = capData();
   raw.inbox.unshift({ id: 'cap-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), text, cat, capturedAt: ts });
-  capSave(raw);
-  return true;
+  return capSave(raw);
 }
 
 // ── Save to Inbox ──────────────────────────────────────────────────────────
@@ -911,7 +912,9 @@ function addToInbox(text, cat, ts) {
 function sendAllToInbox() {
   const ts = new Date().toISOString();
   const n = _parsedCards.length;
-  _parsedCards.forEach(c => addToInbox(c.text, c.cat, ts));
+  const raw = capData();
+  for (const c of _parsedCards) raw.inbox.unshift({ id: 'cap-' + crypto.randomUUID(), text: c.text, cat: c.cat, capturedAt: ts });
+  if (!capSave(raw)) return;
   _parsedCards = [];
   dumpArea.value = '';
   _prevSig = '';
@@ -934,7 +937,7 @@ document.getElementById('qc-input').addEventListener('keydown', e => {
   if (!text) return;
   e.preventDefault();
   const cat = classify(text) || 'note';
-  addToInbox(text, cat, new Date().toISOString());
+  if (!addToInbox(text, cat, new Date().toISOString())) return;
   e.target.value = '';
   updateInboxBadge();
   renderInbox();
@@ -972,7 +975,7 @@ function capData() {
 }
 function capSave(raw) {
   raw.log = raw.log.slice(-500);
-  HubStorage.set('capture-hub-v1', raw);
+  return HubStorage.set('capture-hub-v1', raw);
 }
 
 // Leave the Inbox with a record of where the thought went, so the
@@ -984,8 +987,7 @@ function finishItem(itemId, outcome, to) {
   const item = raw.inbox.splice(idx, 1)[0];
   raw.log.push({ id: item.id, text: item.text, cat: item.cat, life: lifeOf(item), outcome, to: to || '',
     capturedAt: item.capturedAt, at: new Date().toISOString() });
-  capSave(raw);
-  return item;
+  return capSave(raw) ? item : null;
 }
 
 function setLife(itemId) {
@@ -1104,7 +1106,7 @@ function closePromote() {
 function activeProjects() {
   const ph = HubStorage.get('project-hub-v1') || {};
   return (ph.projects || [])
-    .filter(p => !p.archived && !p._captureInbox && !/^(done|closed|completed|cancelled|archived)$/i.test(String(p.status || '')))
+    .filter(HubTasks.available)
     .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
 }
 
@@ -1176,50 +1178,47 @@ function promote(itemId, target) {
   let to = '';
   try {
     if (target.startsWith('project:')) {
-      const ph = HubStorage.get('project-hub-v1') || { projects: [] };
-      const eligible = activeProjects().some(p => p.id === target.slice(8));
-      const proj = eligible && (ph.projects || []).find(p => p.id === target.slice(8));
-      if (!proj) throw new Error('project gone');
-      if (!Array.isArray(proj.tasks)) proj.tasks = [];
-      const task = { id: 'task-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), title: item.text, status: 'open', priority: 'med' };
-      HubUtils.stampCreate(task);
-      proj.tasks.push(task);
-      HubStorage.set('project-hub-v1', ph);
-      to = (proj.name || 'Project') + ' · task';
+      const result = HubTasks.create({ projectId: target.slice(8), title: item.text, due: item.due,
+        source: item.source || { tool: 'capture-hub', id: item.id, key: 'capture:' + item.id } });
+      if (!result) throw new Error('Task could not be saved');
+      to = (result.project.name || 'Project') + ' · task';
     } else if (target === 'signal') {
       const sh = HubStorage.get('signals-hub-v1') || {};
       if (!Array.isArray(sh.signals)) sh.signals = [];
-      const sig = { id: 'sig-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: item.text,
+      const sig = { id: 'sig-cap-' + item.id, title: item.text,
         observation: '', why: '', state: 'watching', fromCapture: true };
       HubUtils.stampCreate(sig);
       HubUtils.stampUpdate(sig);
       sig.stateAt = sig.createdAt;
-      sh.signals.unshift(sig);
+      if (!sh.signals.some(s => s.id === sig.id)) sh.signals.unshift(sig);
       sh.updatedAt = ts;
-      HubStorage.set('signals-hub-v1', sh);
+      if (!HubStorage.set('signals-hub-v1', sh)) return;
       to = 'Signal';
     } else if (target === 'decision') {
-      to = item.cat === 'question' ? routeQuestion(item.text, ts) : routeDecision(item.text, ts);
+      to = item.cat === 'question' ? routeQuestion(item.text, ts, item.id) : routeDecision(item.text, ts, item.id);
     } else if (target === 'risk') {
-      to = routeRisk(item.text, ts);
+      to = routeRisk(item.text, ts, item.id);
     } else if (target === 'learning') {
-      to = routeLearning(item.text, ts);
+      to = routeLearning(item.text, ts, item.id);
     } else if (target === 'journal') {
       const lh = HubStorage.get('log-hub-v1') || {};
       if (!lh.entries) lh.entries = {};
       const day = HubUtils.todayLocal();
       const e = lh.entries[day] || (lh.entries[day] = { mood: 0, text: '' });
       const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-      e.text = (e.text ? e.text.replace(/\s+$/, '') + '\n' : '') + `• ${time} ${item.text}`;
+      if (!Object.values(lh.entries).some(entry => entry.captureIds?.includes(item.id))) {
+        e.text = (e.text ? e.text.replace(/\s+$/, '') + '\n' : '') + `• ${time} ${item.text}`;
+        (e.captureIds ||= []).push(item.id);
+      }
       e.updatedAt = ts;
-      HubStorage.set('log-hub-v1', lh);
+      if (!HubStorage.set('log-hub-v1', lh)) return;
       to = 'Daily Log';
     } else return;
   } catch {
     if (window.showToast) showToast('Could not promote it. It stays in the Inbox.', 'error');
     return;
   }
-  finishItem(itemId, 'promoted', to);
+  if (!to || !finishItem(itemId, 'promoted', to)) return;
   if (window.showToast) showToast('→ ' + to, 'success');
   updateInboxBadge();
   renderInbox();
@@ -1287,6 +1286,17 @@ function inboxCard(item) {
     </div>`;
   return card;
 }
+
+// A promoted capture is in the log, so a return link should show that record.
+window.addEventListener('message', e => {
+  if (e.source !== parent || e.origin !== location.origin || e.data?.type !== 'hub-highlight') return;
+  const item = capData().log.find(x => x.id === e.data.itemId);
+  const box = document.createElement('div');
+  box.className = 'ic-card';
+  box.textContent = item ? 'Original capture · ' + item.text : 'The original capture is no longer in recent history.';
+  document.getElementById('inbox-list').prepend(box);
+  box.scrollIntoView({ block: 'nearest' });
+});
 
 function renderInbox() {
   const items    = capData().inbox;

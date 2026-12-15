@@ -1709,7 +1709,8 @@
       return { boards: [board], activeBoardId: board.id };
     }
 
-    let fullState = migrateShape(HubStorage.get(STORAGE_KEY));
+    const boardStore = HubStorage.editor(STORAGE_KEY);
+    let fullState = migrateShape(boardStore.read());
     if (!fullState.boards.find(b => b.id === fullState.activeBoardId)) {
       fullState.activeBoardId = fullState.boards[0].id;
     }
@@ -1730,19 +1731,28 @@
     let _ownWrite = false;
     function pulseSave() {
       clearTimeout(_saveTimer);
-      _saveTimer = setTimeout(() => {
-        _ownWrite = true;
-        try { HubStorage.set(STORAGE_KEY, fullState); } finally { _ownWrite = false; }
-      }, 500);
+      _saveTimer = setTimeout(flushBoard, 500);
     }
+    function flushBoard() {
+      if (!_saveTimer) return true;
+      clearTimeout(_saveTimer);
+      _ownWrite = true;
+      try {
+        if (!boardStore.write(fullState)) return false;
+        _saveTimer = null;
+        return true;
+      } finally { _ownWrite = false; }
+    }
+    HubStorage.onFlush(flushBoard);
 
     // HubStorage notifies synchronously, including for this page's own save.
     // Reloading our own write swapped every node for a fresh copy — a drag
     // in progress kept moving the old objects, so its final position was
     // lost (P127). Only reload for changes made elsewhere.
     HubStorage.subscribe(STORAGE_KEY, () => {
-      if (_ownWrite) return;
-      const stored = HubStorage.get(STORAGE_KEY);
+      if (_ownWrite || boardStore.pending()) return;
+      if (_saveTimer && !flushBoard()) return;
+      const stored = boardStore.read();
       if (!stored) return;
       fullState = migrateShape(stored);
       if (!fullState.boards.find(b => b.id === fullState.activeBoardId)) {
@@ -1855,6 +1865,7 @@
     }
 
     function switchBoard(id) {
+      if (!flushBoard()) return;
       closeEdgePopover();
       if (presenting) { presenting = null; document.body.classList.remove('presenting'); }
       const b = fullState.boards.find(x => x.id === id);

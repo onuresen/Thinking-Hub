@@ -4,6 +4,25 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### Priority 221 — Consistent tasks and handoffs
+Projects, Home and Schedule share task rules. Meetings, Goals, Journal and Capture use one task creator. The board follows the list filters and includes blocked and on-hold work. Meeting actions and goals show the linked task’s current state. Capture uses the Learning and Risk editors’ defaults.
+
+**Key decisions**
+- Count unfinished, unarchived tasks on unfinished projects. Keep archived tasks accessible separately. Normalize legacy fields on read so opening a view requires no migration.
+- Use a stable source reference to find an existing task after an interrupted transfer. Ask for a destination when needed. Preview Journal text before sending it.
+- Use 3 for both default risk scores to match the editor. Learning starts at To Read.
+
+Files include `hub-tasks.js`, `hub-links.js`, the affected tool pages, `index.html`, `styles/project-hub.css`, `theme.css`, `sw.js` and `tests/flows.js`.
+
+### Priority 220 — Keep edits when moving around
+Daily and weekly Journal entries, Canvas boards and meeting notes save before leaving. Schedule carries edits and the selected occurrence into Meetings. Capture waits for the destination write before removing a source.
+
+**Key decisions**
+- Keep delayed saves during typing and dragging. Flush before changing context so the last edit stays with the right record.
+- Check for intervening writes to whole documents. Keep a failed draft in this tab’s session storage when possible. Recovery requires an explicit choice because it replaces the saved document.
+
+Files include `hub-storage.js`, `hub-search.js`, `index.html`, Journal, Canvas, Meetings, Schedule, Capture and `tests/flows.js`. Remaining proposals are in [the roadmap](ROADMAP.md).
+
 ### Priority 219 — Previous follow-ups in recurring Meetings
 The selected occurrence shows open follow-ups from its immediately preceding date with a shortcut to the original notes. Completion and task conversion stay on the original action.
 

@@ -1660,8 +1660,8 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
-      width: 280px;
-      min-width: 280px;
+      flex: 1 0 206px;
+      min-width: 206px;
       display: flex;
       flex-direction: column;
       max-height: calc(100vh - 180px);

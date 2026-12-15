@@ -1714,6 +1714,147 @@ function startServer() {
     await page.close();
   }
 
+  // Rapid changes, failed writes and linked task handoffs.
+  {
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.setDefaultTimeout(5000);
+    const go = tool => page.goto(BASE + '/' + tool + '.html');
+    await go('schedule');
+    await page.evaluate(() => {
+      localStorage.clear();
+      localStorage.setItem('tutorial-seen-v1','true');
+      HubStorage.set('project-hub-v1', { members: [], projects: [
+        { id: 'p', name: 'Garden', status: 'active', tasks: [
+          { taskId: 'old', title: 'Legacy task', status: 'open', priority: 'med' },
+          { id: 'b', title: 'Blocked task', status: 'blocked' },
+          { id: 'h', title: 'Paused task', status: 'onhold' },
+          { id: 'a', title: 'Archived task example', archived: true }
+        ] },
+        { id: 'q', name: 'Closed', status: 'completed', tasks: [{id: 'c', title: 'Closed task'}] }
+      ] });
+    });
+    await go('index');
+    check('Home includes paused and blocked work and hides archived and closed work', await page.evaluate(() => {
+      document.getElementById('welcome-overlay').style.display = 'none';
+      const tasks = homeOpenTasks(HubStorage.get('project-hub-v1'));
+      openApp('journal-hub');
+      return tasks.length === 3 && tasks[0].id === 'old' && tasks[0].priority === 'medium';
+    }));
+    const frame = page.frameLocator('#app-frame');
+    await frame.locator('#lh-log-textarea').fill('First line\nPrivate details');
+    await page.locator('.sidebar-logo').click();
+    check('Home flushes the outgoing daily entry', await page.evaluate(() =>
+      Object.values(HubStorage.get('log-hub-v1').entries).some(e => e.text === 'First line\nPrivate details')));
+    await page.evaluate(() => openApp('canvas-hub'));
+    await frame.locator('body').evaluate(() => { db.name = 'Board draft'; pulseSave(); });
+    await page.evaluate(() => goHome());
+    check('Home flushes Canvas', await page.evaluate(() => HubStorage.get('canvas-v1').boards.some(b => b.name === 'Board draft')));
+    await go('journal-hub');
+    await page.evaluate(() => lhSendToTask());
+    check('Journal previews only the first line and has no default project',
+      await page.inputValue('dialog [name=title]') === 'First line' && !await page.inputValue('dialog select'));
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => switchJhTab('weekly'));
+    check('Weekly notes remain on the original week', await page.evaluate(() => {
+      const key = rhWeekKey(rhGetMonday(rhWeekOffset));
+      document.getElementById('rh-cap-wins').value = 'Walk';
+      rhAutosave(); rhShiftWeek(-1);
+      return HubStorage.get('review-hub-v1')[key].wins === 'Walk';
+    }));
+    const other = await ctx.newPage();
+    await other.goto(BASE + '/journal-hub.html');
+    await other.evaluate(() => HubStorage.set('log-hub-v1', {entries:{ elsewhere:{text:'Newer'} }}));
+    await other.close();
+    check('A conflicting write retains the draft without replacing the other tab', await page.evaluate(() => {
+      switchJhTab('daily');
+      const field = document.getElementById('lh-log-textarea');
+      field.value = 'Local draft'; field.dispatchEvent(new Event('input'));
+      return !HubStorage.flush() && HubStorage.get('log-hub-v1').entries.elsewhere.text === 'Newer' &&
+        sessionStorage.getItem('hub-unsaved:log-hub-v1').includes('Local draft');
+    }));
+    page.once('dialog', d => d.accept());
+    await page.reload();
+    check('Recovery after reload restores the local draft when selected', await page.inputValue('#lh-log-textarea') === 'Local draft');
+    await go('project-hub');
+    check('List and board use the same open scope and archive switch', await page.evaluate(() => {
+      setView('tasks'); state.allTasksFilter.status = 'open'; renderContent();
+      const visible = () => ['Legacy task','Blocked task','Paused task','Closed task','Archived task example']
+        .map(s => Number(document.body.innerText.includes(s))).join('');
+      const list = visible(); setSubView('kanban'); const board = visible();
+      state.allTasksFilter.archive = true; renderContent();
+      return list === '11100' && board === list && visible() === '00001';
+    }));
+    await go('meetings-hub');
+    await page.evaluate(() => {
+      newMeeting();
+      document.querySelector('#action-input').value = 'Bring tea';
+      document.querySelector('#action-due').value = '2027-01-16';
+      saveAction();
+    });
+    await page.fill('#dt-notes','Remember this');
+    await page.locator('.action-send-btn').first().click({delay:60});
+    check('Unassigned action asks for a destination and keeps its date', !await page.inputValue('dialog select') &&
+      await page.inputValue('dialog [name=due]') === '2027-01-16');
+    await page.click('dialog [data-inbox]');
+    await go('capture-hub');
+    check('Failed promotion stays in the inbox and retry creates one task', await page.evaluate(() => {
+      const item = capData().inbox[0];
+      const original = Storage.prototype.setItem;
+      Storage.prototype.setItem = function(k,v) {
+        if (k === 'project-hub-v1') throw new DOMException('Full','QuotaExceededError');
+        return original.call(this,k,v);
+      };
+      try { promote(item.id, 'project:p'); } finally { Storage.prototype.setItem = original; }
+      const kept = capData().inbox.some(i => i.id === item.id);
+      promote(item.id, 'project:p');
+      const tasks = HubStorage.get('project-hub-v1').projects[0].tasks.filter(t => t.title === 'Bring tea');
+      return kept && tasks.length === 1 && tasks[0].due === '2027-01-16' &&
+        tasks[0].source.tool === 'meetings-hub' && !capData().inbox.length;
+    }));
+    check('Risk and Learning use their editors’ defaults', await page.evaluate(() => {
+      const ts = new Date().toISOString();
+      routeRisk('Rain',ts,'rain'); routeLearning('Plants',ts,'plants');
+      const risk = HubStorage.get('risk-hub-v1').risks[0];
+      return risk.probability === 3 && risk.impact === 3 && risk.status === 'open' &&
+        HubStorage.get('learning-hub-v1').items[0].status === 'to-read';
+    }));
+    await go('meetings-hub');
+    check('Meeting keeps typed notes and follows work promoted via Inbox', await page.evaluate(() => {
+      const m = data.meetings[0]; activeId = m.id; renderDetail();
+      const ph = HubStorage.get('project-hub-v1');
+      const task = ph.projects[0].tasks.at(-1);
+      task.status = 'done'; HubStorage.set('project-hub-v1',ph); renderDetail();
+      return m.notes === 'Remember this' && document.querySelector('[data-task-ref]')?.textContent.includes('Completed');
+    }));
+    await go('schedule');
+    check('Schedule saves the outcome before opening Meetings', await page.evaluate(() => {
+      const m = HubStorage.get('meetings-hub-v1').meetings[0];
+      openMeetingPanel(m.id,m.date); document.querySelector('#mp-outcome').value = 'Tea party';
+      openMeetingInHub();
+      return HubStorage.get('meetings-hub-v1').meetings[0].desiredOutcome === 'Tea party';
+    }));
+    check('Schedule resolves tasks promoted via Inbox', await page.evaluate(() => {
+      const m = HubStorage.get('meetings-hub-v1').meetings[0];
+      openMeetingPanel(m.id,m.date);
+      return document.querySelector('.mp-action [data-task-ref]')?.textContent.includes('Completed');
+    }));
+    await go('goals-hub');
+    check('Goal retries keep one task and a working reference', await page.evaluate(() => {
+      const q = getQuarter(activeQId);
+      const obj = { id: 'garden', title: 'Garden', projectId: 'p',
+        keyResults: [{ id: 'rose', title: 'Plant roses', due: '2027-04-10' }] };
+      q.objectives.push(obj); save();
+      sendKrAsTask('garden','rose'); sendKrAsTask('garden','rose');
+      const tasks = HubStorage.get('project-hub-v1').projects[0].tasks.filter(t => t.source?.resultId === 'rose');
+      return tasks.length === 1 && tasks[0].id === obj.keyResults[0].taskId && tasks[0].due === '2027-04-10' &&
+        document.querySelector('[data-task-ref]')?.dataset.taskRef === tasks[0].id;
+    }));
+    check('Save and handoff flows have no browser errors', !errors.length, errors.join(', '));
+    await page.close();
+  }
+
   await browser.close();
   server.close();
   console.log(failures === 0 ? '\nALL FLOW CHECKS PASSED' : `\n${failures} FLOW CHECK(S) FAILED`);

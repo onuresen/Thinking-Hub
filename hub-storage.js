@@ -44,9 +44,11 @@ window.HubStorage = (() => {
           window.showToast('⚠ Storage full — this change was NOT saved. Export a backup and clean up old data.', 'error');
         }
       }
+      return false;
     }
     _checkQuota();
     _notifySubscribers(key, value);
+    return true;
   }
 
   // ── Storage quota guard ───────────────────────────────────────────────────
@@ -119,6 +121,61 @@ window.HubStorage = (() => {
     _notifySubscribers(e.key, value);
   });
 
-  return { get, set, subscribe, usage };
+  // Flush only dirty editors. The shell calls this synchronously before swapping
+  // frames. pagehide covers direct reloads and standalone tool pages.
+  const writers = new Set();
+  function onFlush(writer) { writers.add(writer); return () => writers.delete(writer); }
+  function flush() {
+    let ok = true;
+    for (const writer of writers) {
+      try { if (writer() === false) ok = false; }
+      catch (error) { console.warn('Could not save pending edits', error); ok = false; }
+    }
+    return ok;
+  }
+  window.addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+
+  // Whole-document editors must not silently replace another tab's newer data.
+  // A failed save can be retried on navigation, or recovered after a reload.
+  function editor(key) {
+    const recoveryKey = 'hub-unsaved:' + key;
+    let baseline = localStorage.getItem(key);
+    let pending = null;
+    function stash(value) {
+      pending = value;
+      try { sessionStorage.setItem(recoveryKey, JSON.stringify(value)); }
+      catch { window.showToast?.('Keep this tab open. The draft could not be backed up.', 'error'); }
+    }
+    function read() {
+      baseline = localStorage.getItem(key);
+      let draft;
+      try { draft = sessionStorage.getItem(recoveryKey); } catch {}
+      if (draft && confirm('Recover this tab’s unsaved ' + key.replace(/(-hub)?-v1$/, '') + ' draft? Saving it replaces the entire saved version for this tool, including changes from other tabs. Cancel discards this draft.')) {
+        pending = JSON.parse(draft);
+        return pending;
+      }
+      if (draft) sessionStorage.removeItem(recoveryKey);
+      pending = null;
+      return get(key);
+    }
+    function write(value) {
+      const current = localStorage.getItem(key);
+      if (current !== baseline) {
+        stash(value);
+        window.showToast?.('This data changed in another tab. Your draft is still here. Reload to choose which version to keep.', 'error');
+        return false;
+      }
+      if (!set(key, value)) { stash(value); return false; }
+      baseline = localStorage.getItem(key);
+      pending = null;
+      try { sessionStorage.removeItem(recoveryKey); } catch {}
+      return true;
+    }
+    onFlush(() => !pending || write(pending));
+    return { read, write, pending: () => !!pending };
+  }
+
+  return { get, set, subscribe, usage, flush, onFlush, editor };
 
 })();

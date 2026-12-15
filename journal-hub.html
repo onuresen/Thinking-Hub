@@ -7,6 +7,7 @@
   <title>Journal</title>
   <script src="hub-storage.js"></script>
   <script src="hub-utils.js"></script>
+  <script src="hub-tasks.js"></script>
   <script src="hub-links.js"></script>
   <script src="hub-data.js"></script>
   <script src="hub-toast.js"></script>
@@ -675,6 +676,7 @@
   let tjInited = false;
 
   function switchJhTab(tab) {
+    if (!HubStorage.flush()) return;
     jhActiveTab = tab;
     document.getElementById('panel-daily').style.display = tab === 'daily' ? 'flex' : 'none';
     document.getElementById('panel-weekly').style.display = tab === 'weekly' ? 'flex' : 'none';
@@ -698,7 +700,9 @@
 
   let lhData = { entries: {} };
   let lhActiveDate = null;
+  const dailyStore = HubStorage.editor(LH_STORAGE_KEY);
   let lhSaveTimer = null;
+  HubStorage.onFlush(() => !lhSaveTimer || lhSaveEntry());
 
   function lhTodayStr() { return HubUtils.todayLocal(); }
 
@@ -748,12 +752,12 @@
   }
 
   function lhLoad() {
-    const raw = HubStorage.get(LH_STORAGE_KEY);
+    const raw = dailyStore.read();
     lhData = raw || { entries: {} };
     if (!lhData.entries) lhData.entries = {};
   }
 
-  function lhSave() { HubStorage.set(LH_STORAGE_KEY, lhData); }
+  function lhSave() { return dailyStore.write(lhData); }
 
   function lhGetEntry(date) { return lhData.entries[date] || { mood: 0, text: '' }; }
 
@@ -843,6 +847,7 @@
   }
 
   function lhOpenDate(dateStr) {
+    if (lhSaveTimer && !lhSaveEntry()) return;
     lhCloseSidebar();
     lhActiveDate = dateStr;
     const e = lhGetEntry(dateStr);
@@ -959,23 +964,32 @@
     const learning = learningTA ? (learningTA.value || '').trim() : '';
     const activeMoodBtn = document.querySelector('.lh-mood-btn.active');
     const activeMood = parseInt(activeMoodBtn?.dataset.mood || '0');
-    if (!text && !activeMood && !learning) return;
+    if (!text && !activeMood && !learning && !lhData.entries[lhActiveDate]) {
+      lhSaveTimer = null;
+      return true;
+    }
 
     if (!lhData.entries[lhActiveDate]) lhData.entries[lhActiveDate] = {};
     lhData.entries[lhActiveDate].mood = activeMood;
     lhData.entries[lhActiveDate].text = text;
     lhData.entries[lhActiveDate].learning = learning;
     lhData.entries[lhActiveDate].updatedAt = new Date().toISOString();
-    lhSave();
+    if (!lhSave()) {
+      document.getElementById('lh-save-status').textContent = 'Unsaved · try again';
+      return false;
+    }
+    lhSaveTimer = null;
     lhRenderAll();
 
     const ss = document.getElementById('lh-save-status');
     if (ss) { ss.textContent = 'Saved ✓'; ss.className = 'lh-save-status saved'; }
     const db = document.getElementById('lh-delete-btn');
     if (db) db.style.display = '';
+    return true;
   }
 
   function lhSendToDecision() {
+    if (!HubStorage.flush()) return;
     const e = lhData.entries[lhActiveDate];
     if (!e || (!e.text && !e.learning)) { showToast('Write something first'); return; }
     const arr = Array.isArray(HubStorage.get('decision-hub-v1')) ? HubStorage.get('decision-hub-v1') : [];
@@ -987,23 +1001,19 @@
   }
 
   function lhSendToTask() {
-    const e = lhData.entries[lhActiveDate];
-    if (!e || !e.text) { showToast('Write something first'); return; }
-    const phData = HubStorage.get('project-hub-v1');
-    const projects = phData && Array.isArray(phData.projects) ? phData.projects : [];
-    if (!projects.length) { showToast('No projects yet — create one in Projects first'); return; }
-    const title = e.text.slice(0, 80).replace(/\n/g, ' ');
-    const taskId = 'tsk-' + Date.now().toString(36);
-    const proj = projects[0];
-    if (!Array.isArray(proj.tasks)) proj.tasks = [];
-    proj.tasks.push({ taskId, title, status: 'open', priority: 'med', assignees: [], createdAt: new Date().toISOString() });
-    HubStorage.set('project-hub-v1', phData);
-    showToast('Task added to ' + proj.name);
+    const field = document.getElementById('lh-log-textarea');
+    const selected = field.value.slice(field.selectionStart, field.selectionEnd).trim();
+    if (!HubStorage.flush()) return;
+    if (!field.value.trim()) { showToast('Write something first'); return; }
+    // Only the reviewed title travels. Never send the rest of a private entry.
+    HubTasks.send({ preview: true, title: (selected || field.value.trim().split('\n')[0]).replace(/\s+/g, ' '),
+      source: { tool: 'journal-hub', id: lhActiveDate, key: 'journal:' + lhActiveDate } });
   }
 
   function lhDeleteEntry() {
     if (!lhData.entries[lhActiveDate]) return;
     if (!confirm('Delete this entry?')) return;
+    clearTimeout(lhSaveTimer); lhSaveTimer = null;
     delete lhData.entries[lhActiveDate];
     lhSave();
     lhRenderAll();
@@ -1055,6 +1065,8 @@
   let rhWeekOffset = 0;
   let rhReviewData = {};
   let rhSaveTimer = null;
+  const weeklyStore = HubStorage.editor(RH_STORAGE_KEY);
+  HubStorage.onFlush(() => !rhSaveTimer || rhSaveAll());
   let rhDragTask = null;
 
   function rhGetMonday(offset) {
@@ -1082,7 +1094,7 @@
   function rhIsoDate(d) { return HubUtils.localYmd(d); }
 
   function rhLoadAll() {
-    rhReviewData = HubStorage.get(RH_STORAGE_KEY) || {};
+    rhReviewData = weeklyStore.read() || {};
   }
 
   function rhGetWeekData(key) {
@@ -1091,7 +1103,9 @@
   }
 
   function rhSaveAll() {
-    HubStorage.set(RH_STORAGE_KEY, rhReviewData);
+    clearTimeout(rhSaveTimer);
+    if (!weeklyStore.write(rhReviewData)) return false;
+    rhSaveTimer = null;
     const chip = document.getElementById('rh-save-chip');
     if (!chip) return;
     chip.classList.add('show');
@@ -1406,11 +1420,7 @@
     const key = rhWeekKey(monday);
     const wd = rhGetWeekData(key);
     const rockIds = new Set((wd.rocks || []).filter(Boolean).map(r => r.id));
-    const allTasks = HubData.getAllTasks ? HubData.getAllTasks() : [];
-    const projects = HubData.getProjects ? HubData.getProjects() : [];
-    const projectMap = {};
-    projects.forEach(p => projectMap[p.id] = p.name);
-    const open = allTasks.filter(t => !t.done && t.status !== 'done' && !rockIds.has(t.id));
+    const open = HubTasks.openTasks().filter(t => !rockIds.has(t.id));
     const el = document.getElementById('rh-open-tasks-list');
     if (!el) return;
     if (!open.length) {
@@ -1418,11 +1428,11 @@
       return;
     }
     el.innerHTML = open.slice(0, 30).map(t => {
-      const proj = t.projectId ? (projectMap[t.projectId] || '') : '';
-      const titleJSON = JSON.stringify(t.title || t.text || 'Task');
-      return `<div class="rh-open-task-chip" draggable="true"
-        ondragstart="rhDragTask={id:'${t.id}',title:${titleJSON}}"
-        onclick="rhAddRock({id:'${t.id}',title:${titleJSON}})">
+      const proj = t._projectName;
+      const payload = HubUtils.esc(JSON.stringify({ id: t.id, title: t.title || t.text || 'Task' }));
+      return `<div class="rh-open-task-chip" draggable="true" data-rock="${payload}"
+        ondragstart="rhDragTask=JSON.parse(this.dataset.rock)"
+        onclick="rhAddRock(JSON.parse(this.dataset.rock))">
         <div class="rh-chip-dot"></div>
         <div class="rh-chip-title">${_rhEsc(t.title || t.text || 'Task')}</div>
         ${proj ? `<div class="rh-chip-project">${_rhEsc(proj)}</div>` : ''}
@@ -1432,6 +1442,7 @@
   }
 
   function rhShiftWeek(delta) {
+    if (!HubStorage.flush()) return;
     rhWeekOffset += delta;
     const nb = document.getElementById('rh-next-btn');
     if (nb) nb.disabled = rhWeekOffset >= 0;
@@ -1540,8 +1551,7 @@
       }
       return;
     }
-    const tasks = (() => { try { return HubData.getAllTasks(); } catch { return []; } })();
-    const openTasks = tasks.filter(t => !t.done);
+    const openTasks = HubTasks.openTasks();
     if (!openTasks.length) { area.innerHTML = ''; return; }
     const opts = openTasks.map(t =>
       `<option value="${t.id}" data-project="${esc(t._projectName||'')}" data-pid="${t._projectId||''}">${esc(t.title)} — ${esc(t._projectName||'')}</option>`
@@ -1705,8 +1715,7 @@
   }
   function renderLogForm() {
     const wrap = document.getElementById('tj-log-form'); if (!wrap) return;
-    const tasks = (() => { try { return HubData.getAllTasks(); } catch { return []; } })();
-    const openTasks = tasks.filter(t => !t.done);
+    const openTasks = HubTasks.openTasks();
     const opts = openTasks.map(t => `<option value="${t.id}" data-project="${esc(t._projectName || '')}" data-pid="${t._projectId || ''}">${esc(t.title)}${t._projectName ? ` — ${esc(t._projectName)}` : ''}</option>`).join('');
     const now = new Date();
     const hh = String(now.getHours()).padStart(2, '0'), mm = String(now.getMinutes()).padStart(2, '0');
@@ -1826,10 +1835,10 @@
       if (ph) {
         try {
           for (const proj of (ph.projects||[])) {
-            const t = (proj.tasks||[]).find(t => t.id === tid);
-            if (t) { t.done = true; t.status = 'done'; break; }
+            const t = (proj.tasks||[]).find(t => (t.id || t.taskId) === tid);
+            if (t) { t.done = true; t.status = 'done'; t.completedAt = t.updatedAt = new Date().toISOString(); break; }
           }
-          HubStorage.set('project-hub-v1', ph);
+          if (!HubStorage.set('project-hub-v1', ph)) return;
         } catch {}
       }
     }

@@ -383,7 +383,12 @@
 
   function load() {
     data = HubStorage.get(STORAGE_KEY) || { risks: [] };
+    if (Array.isArray(data)) data = { risks: data };
     if (!data.risks) data.risks = [];
+    for (const risk of data.risks) {
+      if (risk.status === 'identified') risk.status = 'open';
+      for (const field of ['probability','impact']) if (risk[field] === 'medium') risk[field] = 3;
+    }
   }
   function save() { HubStorage.set(STORAGE_KEY, data); }
 

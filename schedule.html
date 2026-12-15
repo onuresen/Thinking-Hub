@@ -8,6 +8,7 @@
   <title>Schedule</title>
   <script src="hub-storage.js"></script>
   <script src="hub-utils.js"></script>
+  <script src="hub-tasks.js"></script>
   <script src="hub-links.js"></script>
   <script src="hub-data.js"></script>
   <script src="hub-bootstrap.js"></script>
@@ -1119,7 +1120,7 @@ ${calendarTagButton(iso, tagDef)}
     // when their task is still there: the task row already shows it.
     function ownItemsByProject(projects, cfg) {
       const known = new Set();
-      projects.forEach(p => { (p.tasks || []).forEach(t => known.add(t.id)); (p.milestones || []).forEach(ms => known.add(ms.id)); });
+      projects.forEach(p => { (p.tasks || []).forEach(t => known.add(t.id || t.taskId)); (p.milestones || []).forEach(ms => known.add(ms.id)); });
       const out = {};
       filteredItems(cfg.startIso, addDays(cfg.endIso, -1)).forEach(it => {
         if (it.sourceTool === 'project-hub' && known.has(it.sourceId)) return;
@@ -1147,7 +1148,7 @@ ${calendarTagButton(iso, tagDef)}
       try { projects = (JSON.parse(localStorage.getItem('project-hub-v1') || '{}').projects || []); } catch {}
       const meetings = ui.visibleLayers.has('commitment') ? meetingsByProject() : {};
       const own = ownItemsByProject(projects, cfg);
-      const groups = projects.filter(p => p.status !== 'done').map(p => ({ proj: p, id: p.id, name: p.name, color: p.color || 'var(--text3)' }));
+      const groups = projects.filter(HubTasks.available).map(p => ({ proj: p, id: p.id, name: p.name, color: p.color || 'var(--text3)' }));
       if ((meetings[''] || []).length || (own[''] || []).length) groups.push({ proj: null, id: '', name: 'No project', color: 'var(--text3)' });
 
       if (!groups.length) {
@@ -1194,12 +1195,13 @@ ${calendarTagButton(iso, tagDef)}
         const p = g.proj;
         const color = g.color;
         const collapsed = ui.collapsedProjects.has(g.id || '__none');
-        const tasks = p ? (p.tasks || []).filter(t => t.due && !t.done).sort((a, b) => a.due.localeCompare(b.due)) : [];
+        const live = (p?.tasks || []).filter(HubTasks.live).map(HubTasks.normalize);
+        const tasks = live.filter(t => t.due).sort((a,b) => a.due.localeCompare(b.due));
         const milestones = p ? (p.milestones || []).filter(ms => ms.date).sort((a, b) => a.date.localeCompare(b.date)) : [];
         const items = (own[g.id] || []).slice().sort((a, b) => (a.start || '').localeCompare(b.start || ''));
         const meets = (meetings[g.id] || []);
-        const openCount = p ? (p.tasks || []).filter(t => !t.done).length : 0;
-        const noDue = p ? (p.tasks || []).filter(t => !t.due && !t.done).length : 0;
+        const openCount = live.length;
+        const noDue = openCount - tasks.length;
         const upcomingMeets = meets.filter(m => m.date >= TODAY).length;
         const meta = [];
         if (p) meta.push(`${openCount} open`);
@@ -1394,6 +1396,7 @@ ${calendarTagButton(iso, tagDef)}
     }
 
     function openDrawer(id, prefillDate, prefillTime) {
+      if (!flushMeetingPanel()) return;
       closeMeetingPanel();
       ui.drawerItemId = id;
       const item = id ? state.items.find(it => it.id === id) : null;
@@ -1547,7 +1550,7 @@ ${calendarTagButton(iso, tagDef)}
       const msMap = {};
       for (const project of (phData.projects || [])) {
         for (const task of (project.tasks || [])) {
-          taskMap[task.id] = { task, project };
+          taskMap[task.id || task.taskId] = { task: HubTasks.normalize(task), project };
         }
         for (const ms of (project.milestones || [])) {
           msMap[ms.id] = { ms, project };
@@ -1588,6 +1591,7 @@ ${calendarTagButton(iso, tagDef)}
     }
 
     function openMeetingPanel(id, date) {
+      if (!flushMeetingPanel()) return;
       const data = _readMeetings();
       const m = (data.meetings || []).find(x => x.id === id);
       if (!m) return;
@@ -1598,7 +1602,9 @@ ${calendarTagButton(iso, tagDef)}
       const when = [date || m.date, occ.time, occ.durationMins ? occ.durationMins + ' min' : '']
         .filter(Boolean).join(' · ');
       const notes = String(log.notes || '').trim();
-      const actions = (log.actionItems || []).filter(a => !a.done);
+      const taskIndex = HubTasks.index();
+      const actions = (log.actionItems || []).map(a => ({ ...a, taskId: HubTasks.linkedAction(m, a, taskIndex) }))
+        .filter(a => !a.done || a.taskId);
       const projects = HubData.getProjects().slice().sort((a, b) => (a.name || '').localeCompare(b.name || ''));
 
       document.getElementById('mp-title').textContent = (m.recurring ? '🔁 ' : '▣ ') + (m.title || 'Meeting');
@@ -1616,12 +1622,13 @@ ${calendarTagButton(iso, tagDef)}
           <input class="sch-input" id="mp-outcome" type="text" value="${esc(m.desiredOutcome || '')}" placeholder="What should this meeting decide or produce?" />
         </div>
         ${m.obsidianNote ? `<div class="sch-field"><label class="sch-label">Vault note</label><div class="mp-note-path">⟡ ${esc(m.obsidianNote)}</div></div>` : ''}
-        ${actions.length ? `<div class="sch-field"><label class="sch-label">Open actions</label>
-          ${actions.map(a => `<div class="mp-action">○ ${esc(a.text || '')}</div>`).join('')}</div>` : ''}
+        ${actions.length ? `<div class="sch-field"><label class="sch-label">Actions and linked tasks</label>
+          ${actions.map(a => `<div class="mp-action">${a.taskId || a.taskCreated ? HubTasks.link(a, taskIndex) : '○'} ${esc(a.text || '')}</div>`).join('')}</div>` : ''}
         <div class="sch-field">
           <label class="sch-label">Notes</label>
           <div class="mp-notes">${notes ? esc(notes.length > 600 ? notes.slice(0, 599) + '…' : notes) : '<span class="mp-empty">No notes yet.</span>'}</div>
         </div>`;
+      _meetingPanel.original = panelValues();
       document.getElementById('sch-meeting-drawer').classList.add('open');
     }
 
@@ -1631,17 +1638,32 @@ ${calendarTagButton(iso, tagDef)}
       _meetingPanel = null;
     }
 
-    function saveMeetingPanel() {
-      if (!_meetingPanel) return;
+    function panelValues() {
+      return { projectId: document.getElementById('mp-project').value || null,
+        desiredOutcome: document.getElementById('mp-outcome').value.trim() };
+    }
+    function flushMeetingPanel() {
+      if (!_meetingPanel) return true;
+      const next = panelValues(), before = _meetingPanel.original;
+      const changed = Object.keys(next).filter(key => next[key] !== before[key]);
+      if (!changed.length) return true;
       const data = _readMeetings();
       const m = (data.meetings || []).find(x => x.id === _meetingPanel.id);
-      if (!m) { closeMeetingPanel(); return; }
+      if (!m || changed.some(key => (m[key] || '') !== (before[key] || '') && (m[key] || '') !== (next[key] || ''))) {
+        showToast('Meeting changed elsewhere. Copy your edits before reopening.');
+        return false;
+      }
+      for (const key of changed) m[key] = next[key];
       const sel = document.getElementById('mp-project');
-      m.projectId = sel.value || null;
-      m.projectName = sel.value ? sel.options[sel.selectedIndex].text : null;
-      m.desiredOutcome = document.getElementById('mp-outcome').value.trim();
-      if (typeof HubUtils !== 'undefined' && HubUtils.stampUpdate) HubUtils.stampUpdate(m);
-      HubStorage.set('meetings-hub-v1', data);
+      if (changed.includes('projectId')) m.projectName = sel.value ? sel.options[sel.selectedIndex].text : null;
+      m.updatedAt = new Date().toISOString();
+      if (!HubStorage.set('meetings-hub-v1', data)) return false;
+      _meetingPanel.original = next;
+      return true;
+    }
+    HubStorage.onFlush(flushMeetingPanel);
+    function saveMeetingPanel() {
+      if (!flushMeetingPanel()) return;
       closeMeetingPanel();
       showToast('Meeting saved');
       render();
@@ -1649,6 +1671,7 @@ ${calendarTagButton(iso, tagDef)}
 
     function openMeetingInHub() {
       if (!_meetingPanel) return;
+      if (!flushMeetingPanel()) return;
       const { id, date } = _meetingPanel;
       closeMeetingPanel();
       parent.postMessage({ type: 'hub-navigate', tool: 'meetings-hub', itemId: id, occurrenceDate: date }, window.location.origin || '*');

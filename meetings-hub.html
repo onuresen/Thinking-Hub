@@ -7,6 +7,7 @@
   <title>Meetings</title>
   <script src="hub-storage.js"></script>
   <script src="hub-utils.js"></script>
+  <script src="hub-tasks.js"></script>
   <script src="hub-obsidian.js"></script>
   <script src="hub-vault-bridge.js"></script>
   <script src="hub-vault-notes.js"></script>
@@ -370,9 +371,16 @@
     if (anchor) { m.date = anchor.date; m.time = anchor.time; m.durationMins = anchor.durationMins; }
   }
 
+  let actionIndex = new Map();
+  function linkedAction(m, a) {
+    return HubTasks.linkedAction(m, a, actionIndex);
+  }
+  function pendingAction(m, a) {
+    return HubTasks.pendingAction(m, a, actionIndex);
+  }
   function countOpenActions(m) {
     const items = m.recurring ? (m.log || []).flatMap(l => l.actionItems || []) : (m.actionItems || []);
-    return items.filter(a => !a.done && !a.taskCreated).length;
+    return items.filter(a => pendingAction(m, a)).length;
   }
 
   function fmtShortDate(dateStr) {
@@ -380,12 +388,13 @@
   }
 
   function selectOccurrence(dateStr) {
-    flushCurrentDetail();
+    if (!flushCurrentDetail()) return;
     activeOccDate = dateStr;
     renderDetail();
   }
 
   function addManualOccurrence() {
+    if (!flushNotes()) return;
     const m = activeMeeting(); if (!m || !m.recurring) return;
     const input = document.getElementById('occ-add-date');
     const dateStr = input ? input.value : '';
@@ -439,13 +448,16 @@
   // ── Storage ───────────────────────────────────────────────────────────────────
 
   function load() {
-    data = HubStorage.get(STORAGE_KEY) || { meetings: [], templates: [] };
+    data = meetingStore.read() || { meetings: [], templates: [] };
     if (!data.meetings)  data.meetings  = [];
     if (!data.templates) data.templates = [];
     data.meetings.forEach(m => normalizeMeeting(m));
   }
 
-  function save() { HubStorage.set(STORAGE_KEY, data); }
+  const meetingStore = HubStorage.editor(STORAGE_KEY);
+  function save() { return meetingStore.write(data); }
+  function flushNotes() { return !saveTimer || flushCurrentDetail(); }
+  HubStorage.onFlush(flushNotes);
 
   function activeMeeting() { return data.meetings.find(m => m.id === activeId) || null; }
 
@@ -553,6 +565,7 @@
   }
 
   function renderList() {
+    actionIndex = HubTasks.index();
     const q = (document.getElementById('list-search')?.value || '').toLowerCase();
     const list = document.getElementById('meeting-list');
     if (!list) return;
@@ -1548,7 +1561,7 @@
 
   function openMeeting(id, occurrenceDate) {
     closeSidebar();
-    flushCurrentDetail();
+    if (!flushCurrentDetail()) return;
     if (id !== activeId) activeOccDate = null;
     activeId = id;
     const m = activeMeeting();
@@ -1572,6 +1585,7 @@
   }
 
   function renderDetail() {
+    if (!flushNotes()) return;
     const m = activeMeeting();
     const empty = document.getElementById('detail-empty');
     const content = document.getElementById('detail-content');
@@ -1580,7 +1594,8 @@
     content.style.display = 'flex';
 
     const target = activeLogEntry(m); // notes/actionItems/decisions live here (m itself, or this week's log entry)
-    const openActions = (target.actionItems || []).filter(a => !a.done).length;
+    actionIndex = HubTasks.index();
+    const openActions = (target.actionItems || []).filter(a => pendingAction(m, a)).length;
     const decisionCount = (target.decisions || []).length;
     const detailKey = JSON.stringify([m.id, activeOccDate]);
     const previousScroll = content.dataset.detailKey === detailKey ? content.querySelector('.detail-scroll')?.scrollTop : 0;
@@ -1593,20 +1608,21 @@
       `<option value="${k}"${m.type === k ? ' selected' : ''}>${v.icon} ${v.label}</option>`
     ).join('');
 
+    const destination = projects.find(p => p.id === m.projectId && HubTasks.available(p));
     const actionsHtml = (target.actionItems || []).map(a => `
       <div class="action-item" draggable="true" data-drag-id="${a.id}" id="ai-${a.id}">
-        <button type="button" class="action-check${a.done ? ' done' : ''}" aria-label="Complete action: ${esc(a.text)}" aria-pressed="${!!a.done}" onclick="toggleAction('${a.id}')"></button>
-        <div class="action-text${a.done ? ' done' : ''}">${esc(a.text)}</div>
-        ${!a.taskCreated
-          ? `<button class="action-send-btn" onclick="sendActionToProjectHub('${a.id}')" title="Create task in Projects">→ Projects</button>`
-          : `<span class="action-send-btn sent">✓ Task created</span>`}
+        ${linkedAction(m,a) || a.taskCreated ? '' : `<button type="button" class="action-check${a.done ? ' done' : ''}" aria-label="Complete action: ${esc(a.text)}" aria-pressed="${!!a.done}" onclick="toggleAction('${a.id}')"></button>`}
+        <div class="action-text${a.done && !linkedAction(m,a) ? ' done' : ''}">${esc(a.text)}</div>
+        ${linkedAction(m,a) || a.taskCreated
+          ? HubTasks.link({ taskId: linkedAction(m,a) }, actionIndex)
+          : `<button class="action-send-btn" onclick="sendActionToProjectHub('${a.id}')" title="Create task in Projects">→ ${esc(destination?.name || 'Choose project…')}</button>`}
         <button class="action-del-btn" onclick="deleteAction('${a.id}')" title="Remove">✕</button>
       </div>`).join('');
 
     const previousDate = m.recurring ? m.occurrenceDates.map(o => o.date)
       .filter(date => date < target.date).sort().pop() : null;
     const previous = previousDate ? m.log.find(entry => entry.date === previousDate) : null;
-    const followUps = (previous?.actionItems || []).filter(action => !action.done && !action.taskCreated);
+    const followUps = (previous?.actionItems || []).filter(action => pendingAction(m, action));
     const followUpHtml = followUps.length ? `<div class="previous-followups">
       <div class="previous-followups-head">
         <strong>Open follow-ups · ${fmtShortDate(previousDate)}</strong>
@@ -1806,8 +1822,9 @@
   // ── Flush + scheduleSave ──────────────────────────────────────────────────────
 
   function flushCurrentDetail() {
-    if (!activeId) return;
-    const m = activeMeeting(); if (!m) return;
+    clearTimeout(saveTimer);
+    const m = activeMeeting();
+    if (!m) { saveTimer = null; return true; }
     const v = id => { const el = document.getElementById(id); return el ? el.value : null; };
     if (v('dt-title')   !== null) m.title          = v('dt-title');
     if (v('dt-type')    !== null) m.type            = v('dt-type');
@@ -1821,7 +1838,14 @@
       if (v('dt-time')     !== null) m.time           = v('dt-time');
       if (v('dt-duration') !== null) m.durationMins   = parseInt(v('dt-duration'), 10) || null;
     }
-    save();
+    if (saveTimer) m.updatedAt = new Date().toISOString();
+    if (!save()) {
+      const indicator = document.getElementById('save-indicator');
+      if (indicator) indicator.textContent = 'Unsaved';
+      return false;
+    }
+    saveTimer = null;
+    return true;
   }
 
   function scheduleSave() {
@@ -1829,8 +1853,7 @@
     const ind = document.getElementById('save-indicator');
     if (ind) ind.textContent = 'saving…';
     saveTimer = setTimeout(() => {
-      const m = activeMeeting(); if (m) HubUtils.stampUpdate(m);
-      flushCurrentDetail();
+      if (!flushCurrentDetail()) return;
       const ind2 = document.getElementById('save-indicator');
       if (ind2) { ind2.textContent = 'saved'; setTimeout(() => { if (ind2) ind2.textContent = ''; }, 1500); }
       renderList();
@@ -1872,6 +1895,7 @@
   }
 
   function deleteAction(id) {
+    if (!flushNotes()) return;
     const m = activeMeeting(); if (!m) return;
     const target = activeLogEntry(m);
     target.actionItems = (target.actionItems || []).filter(a => a.id !== id);
@@ -1879,27 +1903,20 @@
   }
 
   function sendActionToProjectHub(actionId) {
+    if (!flushNotes()) return;
     const m = activeMeeting(); if (!m) return;
-    const target = activeLogEntry(m);
-    const a = (target.actionItems || []).find(x => x.id === actionId); if (!a) return;
-    const ph = HubStorage.get('project-hub-v1');
-    if (!ph || !Array.isArray(ph.projects) || !ph.projects.length) {
-      showToast('Open Projects first to create a project', 'warn'); return;
-    }
-    const taskId = uid();
-    const task = {
-      id: taskId, title: a.text, done: false, status: 'open', priority: 'med',
-      notes: `From meeting: ${m.title || ''}`, createdAt: new Date().toISOString(),
-    };
-    let added = false;
-    if (m.projectId) {
-      const proj = ph.projects.find(p => p.id === m.projectId);
-      if (proj) { if (!proj.tasks) proj.tasks = []; proj.tasks.push(task); added = true; }
-    }
-    if (!added) { if (!ph.projects[0].tasks) ph.projects[0].tasks = []; ph.projects[0].tasks.push(task); }
-    HubStorage.set('project-hub-v1', ph);
-    a.taskCreated = true; a.taskId = taskId;
-    save(); renderDetail(); renderList();
+    const entry = activeLogEntry(m);
+    const a = (entry.actionItems || []).find(x => x.id === actionId);
+    if (!a || a.taskId) return;
+    HubTasks.send({ title: a.text, projectId: m.projectId, due: a.dueDate,
+      source: { tool: 'meetings-hub', id: m.id, actionId, date: entry.date,
+        key: 'meeting:' + m.id + ':' + actionId } }, ({ task }) => {
+      a.taskCreated = true;
+      a.taskId = task.id;
+      if (!save()) return false;
+      renderDetail();
+      renderList();
+    });
   }
 
   function sendMeetingAsDecision() {
@@ -1990,6 +2007,7 @@
   }
   function closeActionModal() { document.getElementById('action-modal-overlay').classList.remove('open'); }
   function saveAction() {
+    if (!flushNotes()) return;
     const text = document.getElementById('action-input').value.trim(); if (!text) return;
     const m = activeMeeting(); if (!m) return;
     const target = activeLogEntry(m);
@@ -1997,13 +2015,14 @@
     const dueDate = document.getElementById('action-due').value || null;
     target.actionItems.push({ id: uid(), text, done: false, taskCreated: false, dueDate, createdAt: new Date().toISOString() });
     HubUtils.stampUpdate(m);
-    save(); showToast('Action saved'); closeActionModal(); renderDetail(); renderList();
+    if (save()) showToast('Action saved');
+    closeActionModal(); renderDetail(); renderList();
   }
 
   // ── New / archive / delete meeting ───────────────────────────────────────────
 
   function newMeeting() {
-    flushCurrentDetail();
+    if (!flushCurrentDetail()) return;
     const m = normalizeMeeting({
       id: uid(), title: '', date: HubUtils.todayLocal(),
       type: 'custom', desiredOutcome: '', attendees: '', attendeesList: [],
@@ -2017,6 +2036,7 @@
   }
 
   function archiveMeeting() {
+    if (!flushNotes()) return;
     if (!activeId) return;
     const m = data.meetings.find(x => x.id === activeId); if (!m) return;
     HubUtils.stampArchive(m, !m.archived);
@@ -2164,6 +2184,7 @@
   }
 
   function toggleShowArchived() {
+    if (!flushNotes()) return;
     showArchived = !showArchived;
     activeId = null;
     renderList();
@@ -2172,6 +2193,7 @@
   }
 
   function deleteMeeting() {
+    if (!flushNotes()) return;
     if (!activeId) return;
     if (!confirm('Delete this meeting and all its notes?')) return;
     data.meetings = data.meetings.filter(m => m.id !== activeId);

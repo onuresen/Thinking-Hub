@@ -101,7 +101,7 @@ window.HubLinks = (() => {
         for (const p of (data.projects || [])) {
           items.push({ id: p.id, label: p.name || '(untitled project)', subtitle: 'Project' });
           for (const t of (p.tasks || [])) {
-            items.push({ id: t.id, label: t.title || '(untitled)', subtitle: p.name });
+            items.push({ id: t.id || t.taskId, label: t.title || '(untitled)', subtitle: p.name });
           }
         }
         return items;
@@ -943,7 +943,7 @@ window.HubLinks = (() => {
     arr((HubStorage.get('learning-hub-v1') || {}).items).filter(r => r && !r.archived).forEach(r =>
       items.push({ tool: 'learning-hub', id: r.id, label: r.title || '(untitled)', text: r.title }));
     projects.forEach(p => arr(p.tasks).filter(t => t && !t.archived).forEach(t =>
-      items.push({ tool: 'project-hub', id: t.id, label: t.title || '(untitled task)', text: t.title, own: p.id })));
+      items.push({ tool: 'project-hub', id: t.id || t.taskId, label: t.title || '(untitled task)', text: t.title, own: p.id })));
 
     const out = [];
     items.forEach(it => {
