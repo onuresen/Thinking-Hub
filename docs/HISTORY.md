@@ -4,6 +4,9 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### Priority 235 — Documentation review
+README.md follows the 21 sidebar destinations. ai-upload-guide.md maps the 26 possible Full Backup sections and separates recovery from limited sharing. The changelog records the P230–234 fixes. No storage or runtime change.
+
 ### Priority 234 — Everyday Help
 Help starts with seven everyday questions. Each can open the appropriate tool, form or shell control. Search includes examples, features and familiar words. Added Machi, Cabinet and Signals. Updated both tours, sidebar descriptions and the Capture, Ideas and Decisions instructions.
 

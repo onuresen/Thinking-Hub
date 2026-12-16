@@ -6,11 +6,11 @@
 ![Status](https://img.shields.io/badge/status-active-brightgreen)
 ![Vanilla JS](https://img.shields.io/badge/Vanilla_JS-no_framework-f7df1e)
 ![No Build Step](https://img.shields.io/badge/build-none-lightgrey)
-![Tools](https://img.shields.io/badge/tools-23-blueviolet)
+![Tools](https://img.shields.io/badge/tools-21-blueviolet)
 ![Obsidian](https://img.shields.io/badge/Obsidian-integrated-483699)
-![Local First](https://img.shields.io/badge/data-100%25_local-3ecf8e)
+![Local First](https://img.shields.io/badge/storage-local-3ecf8e)
 
-*Think clearly, plan deliberately, decide confidently — 23 connected tools in one shell, no build step required.*
+*A place for today’s tasks, the people and dates you care about, and thoughts you want to come back to.*
 
 **[Open Thinking Hub](https://onuresen.github.io/Thinking-Hub/)**
 
@@ -20,13 +20,9 @@
 
 ## What is Thinking Hub?
 
-Thinking Hub is a multi-tool personal productivity suite that runs entirely in the browser — no Node.js, no build step, no framework. A single shell (`index.html`) loads individual tools inside an `<iframe>` and they all share state through `HubStorage` (localStorage — **all data stays on your machine**).
+Start on Home. Write a thought in Capture, add a birthday in Schedule or check an application in Projects. Use Evening to look back on today and see what is coming tomorrow. Open Help for short answers and buttons that take you straight to the right place.
 
-> **"One shell. All the tools you actually need."**
-
-It covers the full arc of knowledge work: capturing raw ideas, structuring projects, making decisions, running retrospectives, tracking OKRs, managing risks, and logging daily reflections. All tools talk to each other through a cross-linking system and a global Cmd+K search.
-
-Works fully offline as an installable PWA. **Deliberately local-first:** application records stay in browser storage — there is no cloud database, third-party sync, account, telemetry, or analytics. Fonts, icons, and runtime libraries are self-hosted. Move data between machines with Full Backup export/import in ⚙️ Data & Backup. Optional AI can use a reviewed Microsoft Copilot copy/open handoff with no key or an explicitly triggered direct Anthropic request, subject to deployment policy.
+Works fully offline as an installable PWA. **Deliberately local-first:** application records stay in browser storage — there is no cloud database, third-party sync, account, telemetry, or analytics. Fonts, icons, and runtime libraries are self-hosted. Move data between machines with Full Backup export/import in Settings → Export & Import. Optional AI can use a reviewed Microsoft Copilot copy/open handoff with no key or an explicitly triggered direct Anthropic request, subject to deployment policy.
 
 For managed deployments, use a published [versioned release](https://github.com/onuresen/Thinking-Hub/releases) and verify its SHA-256 checksum. The canonical source version is in [`VERSION`](VERSION), with release impact recorded in [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -34,51 +30,22 @@ For managed deployments, use a published [versioned release](https://github.com/
 
 ## Tools
 
-Tools are grouped by the kind of work they support.
+The sidebar has 21 destinations. Search opens from any of them.
 
-### Daily Work
+| Group | Where to start |
+|---|---|
+| Work | **Projects** keeps tasks, milestones and application history. **Schedule** brings together appointments, birthdays, religious days and leave. **Meetings** shares dated notes with Schedule. **Tools** shows which projects use each tool. |
+| Think | **Learning** keeps reading highlights. Send one to **Ideas** to review before voting. **Canvas** connects sketches and live cards. **Journal** combines Daily, Weekly Review and Time Journal. **Capture** holds thoughts until you choose a destination. |
+| Overview | **Graph** traces dependencies. **Machi** offers a walk through your records. **Signals** collects readings and topics to follow. **Cabinet** brings back past writing, kept postcards and projects. |
+| Direction | **Decisions** records choices, open questions and assumptions. **Goals** tracks quarterly objectives and key results. **Risks** tracks potential problems, owners and review dates. |
+| People | **People** keeps contacts and team roles. **Stakeholders** groups organizations and tracks what you are waiting for. |
+| You & help | **Profile** shows your identity and milestones. **Tags** manages shared topics. **Help** opens everyday guides, tool descriptions, suggested workflows and optional frameworks. |
 
-| Tool | What it does |
-|------|-------------|
-| **Projects** | Projects, tasks, roles, WIP-limited kanban, priority views, and cross-tool links |
-| **Schedule** | Calendar and timeline views that sync due dates from Projects |
-| **Meetings** | Structured meeting notes with decisions, participants, and action items |
-| **Capture** | A fast inbox for notes, tasks, ideas, decisions, and references before triage |
-| **Journal** | Daily reflection, weekly review, retrospective time journaling, mood and energy patterns, Bullet Journal modes, and Feynman prompts |
+### Try a handoff
 
-### People & Network
-
-| Tool | What it does |
-|------|-------------|
-| **Dependency Graph** | Visualize task dependencies, trace paths, filter orphans, and annotate edges |
-| **People** | See team roles and workload in one place, including who is over-allocated |
-| **Stakeholders** | Power/interest mapping with PMBOK-aligned engagement levels |
-| **Tool Portfolio** | Curate tools and vendors with Technology Radar rings and TOGAF layers |
-| **Machi** | Turn workspace activity into a living pixel city whose districts reflect your work |
-
-### Learning & Ideas
-
-| Tool | What it does |
-|------|-------------|
-| **Learning** | Reading and learning records with Feynman-style key insights |
-| **Idea Swiper** | Rapidly triage ideas into Like / Super / Nope and promote survivors into projects |
-| **Canvas** | An infinite canvas for freeform notes, diagrams, and spatial thinking |
-
-### Strategy & Decisions
-
-| Tool | What it does |
-|------|-------------|
-| **Decisions** | Structured decisions with Cynefin domains, confidence, assumptions, alignment, and outcome calibration |
-| **Goals** | Quarterly OKRs with committed or aspirational key results and linked projects |
-| **Risk Register** | Heat-map risk tracking with owners, treatments, and review dates |
-
-### Tools & Focus
-
-| Tool | What it does |
-|------|-------------|
-| **Profile** | Identity, milestones, badges, streaks, and an activity heatmap |
-| **Tags** | A central topic registry with usage visibility and cross-tool rename support |
-| **Help** | Everyday questions with shortcuts, a tool directory, suggested workflows and optional frameworks |
+- **An application came back.** Open Projects → Applications, choose **Sent back** on the waiting item and record what needs changing. After sending it again, choose **Resubmitted** on that same item.
+- **You need to follow up after a meeting.** Pick the line in Schedule. Choose a project or **Keep in Inbox**. The meeting shows **In Capture** until you promote or dismiss the capture. A promoted task keeps the link.
+- **You want to keep a moment from this week.** Open Journal → Weekly Review → **A postcard from this week**. Choose **Keep in Cabinet** to save a copy.
 
 ### Built-in AI assistance
 
@@ -107,6 +74,10 @@ postMessage ◄─────────────────────�
 |--------|------|
 | `hub-storage.js` | Storage adapter — `get / set / subscribe`, quota guard |
 | `hub-utils.js` | Shared escaping, focus, and record-timestamp utilities |
+| `hub-tasks.js` | Project defaults, task transitions and handoffs |
+| `hub-meetings.js` | Occurrence notes, previous actions and decision transfers |
+| `hub-changes.js` | Check and apply selected changes against current records |
+| `hub-vault-notes.js` | Review linked notes in Projects and Meetings |
 | `hub-starter-data.js` | First-run sample-data seeder (shell only) |
 | `hub-obsidian.js` | Obsidian vault reader — File System Access API, index notes, autocomplete |
 | `hub-vault-bridge.js` | Read-only vault-to-Hub proposal engine with explicit acceptance |
@@ -120,14 +91,14 @@ postMessage ◄─────────────────────�
 | `hub-ai.js` | Optional AI assistant — direct Anthropic Messages API client, loaded by the shell and manual AI surfaces |
 | `hub-snapshots.js` | IndexedDB rolling snapshots and point-in-time restore (shell only) |
 
-Required order where applicable: `hub-storage.js` → `hub-utils.js` → `hub-starter-data.js` (shell only) → `hub-obsidian.js` → `hub-vault-bridge.js` → `hub-tags.js` → `hub-links.js` → `hub-search.js` (shell only) → `hub-toast.js` → `hub-bootstrap.js` → `enterprise-config.js` → `hub-ai.js` (manual AI surfaces).
+See [script load order](CLAUDE.md#script-load-order-required) for module dependencies.
 
 ---
 
 ## Key Features
 
 ### Cross-tool linking
-Items across supported tools (projects, decisions, canvas nodes, meetings, risks, goals, and others) can be linked to one another. The `hub-links.js` picker opens with `Ctrl+L`, embeds links as badges, and navigates on click. It works entirely via postMessage — no server needed.
+Items across supported tools (projects, decisions, canvas nodes, meetings, risks, goals, and others) can be linked to one another. The `hub-links.js` picker adds links. Select a linked badge to open the other record.
 
 ### Search
 Choose **Search**, or press Ctrl+K or ⌘K in any tool. Try a few words from a title or note. Switch to **All** to include archived items. Select a result to open it or press Escape to return to your editor.
@@ -136,32 +107,18 @@ Choose **Search**, or press Ctrl+K or ⌘K in any tool. Try a few words from a t
 `hub-obsidian.js` uses the browser's File System Access API (`showDirectoryPicker()`) to read your vault folder directly — no backend, no Obsidian running. It indexes note titles, frontmatter, and tags for autocomplete. The optional **Vault Bridge** stays read-only: it turns vault signals into reviewable Hub proposals, and nothing changes until you explicitly accept an item. **Change files** are small JSON files of changes aimed at items by id. Apply a change file from Settings → Data → Apply changes. You review each change first.
 
 ### Scoped data export
-Three export scopes from the ⚙️ Data & Backup modal:
+Open **Settings → Export & Import**. If the active editor cannot save, the download stops so you can retry. See the [export guide](ai-upload-guide.md) for field details and privacy checks.
 
 | Scope | Contents | Restorable |
 |-------|----------|-----------|
-| **Full Backup** | All registered data keys, including pending ideas. Credentials and the vault index are omitted | ✓ Yes |
+| **Full Backup** | Saved sections including pending ideas and private writing. Settings omit the Anthropic key and vault index | ✓ Yes |
 | **AI Context** | Preview of open projects and tasks, goals and decision titles with selected metadata. Check titles for private details before sharing | Read-only |
 | **Current Tool** | Active tool's key(s) only | Read-only |
 
 ### Local-only data (a feature, not a gap)
 Application records live in your browser's localStorage, with automatic daily snapshots in IndexedDB for point-in-time restore. Thinking Hub has no application backend, accounts, cloud persistence, telemetry, or analytics. Cloud sync was prototyped once and intentionally removed. Optional AI is deployment-controlled: Anthropic direct is the only automatic application API egress; Microsoft Copilot handoff previews and copies locally, then opens Copilot only after user confirmation without automatic submission.
 
-### Framework-grounded design
-Each tool is mapped to one or more established frameworks:
-
-| Framework | Tools |
-|-----------|-------|
-| Cynefin | Decisions |
-| OKR | Goals |
-| GTD | Journal |
-| Assumption-Based Planning (RAND) | Decisions → Assumptions tab |
-| Technology Radar (ThoughtWorks) | Tool Portfolio |
-| TOGAF | Tool Portfolio |
-| PMBOK Stakeholder Engagement | Stakeholders |
-| Feynman Technique | Learning, Journal |
-| Kanban WIP limits | Projects |
-| Bullet Journal | Journal |
+### Optional reading
 
 Open **Help** for the framework reference. For quick answers, try “birthday”, “day off” or “applications” in Search help.
 
@@ -171,26 +128,21 @@ Open **Help** for the framework reference. For quick answers, try “birthday”
 
 This project runs entirely in the browser — no build step, no install required.
 
-**Option A — Open directly (quickest)**
-```
-Double-click index.html
-```
-Open in Chrome, Edge, or Firefox. File System Access API features (Obsidian integration) require Chrome or Edge.
+Use the hosted site or serve the repository from a stable local address so every tool shares the same browser storage. Changing the host, port or browser profile opens a different workspace. Back up before moving.
 
-**Option B — Local static server (recommended)**
 ```bash
-npx http-server -p 5500 .
+npx http-server -a 127.0.0.1 -p 5500 .
 # then open http://localhost:5500
 ```
 Or with Python:
 ```bash
-python -m http.server 5500
+python -m http.server 5500 --bind 127.0.0.1
 ```
 
 **First run**
-1. The onboarding tour starts automatically on first open.
+1. Choose sample data or an empty workspace. Use the tour button to look around.
 2. Create your first project in **Projects** to kick off the workflow tour (covers Schedule, Ideas, Decisions, Graph and Search).
-3. Optional: pick your Obsidian vault folder via ⚙️ → Obsidian Vault to enable note autocomplete.
+3. Optional: pick your Obsidian vault folder via Settings → Integrations to enable note autocomplete.
 
 <details>
 <summary>Keyboard shortcuts</summary>
@@ -228,11 +180,13 @@ meetings-hub.html       # Meeting notes + action items
 capture-hub.html        # Fast capture inbox
 journal-hub.html        # Daily reflection and journal
 idea-swiper.html        # Rapid idea triage (swipe)
-decision-hub.html       # Decision log + assumptions + alignment matrix + calibration
+decision-hub.html       # Decisions, open questions, assumptions and calibration
 canvas-hub.html         # Infinite canvas
 graph-hub.html          # Task dependency graph (vis-network)
 people-hub.html         # People directory and follow-ups
 town-hub.html           # Machi living pixel city
+signals-hub.html        # Readings, brief and followed signals
+cabinet-hub.html        # Past writing, projects, topics and postcards
 goals-hub.html          # OKR / quarterly goals
 learning-hub.html       # Reading & learning log
 stakeholder-hub.html    # Stakeholder power/interest grid
@@ -247,11 +201,9 @@ help-hub.html           # Help, framework reference, workflow guides
 
 ## Design Principles
 
-- **No build step, no npm** — open `index.html` and it works. Every tool is a single self-contained HTML file.
-- **Shell + iframe** — the shell handles navigation, theming, local data and AI policy, and cross-tool state. Tools are isolated and load on demand.
-- **Single CSS token source** — `theme.css` defines every color, font, radius, and z-index. No hardcoded hex values in tools. Dark (default), light, and ink themes are defined centrally.
-- **postMessage for cross-tool communication** — tools never import each other directly. All coordination goes through the shell via `hub-navigate`, `hub-highlight`, `hub-project-active`, and `hub-links` messages.
-- **Fail-safe storage** — every tool reads from `HubStorage` with a default fallback. Missing or corrupt keys don't break other tools.
+- Serve the static files together. Each tool runs in an iframe and shares local records through `HubStorage`.
+- Use `theme.css` tokens for the dark, light and ink themes.
+- Route navigation and highlights through the shell. Register delayed saves with `HubStorage.onFlush` so navigation and exports can wait for the editor.
 
 ## Enterprise-readiness foundation
 

@@ -2,23 +2,24 @@
 
 ## Unreleased
 
+- Plain and encrypted backups save pending edits first. AI Context previews selected fields and leaves personal collections out.
+- Learning opens highlights in Ideas without voting. Full Backup includes pending highlights.
+- Fixed missing project defaults and inconsistent task completion fields in assistant actions. Application transitions stay in Projects.
+- Meetings show the Capture or task destination. Decision drafts keep source links and can be unrated. Older numeric ratings remain visible.
+- Search opens inside every tool and returns focus on dismissal. Help opens everyday guides and includes Signals, Cabinet and Machi. Calendar arrows announce week or month.
+
 - Signals reads the new month files of the Signals Hub mailbox (one readings file and one news file per month), and still reads the older folders.
 - The sidebar has a new order and plain groups: Work, Think, Overview, Direction, People, You & help. Tool Portfolio is now Tools, Idea Swiper is Ideas, Risk Register is Risks, Dependency Graph is Graph.
 - Cabinet no longer has a Notes room; it opens on Then & now. Words is now Topics: it counts only your project names, tags, tools and Signals names, so common words never show.
-- Cabinet rooms have plain names and text: Notes, Then & now, Done, Paused, Words. Then & now shows only past records that name an active project or something recent Signals readings name, with the reason. Themes in Words read only your own notes and skip project words.
 - Tool Portfolio has an Insights tab: tools Signals keeps naming while mastery is low or the work is paused, names Signals mentions that are not in Tools yet, active projects resting on rarely used tools, and quiet tools.
 - Fixed: Signals Library no longer fails when older readings sit next to new ones.
 - Learning items can link an abridged copy, import chapter progress from a reading-progress file, and show a chapter reference on highlights; Resurface rotates through an item's highlights over time.
 - Made Signals loading device-honest, read-first, and explicit about the latest imported reading and Full Backup transfer path.
 - Added explicit Full Backup round-trip coverage for current Project states, Schedule meanings, rituals, rich Signals data, and Cabinet mythology.
-
-## Unreleased
-
-- Added Inner Atlas to the Memory House: a cautious local language comparison and optional, reversible Personal Mythology motifs grounded in recurring evidence.
+- Earlier Cabinet experiments included Inner Atlas, Museum and Unfinished Symphony. The current rooms are Then & now, Done, Paused and Topics.
 - Added optional Tiny Rituals in Journal, automatic observance and ritual festivals in Machi, and maintenance-free Project Creatures in Constellation.
-- Expanded Cabinet into a read-only Memory House with daily Echoes, Museum mode for completed work, and an Unfinished Symphony for intentionally resting or long-quiet projects.
 - Added a Projects Constellation view and derived Project Weather, using existing activity and relationships without introducing new maintenance fields or negative goal-line pressure.
-- Added Cabinet, a pressure-free home for capturing, browsing and gently resurfacing curious fragments with optional source links.
+- Older Cabinet fragments and motifs remain in storage.
 
 All notable changes to Thinking Hub are recorded here. Releases follow
 [Semantic Versioning](https://semver.org/) from version 1.1.0 onward.

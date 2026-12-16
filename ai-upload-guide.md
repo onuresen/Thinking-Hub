@@ -1,248 +1,84 @@
-# Thinking Hub — Backup Schema Guide (for external AI uploads)
+# Thinking Hub export guide
 
-Prefer **Settings → AI Context** for a limited review. Check the local preview before sharing anything. Names, titles and dates can reveal private details. Export only downloads a file.
+Use **Settings → Export & Import**. Keep Full Backup private. For an outside review, start with the smallest useful selection and inspect the actual text. A title can contain a name, a birthday or confidential work. Downloading an export creates a local file.
 
-AI Context uses selected fields from active projects and tasks, quarter objectives and unarchived decisions. It omits notes, contacts, birthdays, Journal, Cabinet and swipe history. An omitted field tells you nothing about its value in the full record.
+| Purpose | Scope | What to expect |
+|---|---|---|
+| Restore or move a workspace | Full Backup (`full`) | All saved sections listed below. Import can overwrite local records. Save a separate backup first. |
+| Review priorities | AI Context (`curated`) | A read-only preview of selected fields from open projects and tasks, active quarters and unarchived decisions. |
+| Inspect one tool | Current Tool (`current`) | Read-only data from the active tool’s registered keys. May include private notes. |
 
-Keep Full Backup private. It contains personal writing and work data. Current Tool can also include sensitive fields. Older backups may include credentials. Current exports strip the Anthropic key from Settings.
+The Hub saves pending edits before exporting. If a save fails, keep the editor open and retry. **Encrypted Full Backup** wraps the full JSON in a `thinking-hub-encrypted` envelope. Keep the passphrase separately. The browser importer requires a decrypted backup. Older files may contain credentials.
 
-## Top-level shape
+## What AI Context includes
+
+- Projects keep id, name and status. Open tasks keep id, title, status, priority and due.
+- Quarters keep id and label. Objectives keep id, title and status when present.
+- Decisions keep id, title, type and status when present.
+- The file includes section mappings and a summary. Review the refreshed preview if the records change before download.
+
+Missing fields give no evidence about the complete record. People, Schedule, Journal entries, Cabinet, meetings, free-text descriptions and swipe history are outside this selection. A separately prepared Copilot slice has its own scope. For proposed edits use **Apply changes** and review each change. Reserve **Import Backup** for restoration.
+
+## Reading version 2
+
+This synthetic excerpt shows how a section name in `data` maps to its browser key in `storageKeys`. Unused sections can be absent.
 
 ```json
 {
-  "version": 2,
   "app": "Thinking Hub",
-  "exportedAt": "ISO timestamp",
-  "scope": "full" | "curated" | "current",
-  "storageKeys": { "<label>": "<localStorage key>", ... },
-  "data": { "<label>": <section data, shape below>, ... }
+  "version": 2,
+  "scope": "full",
+  "exportedAt": "2026-12-16T00:00:00Z",
+  "storageKeys": {"pending_ideas": "ideaswipe_pending_v1"},
+  "data": {"pending_ideas": [{"id": "h1", "text": "Try a balcony garden", "source": "Learning: Garden notes", "createdAt": "2026-12-15T10:00:00Z"}]}
 }
 ```
 
-`data` keys use human-readable labels (e.g. `"projects"`, `"decisions"`). A section
-may be missing because of export scope or because the tool has no saved data.
+## Full Backup reference
 
-## Sections
+| Section | Browser key | Contents |
+|---|---|---|
+| `projects` | `project-hub-v1` | Project list, members, concepts and group order. Tasks and milestones belong to their project. |
+| `goals` | `goals-hub-v1` | quarters[] → objectives[] → keyResults[]. Check type, projectId, target, current, done and optional score. |
+| `decisions` | `decision-hub-v1` | Array of choices, questions, notes and risks. Preserve source, reason, alternative, tags, revisitDate and outcome. |
+| `weekly_reviews` | `review-hub-v1` | Week keys such as YYYY-Www hold wins, learn, block, notes and rocks. |
+| `risks` | `risk-hub-v1` | risks[] includes probability, impact, mitigation, treatment, owner and reviewDate. |
+| `meetings` | `meetings-hub-v1` | meetings[] holds one-off records or recurring series. See occurrence rules below. |
+| `assumptions` | `assumptions-hub-v1` | assumptions[] includes the statement, status and its own confidence scale. |
+| `schedule` | `schedule-v1` | items[], settings and dayTags. Calendar dates and times are local. |
+| `learning_log` | `learning-hub-v1` | items[] includes title, author, URL, progress, notes, keyInsight and highlights with optional chapter references. |
+| `priority_matrix` | `matrix-hub-v1` | Legacy records retained for backup. There is no current matrix screen. |
+| `stakeholders` | `stakeholder-hub-v1` | stakeholders[] can contain names, roles, organizations, project links and private relationship notes. |
+| `focus_sessions` | `focus-hub-v1` | sessions[] can include task and project references, duration, timing, energy and context. |
+| `daily_log` | `log-hub-v1` | entries keyed by local YYYY-MM-DD with text, mood, learning and optional rituals. |
+| `canvas` | `canvas-v1` | boards[] contains nodes, edges, lanes and views. Keep board IDs, activeBoardId, positions and connections together. |
+| `idea_swiper` | `ideaswipe_history_v6` | Swipe history array with idea, vote, ts and sessionId. Earlier Learning exports may contain an object with an ideas array. |
+| `pending_ideas` | `ideaswipe_pending_v1` | Unvoted Learning highlights with text, source, id and createdAt. Review in Ideas before treating anything as liked. |
+| `cross_tool_links` | `hub-links-v1` | Array of links with endpoints a and b. Each identifies a tool and itemId. Endpoint order alone implies no dependency. |
+| `activity_log` | `hub-activity-v1` | Usage log and seenAchievements. Opening a tool does not prove completion. |
+| `settings` | `hub-settings-v1` | Preferences and profile. Current exports omit anthropicKey, obsidianIndex and obsidianIndexedAt. |
+| `tool_portfolio` | `tool-portfolio-v1` | Array of tool records with status, ring, category, projectIds and optional notes. |
+| `tag_registry` | `hub-tags-v1` | Shared tag registry. Preserve tag references on the source records too. |
+| `capture_inbox` | `capture-hub-v1` | Inbox and recent log. A capture can carry a source key linking back to the original meeting. |
+| `people` | `people-hub-v1` | Personal members and contact details. Birthday dates are stored in Schedule. |
+| `vault_bridge` | `hub-vault-bridge-v1` | Vault import tracking including seen and changeSets. Preserve these to avoid repeat imports. |
+| `signals_hub` | `signals-hub-v1` | Local readings, news, comments, choices and followed signals. The external mailbox is separate. |
+| `cabinet` | `cabinet-v1` | Kept postcards and earlier fragments or motifs. A postcard can contain a copy of private Journal text. |
 
-### `projects` (project-hub-v1)
-```json
-{
-  "members": [ { "id": "m1", "name": "Esen", "role": "Engineer", "color": "#hex,#hex", "department": "", "managerId": "m0" } ],
-  "projects": [ {
-    "id", "name", "desc", "status": "planning|active|onhold|maintenance|done",
-    "color": "#hex", "group": "free-text bucket name (optional)",
-    "members": ["memberId", ...],
-    "goals": [ { "id", "name", "desc", "progress": 0-100 } ],
-    "milestones": [ { "id", "name", "date": "YYYY-MM-DD or ''", "color" } ],
-    "tasks": [ {
-      "id", "title", "milestoneId": "or ''", "assigneeId": "or ''",
-      "priority": "high|medium|low", "due": "YYYY-MM-DD or ''",
-      "done": bool, "status": "todo|inprogress|done (free-ish)",
-      "blockedReason": "", "completedAt": "ISO or unset",
-      "taskCode": "", "taskType": "", "workstreamId": "(disabled feature, ignore)"
-    } ]
-  } ],
-  "groupOrder": ["GROUP NAME", ...]   // drag order for the Groupings view
-}
-```
-Note: `group` is free text you've typed per project (e.g. `BASE`, `STRATEGY`,
-`TECH`, `GLOBAL`, `R&D`, `ONUR`, `OPERATION` in current use) — not an enum.
+## How to read connected records
 
-### `goals` (goals-hub-v1) — OKRs
-```json
-{ "quarters": [ {
-  "id", "label": "e.g. Q2 2026",
-  "objectives": [ {
-    "id", "title", "why", "color": "#hex",
-    "type": "committed|aspirational",
-    "projectId": "or unset", "projectName": "or unset",
-    "createdAt": "ISO",
-    "keyResults": [ {
-      "id", "title", "type": "checkbox|number",
-      "done": bool, "current": number, "target": number, "unit": "",
-      "score": 0.0-1.0 (optional), "updatedAt": "ISO (optional)"
-    } ]
-  } ]
-} ] }
-```
+**Tasks and applications.** Follow `projects[].tasks[]` by id. Current statuses are `todo`, `inprogress`, `blocked`, `onhold` and `done`. An older task can use taskId or dueDate. A completed task can have done set or status done. Reopening clears done and completedAt. An application uses the same task with route, steps, reminders and history under application. Record returns and resubmissions in Projects → Applications. A stamped step alone does not establish approval.
 
-### `decisions` (decision-hub-v1) — flat array, not wrapped in an object
-```json
-[ {
-  "id": "dh-...", "projectId": "or unset", "title", "summary", "reason",
-  "type": "open|decision|...", "confidence": "low|medium|high or empty when unrated",
-  "cynefin": "clear|complicated|complex|chaotic|disorder (optional)",
-  "tags": "comma, separated, string — NOT an array",
-  "links": "", "obsidianNote": "",
-  "alternative": "alternative considered (optional, rarely used so far)",
-  "revisitWhen": "condition text (optional)",
-  "revisitDate": "YYYY-MM-DD (optional — drives the Resurface card)",
-  "outcome": { "result": "held|partly|didnt|too-early", "note": "", "scoredAt": "ISO" },
-  "createdAt": "ISO (new decisions only)",
-  "problemLens": {}, "decisionCanvas": {}, "optionMap": [], "alignment": []
-} ]
-```
-`alternative`/`revisitWhen`/`revisitDate`/`outcome` exist in the schema but are
-currently unused in practice — fine to suggest filling them in only when a specific
-decision genuinely warrants a future check-in, not as a blanket recommendation.
+**Meeting dates.** For a one-off meeting read notes, actionItems and decisions directly. For a series use occurrenceDates for scheduling and log entries by date for the writing. A meeting action can link to Capture through captureId or to a task through taskId or source.key. Check for promotion before suggesting another task. An absent capture alone proves nothing about completion.
 
-### `risks` (risk-hub-v1)
-```json
-{ "risks": [ {
-  "id", "title", "category": "technical|...", "status": "open|mitigating|closed",
-  "probability": 1-5, "impact": 1-5,
-  "mitigation": "", "treatment": "", "owner": "", "reviewDate": "YYYY-MM-DD",
-  "projectId", "projectName", "createdAt": "ISO"
-} ] }
-```
+**Decisions.** Types include `decision`, `open`, `note` and `risk`. Schedule records a chosen line as a decision. Weekly blockers and open or deferred meeting items become open questions. Preserve source links and older numeric confidence. Empty confidence is unrated. Calibration uses explicit low, medium or high with outcomes held, partly or didnt. The value tooearly defers scoring.
 
-### `meetings` (meetings-hub-v1)
-```json
-{ "meetings": [ {
-  "id", "title", "date": "YYYY-MM-DD", "time": "HH:MM or ''", "durationMins",
-  "type": "standup|weekly|1on1|planning|kickoff|decision|retro|review|custom",
-  "desiredOutcome": "", "attendees": "comma-separated names (legacy)",
-  "attendeesList": [ { "name", "role": "decision-maker|lead|contributor|..." } ],
-  "agenda": "", "notes": "", "projectId": "or unset",
-  "decisions": [ ... ],       // decision register — currently unused, 0 entries logged
-  "actionItems": [ { "text", "done": bool, "dueDate": "YYYY-MM-DD optional" } ], // also unused
-  "icsUid": "if imported from .ics", "icsKey": "..."
-}, ... ], "templates": [...] }
-```
-You log substance in free-text `notes`/`agenda` rather than the structured
-`decisions`/`actionItems` arrays — don't assume those arrays reflect what actually
-happened in a meeting; check `notes` too.
+**Dates.** Schedule items can be commitments, personal plans, observances, goal lines or focus windows. Preserve start, end, optional startTime and endTime, kind, repeat and personId. A yearly birthday starts in the chosen year, which may differ from the birth year. Religious days use supplied dates. Morning and afternoon leave use `off-am` and `off-pm` in dayTags. Update linked project dates at their source.
 
-### `schedule` (schedule-v1)
-```json
-{ "items": [ {
-  "id", "title", "type": "task|milestone|event", "start": "YYYY-MM-DD", "end": "YYYY-MM-DD",
-  "startTime": "HH:MM or null (time-block grid — currently unused, all items are all-day)",
-  "endTime": "HH:MM or null", "color": "#hex",
-  "projectId", "projectRef": "project name", "sourceId", "sourceTool": "project-hub|...",
-  "done": bool, "createdAt": "ISO"
-} ], "settings": {} }
-```
+**History.** Preserve unknown fields and missing timestamps. Do not infer usage from a missing section. Retired boards are skipped during import. See [the shell](index.html) for EXPORT_KEY_LABELS, SCOPE_KEYS and contextFields.
 
-### `learning_log` (learning-hub-v1)
-```json
-{ "items": [ {
-  "id", "title", "author", "type": "book|article|course|video|...",
-  "status": "to-read|reading|done", "platform": "", "url": "",
-  "progress": 0-100, "owned": bool, "tags": ["array"],
-  "highlights": [], "notes": "", "keyInsight": "Feynman-style plain-language summary",
-  "createdAt": "ISO"
-} ] }
-```
+## Questions for a limited review
 
-### `stakeholders` (stakeholder-hub-v1)
-```json
-{ "stakeholders": [ {
-  "id", "name", "role", "stance": "supporter|neutral|opponent (free-ish)",
-  "power": 1-5, "interest": 1-5,
-  "engagement": "Unaware|Resistant|Neutral|Supportive|Leading or ''",
-  "projectIds": ["projectId", ...], "notes": "",
-  "createdAt": "ISO", "updatedAt": "ISO"
-} ] }
-```
-
-### `retrospectives` (retro-hub-v1)
-```json
-{ "retros": [ { "id", "name", "createdAt", "items": { "well": [], "improve": [], "actions": [] } } ], "activeId": "" }
-```
-
-### `focus_sessions` (focus-hub-v1)
-```json
-{ "sessions": [ {
-  "id", "taskId": "or null", "taskTitle": "or null", "projectId": "or null", "projectName": "or null",
-  "durationMin", "elapsedSec", "completed": bool, "startedAt": "ISO", "endedAt": "ISO",
-  "energy": "high|medium|low (optional)", "context": "@deep-work|@admin|... (optional)",
-  "pomodoroEst": number (optional)
-} ] }
-```
-
-### `daily_log` (log-hub-v1)
-```json
-{ "entries": { "YYYY-MM-DD": { "mood": 1-5, "text": "free-form journal", "learning": "(optional)", "updatedAt": "ISO" } } }
-```
-Keyed by date, not an array.
-
-### `weekly_reviews` (review-hub-v1)
-```json
-{ "YYYY-Www": { "wins": "", "learn": "", "block": "", "notes": "", "rocks": ["task refs"] } }
-```
-Keyed by ISO week, not an array.
-
-### `canvas` (canvas-v1) — spatial board, barely used
-```json
-{ "nodes": [ { "id", "x", "y", "text": "HTML, may contain <!-- obsidian --> markers", "color": "c-gray|..." } ], "edges": [], "panX", "panY", "zoom" }
-```
-
-### `pending_ideas` (ideaswipe_pending_v1)
-
-Learning highlights awaiting review in Ideas. Each row carries an id, text, source and creation time. A queued highlight has no vote.
-
-### `idea_swiper` (ideaswipe_history_v6) — flat array
-```json
-[ { "idea": "text", "vote": "like|super|nope", "ts": epoch_ms, "sessionId": "" } ]
-```
-No link back to a project even when liked — the "→ Hub" pipeline that would set
-that link is built but not used in practice. Don't assume a `like`/`super` idea
-became a real task; check Projects separately.
-
-### `cross_tool_links` (hub-links-v1) — flat array
-```json
-[ { "id", "a": { "tool": "project-hub|schedule|...", "itemId", "label" }, "b": { same shape }, "createdAt" } ]
-```
-Undirected — `a`/`b` order doesn't imply causality.
-
-### `tool_portfolio` (tool-portfolio-v1) — flat array
-```json
-[ { "id", "name", "icon", "url", "status": "using|trial|considering|...", "ring": "adopt|trial|assess|hold", "archLayer": "business|data|application|technology", "category", "note", "projectIds": [...], "order": number } ]
-```
-
-### `tag_registry` (hub-tags-v1)
-```json
-{ "tags": [ { "name", "createdAt": "ISO" } ] }
-```
-This is the canonical tag list; actual tag usage also lives inline on items in
-`decisions` (comma string), `learning_log`, `meetings`, `kmqt_board` (array fields).
-
-### `activity_log` (hub-activity-v1)
-```json
-{ "log": [ ... ], "seenAchievements": ["achievementId", ...] }
-```
-Internal/UI bookkeeping — low value for recommendations, mostly noise.
-
-### `settings` (hub-settings-v1)
-```json
-{ "obsidianVault": "vault name", "profile": { "name", "role", "selfMemberId" } }
-```
-(`anthropicKey` is stored locally but stripped from every export — it will never
-appear in a backup file.)
-
-### `kmqt_board` (kmqt_current_v2) — retired tool, import-only source now
-```json
-{ "v": 1, "labels": { "K": "Keep", "M": "MoyaMoya", "Q": "Question", "T": "Try" }, "columns": { "K": [...], "M": [...], "Q": [...], "T": [...] }, "links": [] }
-```
-
-`arguments` (argument-hub-v1) and `reflection_board` (reflection-hub-v1) are retired
-tools too (Argument Hub and Reflection Board were both deleted) — the keys may still
-appear in an older backup file, but there's no tool left to open them from.
-
-## Sections that exist in the schema but had zero data as of 2026-06-17
-These tools/views are fully built and wired in but you haven't used them yet — an
-empty result for these is expected, not a sign of a missing feature:
-- `assumptions-hub-v1` (Decisions → Assumptions tab)
-- `matrix-hub-v1` (Projects → Priority Matrix view)
-
-## What to ask the AI to actually do
-Given the above, useful prompts paired with a backup upload:
-- "Here's my Thinking Hub backup + schema guide. Based on `projects`/`risks`/`schedule`,
-  what's stale, overdue, or contradictory?"
-- "Cross-reference `decisions` and `meetings.notes` — did anything get *decided* in
-  notes that never made it into the decision log?"
-- "Look at `idea_swiper` likes/supers and `projects` — which liked ideas never became
-  a task anywhere?"
-Avoid asking it to "fill in calibration/revisit fields" by default — that part of
-the schema isn't part of your real workflow yet.
+- Which open tasks share a due date?
+- Which decision titles might relate to a current objective? Explain the evidence and leave uncertain matches open.
+- What information is missing before I can decide what to do next?

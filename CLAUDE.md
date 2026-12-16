@@ -165,7 +165,7 @@ Every persisted **record** should carry a consistent lifecycle-timestamp trio so
 
 ## Audit follow-up
 
-P230–234 implemented. See `docs/HISTORY.md` for export safeguards, handoffs, meeting receipts, decision ratings, search navigation and everyday guides. Keep Help links keyed by tool ID.
+P230–234 implemented. P235 refreshes the README, export guide and changelog. See `docs/HISTORY.md` for export safeguards, handoffs, meeting receipts, decision ratings, search navigation and everyday guides. Keep Help links keyed by tool ID.
 
 ## Key decisions that still bind
 - **Build for the solo user.** Ask "would one person open this weekly?" Team-cadence tools (War Room, Scrum) were built and deleted. Board-shaped "thinking boards" (KMQT, Reflection) never stuck.
