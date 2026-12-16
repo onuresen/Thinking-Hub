@@ -372,7 +372,7 @@ On-demand tutoring market"></textarea>
     }
 
     function saveSwipeHistory() {
-      HubStorage.set(HISTORY_KEY, swipeHistory);
+      return HubStorage.set(HISTORY_KEY, swipeHistory);
     }
 
     function clearHistory() {
@@ -573,7 +573,18 @@ On-demand tutoring market"></textarea>
 
       /* ── append to persistent history ── */
       swipeHistory.push({ idea, vote: type, ts: Date.now(), sessionId });
-      saveSwipeHistory();
+      if (!saveSwipeHistory()) {
+        swipeHistory.pop();
+        history.pop();
+        results[type].pop();
+        animating = false;
+        showToast('Could not save your vote. Please try again.', 'error');
+        return;
+      }
+      const queue = HubStorage.get('ideaswipe_pending_v1');
+      if (Array.isArray(queue) && queue.some(q => q.text === idea)) {
+        HubStorage.set('ideaswipe_pending_v1', queue.filter(q => q.text !== idea));
+      }
 
       current++;
       saveSession();
@@ -1783,9 +1794,19 @@ On-demand tutoring market"></textarea>
     }
 
     loadCanvasState();
+    const waiting = HubUtils.pendingIdeas();
     loadSwipeHistory();
     window._resurfacedSet = new Set();
     loadSession();
+    if (waiting?.length) {
+      const incoming = [...new Set(waiting.map(q => q.text))];
+      ideas = [...ideas.slice(0, current), ...incoming, ...ideas.slice(current).filter(text => !incoming.includes(text))];
+      sessionId ||= 'S' + Date.now();
+      sessionStart ||= new Date();
+      document.getElementById('welcome-state').classList.add('hidden');
+      startSwiping();
+      saveSession();
+    }
 
     /* ════════════════════════════════════════
        PANEL RESIZE

@@ -550,7 +550,7 @@
       let icon = '◎';
       if (d.type === 'note') icon = '✎';
       if (d.type === 'risk') icon = '⚠';
-      if (d.type === 'open') icon = '？';
+      if (HubUtils.decisionType(d) === 'open') icon = '？';
       const revisitDue = d.revisitDate && d.revisitDate <= HubUtils.todayLocal() && !d.outcome;
       const dueDot = revisitDue ? ` <span title="Revisit due" style="color:var(--accent-super);font-size:10px;flex-shrink:0">↻</span>` : '';
       item.innerHTML = `<span class="nav-icon">${icon}</span> <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${HubUtils.esc(d.title || 'Untitled')}</span>${dueDot}`;
@@ -734,8 +734,11 @@
       if (currentTab === 'log') {
         if (!field || field === 'i-title') dec.title = document.getElementById('i-title').value;
         if (!field || field === 'i-project') dec.projectId = document.getElementById('i-project').value;
-        if (!field || field === 'i-type') dec.type = document.getElementById('i-type').value;
-        if (!field || field === 'i-conf') dec.confidence = document.getElementById('i-conf').value;
+        if (field === 'i-type') dec.type = document.getElementById('i-type').value;
+        if (field === 'i-conf') {
+          const value = document.getElementById('i-conf').value;
+          dec.confidence = value !== '' && Number.isFinite(Number(value)) ? Number(value) : value;
+        }
         if (!field || field === 'i-cynefin') dec.cynefin = document.getElementById('i-cynefin').value;
         if (!field || field === 'i-summary') dec.summary = document.getElementById('i-summary').value;
         if (!field || field === 'i-reason') dec.reason = document.getElementById('i-reason').value;
@@ -773,8 +776,8 @@
     function openCalibration() {
       const body = document.getElementById('calibration-body');
       const todayStr = HubUtils.todayLocal();
-      const decs = decisions.filter(d => d.type === 'decision' && !d.archived);
-      const scored = decs.filter(d => d.outcome && d.outcome.result && d.outcome.result !== 'tooearly');
+      const decs = decisions.filter(d => HubUtils.decisionType(d) === 'decision' && !d.archived);
+      const scored = decs.filter(d => ['high','medium','low'].includes(d.confidence) && d.outcome && d.outcome.result && d.outcome.result !== 'tooearly');
       const dueUnscored = decs.filter(d => d.revisitDate && d.revisitDate <= todayStr && !d.outcome);
 
       // weight: held=1, partly=0.5, didn't=0
@@ -786,7 +789,7 @@
       ];
       let rows = '', highRate = null;
       bands.forEach(b => {
-        const inBand = scored.filter(d => (d.confidence || 'medium') === b.key);
+        const inBand = scored.filter(d => d.confidence === b.key);
         if (!inBand.length) {
           rows += `<tr><td style="padding:7px 6px">${b.label}</td><td colspan="2" style="padding:7px 6px;color:var(--text3)">no scored decisions</td></tr>`;
           return;
@@ -842,7 +845,7 @@
     document.addEventListener('click', e => {
       if (!e.target.closest('#meeting-source')) return;
       const source = decisions.find(d => d.id === currentId)?.source;
-      if (source?.tool === 'meetings-hub') parent.postMessage({
+      if (['meetings-hub','journal-hub'].includes(source?.tool)) parent.postMessage({
         type: 'hub-navigate', tool: source.tool, itemId: source.id, occurrenceDate: source.date
       }, location.origin);
     });
@@ -866,6 +869,7 @@
         const showSummary = outcome || checkIn || rationale;
         const obsidianLink = (() => { const v = (HubStorage.get('hub-settings-v1') || {}).obsidianVault || ''; return (dec.obsidianNote && v) ? `<a href="obsidian://open?vault=${encodeURIComponent(v)}&file=${encodeURIComponent(dec.obsidianNote)}" style="display:inline-flex;align-items:center;gap:4px;padding:8px 12px;background:var(--surface3);border:1px solid var(--border2);border-radius:var(--r-sm);color:var(--text2);text-decoration:none;font-size:12px;font-weight:500;white-space:nowrap;transition:background 0.12s" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background='var(--surface3)'">⟡ Open</a>` : ''; })();
         c.innerHTML = `
+          ${dec.source?.tool === 'journal-hub' ? '<button class="ws-expand-btn" id="meeting-source">← Original journal entry</button>' : ''}
           ${dec.source?.tool === 'meetings-hub' ? '<button class="ws-expand-btn" id="meeting-source">← Original meeting</button>' : ''}
           ${showSummary ? `<dl class="decision-at-a-glance" aria-label="Decision at a glance">
             ${rationale ? `<div><dt>Rationale</dt><dd>${HubUtils.esc(rationale)}</dd></div>` : ''}
@@ -909,12 +913,14 @@
                     <option value="decision" ${dec.type === 'decision' ? 'selected' : ''}>Decision</option>
                     <option value="note" ${dec.type === 'note' ? 'selected' : ''}>Note</option>
                     <option value="risk" ${dec.type === 'risk' ? 'selected' : ''}>Risk</option>
-                    <option value="open" ${dec.type === 'open' ? 'selected' : ''}>Open Q</option>
+                    <option value="open" ${HubUtils.decisionType(dec) === 'open' ? 'selected' : ''}>Open Q</option>
                   </select>
                 </div>
                 <div class="form-group">
                   <label class="form-label">Confidence</label>
                   <select class="form-select" id="i-conf">
+                    <option value="">Not rated</option>
+                    ${typeof dec.confidence === 'number' ? `<option selected value="${dec.confidence}">Earlier rating · ${dec.confidence}</option>` : ''}
                     <option value="high" ${dec.confidence === 'high' ? 'selected' : ''}>High</option>
                     <option value="medium" ${dec.confidence === 'medium' ? 'selected' : ''}>Medium</option>
                     <option value="low" ${dec.confidence === 'low' ? 'selected' : ''}>Low</option>

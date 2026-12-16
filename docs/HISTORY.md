@@ -4,6 +4,26 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### Priority 232 — Meetings, Decisions and search
+Schedule records a chosen line as a decision. Open or deferred meeting items and Weekly blockers become open questions. Journal and meeting drafts link back to their source. Schedule and Meetings show In Capture until dismissal or promotion. Schedule tolerates a missing items list. The shell Search button and Ctrl/⌘ K work inside tool frames.
+
+Key decisions
+- Preserve earlier numeric ratings and show the stored value. Only explicit low, medium and high ratings enter calibration because a numeric scale was never defined.
+- Resolve the current Capture or task destination from its source key so removing a capture makes the original follow-up actionable again.
+
+### Priority 231 — Learning and project handoffs
+Learning opens a highlight for review in Ideas. HubTasks shares project defaults and completion transitions between Projects and the assistant. Application status stays in the route editor to preserve its history.
+
+Key decisions
+- Keep `ideaswipe_pending_v1` in backups separately from the vote array. Recover pending objects written by earlier versions before replacing the old slot. Only swiping creates a vote.
+
+### Priority 230 — Backup and AI Context
+The shell flushes pending editors before exports, manual snapshots, change previews and restore operations. AI Context previews selected project, goal and decision data locally.
+
+Key decisions
+- Use a scalar field allowlist so new note fields stay private by default. Changes to the preview require another review. Full Backup retains the original record shapes.
+
+
 ### Priority 229 — Take a walk in Machi
 town-hub.html adds seven optional stops in Street and Bird’s-eye. machi-fun.js and machi-iso.js draw the bench. Ideas opens the original saved thought.
 

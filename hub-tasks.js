@@ -14,6 +14,34 @@ window.HubTasks = (() => {
     due: t.due || t.dueDate || '', assigneeId: t.assigneeId || t.assignees?.[0] || ''
   });
 
+  function projectData(raw = {}) {
+    for (const k of ['projects','members','concepts','groupOrder']) if (!Array.isArray(raw[k])) raw[k] = [];
+    for (const p of raw.projects) {
+      for (const k of ['tasks','members','goals','milestones','workstreams']) if (!Array.isArray(p[k])) p[k] = [];
+      if (p.desc == null && p.description) p.desc = p.description;
+    }
+    return raw;
+  }
+
+  function newProject({ id, name, description, status, color, members = [] }) {
+    return HubUtils.stampUpdate({
+      id: id || 'proj-' + crypto.randomUUID(), name: name.trim(), desc: description || '',
+      status: status || 'planning', color: color || '#6366f1', members,
+      goals: [], milestones: [], tasks: [], workstreams: []
+    });
+  }
+
+  function transition(task, status) {
+    if (status === 'open') status = 'todo';
+    if (!['todo','done','blocked','inprogress','onhold'].includes(status)) return false;
+    task.status = status;
+    task.done = status === 'done';
+    task.completedAt = task.done ? task.completedAt || new Date().toISOString() : '';
+    if (status !== 'blocked') task.blockedReason = '';
+    HubUtils.stampUpdate(task);
+    return true;
+  }
+
   function index(list = projects()) {
     const byId = new Map();
     for (const project of list) for (const task of project.tasks || []) {
@@ -25,14 +53,30 @@ window.HubTasks = (() => {
       byId.set(id, record);
       if (task.source?.key) byId.set('source:' + task.source.key, record);
     }
+    const inbox = HubStorage.get('capture-hub-v1')?.inbox || [];
+    byId.captures = new Map();
+    for (const item of Array.isArray(inbox) ? inbox : []) {
+      if (!item?.id) continue;
+      byId.captures.set(item.id, item.id);
+      if (item.source?.key) byId.captures.set('source:' + item.source.key, item.id);
+    }
     return byId;
   }
 
   function linkedAction(m, a, byId) {
     return a.taskId || byId.get('source:meeting:' + m.id + ':' + a.id)?.id;
   }
+  function captured(m, a, byId) {
+    return byId.captures?.get(a.captureId) || byId.captures?.get('source:meeting:' + m.id + ':' + a.id);
+  }
+  function receipt(m, a, byId) {
+    const taskId = linkedAction(m, a, byId);
+    if (taskId || a.taskCreated) return link({ taskId }, byId);
+    const id = captured(m, a, byId);
+    return id ? `<button type="button" class="task-ref" data-inbox-ref="${HubUtils.esc(id)}">In Capture ↗</button>` : '';
+  }
   function pendingAction(m, a, byId) {
-    return !a.done && !a.taskCreated && !linkedAction(m, a, byId);
+    return !a.done && !a.taskCreated && !linkedAction(m, a, byId) && !captured(m, a, byId);
   }
   function openTasks() {
     return projects().filter(available).flatMap(p => (p.tasks || []).filter(live)
@@ -45,6 +89,8 @@ window.HubTasks = (() => {
     return `<button type="button" class="task-ref" data-task-ref="${HubUtils.esc(action.taskId)}" title="Open in ${HubUtils.esc(ref.project.name)}">${ref.label} ↗</button>`;
   }
   document.addEventListener('click', event => {
+    const inbox = event.target.closest('[data-inbox-ref]');
+    if (inbox) return HubLinks.navigateTo('capture-hub', inbox.dataset.inboxRef);
     const button = event.target.closest('[data-task-ref]');
     if (button) HubLinks.navigateTo('project-hub', button.dataset.taskRef);
   });
@@ -133,5 +179,5 @@ window.HubTasks = (() => {
     dialog.onclose = () => dialog.remove();
     dialog.showModal();
   }
-  return { available, archived, done, live, normalize, index, link, create, send, linkedAction, pendingAction, openTasks };
+  return { projectData, newProject, transition, available, archived, done, live, normalize, index, link, create, send, linkedAction, receipt, pendingAction, openTasks };
 })();

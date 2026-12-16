@@ -372,6 +372,7 @@
       try {
         const saved = HubStorage.get(STORAGE_KEY);
         if (saved) {
+          if (!Array.isArray(saved.items)) saved.items = [];
           if (!saved.dayTags) saved.dayTags = {};
           if (!saved.settings) saved.settings = {};
           return saved;
@@ -1665,7 +1666,7 @@ ${calendarTagButton(iso, tagDef)}
           ? `<button class="task-ref" data-decision="${esc(d.decisionId)}">Decision · ${esc(d.text)} ↗</button>`
           : `<div class="mp-action">Decision · ${esc(d.text)}</div>`).join('')}
         ${actions.length ? `<div class="sch-field"><label class="sch-label">Actions and linked tasks</label>
-          ${actions.map(a => `<div class="mp-action">${a.taskId || a.taskCreated ? HubTasks.link(a, taskIndex) : '○'} ${esc(a.text || '')}</div>`).join('')}</div>` : ''}
+          ${actions.map(a => `<div class="mp-action">${HubTasks.receipt(m, a, taskIndex) || '○'} ${esc(a.text || '')}</div>`).join('')}</div>` : ''}
         ${m.recurring ? '<strong class="mp-series">Shared across all dates</strong>' : ''}
         <div class="sch-field">
           <label class="sch-label" for="mp-project">Project</label>
@@ -1802,7 +1803,7 @@ ${calendarTagButton(iso, tagDef)}
       }
       const item = { id: lineId, text, createdAt: new Date().toISOString() };
       if (kind === 'decision') {
-        Object.assign(item, { owner: '', status: 'open' });
+        Object.assign(item, { owner: '', status: 'decided' });
         if (!HubMeetings.sendDecision(m, row, item) || !record(item)) return showToast('Could not finish saving. Retry the same line.');
         showToast('Added to Decisions');
       } else {

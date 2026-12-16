@@ -225,6 +225,7 @@
     }
 
     #session-name {
+      min-width: 0;
       flex: 1;
       max-width: 300px;
       background: transparent;

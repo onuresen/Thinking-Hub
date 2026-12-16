@@ -1600,11 +1600,9 @@
     const destination = projects.find(p => p.id === m.projectId && HubTasks.available(p));
     const actionsHtml = (target.actionItems || []).map(a => `
       <div class="action-item" draggable="true" data-drag-id="${a.id}" id="ai-${a.id}">
-        ${linkedAction(m,a) || a.taskCreated ? '' : `<button type="button" class="action-check${a.done ? ' done' : ''}" aria-label="Complete action: ${esc(a.text)}" aria-pressed="${!!a.done}" onclick="toggleAction('${a.id}')"></button>`}
+        ${HubTasks.receipt(m,a,actionIndex) ? '' : `<button type="button" class="action-check${a.done ? ' done' : ''}" aria-label="Complete action: ${esc(a.text)}" aria-pressed="${!!a.done}" onclick="toggleAction('${a.id}')"></button>`}
         <div class="action-text${a.done && !linkedAction(m,a) ? ' done' : ''}">${esc(a.text)}</div>
-        ${linkedAction(m,a) || a.taskCreated
-          ? HubTasks.link({ taskId: linkedAction(m,a) }, actionIndex)
-          : `<button class="action-send-btn" onclick="sendActionToProjectHub('${a.id}')" title="Create task in Projects">→ ${esc(destination?.name || 'Choose project…')}</button>`}
+        ${HubTasks.receipt(m,a,actionIndex) || `<button class="action-send-btn" onclick="sendActionToProjectHub('${a.id}')" title="Create task in Projects">→ ${esc(destination?.name || 'Choose project…')}</button>`}
         <button class="action-del-btn" onclick="deleteAction('${a.id}')" title="Remove">✕</button>
       </div>`).join('');
 
@@ -1905,22 +1903,26 @@
       if (!save()) return false;
       renderDetail();
       renderList();
+    }, capture => {
+      a.captureId = capture.id;
+      if (!save()) return false;
+      renderDetail();
+      renderList();
     });
   }
 
   function sendMeetingAsDecision() {
+    if (!flushNotes()) return;
     const m = activeMeeting(); if (!m) return;
     const target = activeLogEntry(m);
     const arr = Array.isArray(HubStorage.get('decision-hub-v1')) ? HubStorage.get('decision-hub-v1') : [];
     const id = 'dh-' + Date.now().toString(36);
-    arr.push({
+    arr.push(HubUtils.decisionDraft({
       id, title: 'From meeting: ' + (m.title || 'Untitled'),
       summary: [m.agenda, target.notes].filter(Boolean).join('\n\n'),
-      status: 'open', type: 'tactical', cynefin: '', confidence: 3,
-      createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-      projectId: m.projectId || '', tags: [], reasoning: '', options: '', outcome: '',
-    });
-    HubStorage.set('decision-hub-v1', arr);
+      projectId: m.projectId || '', source: { tool: 'meetings-hub', id: m.id, date: target.date }
+    }));
+    if (!HubStorage.set('decision-hub-v1', arr)) return showToast('Could not save this draft.', 'error');
     showToast('Decision draft created');
     if (typeof HubLinks !== 'undefined') HubLinks.navigateTo('decision-hub', id);
   }

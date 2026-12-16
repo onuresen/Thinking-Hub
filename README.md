@@ -140,8 +140,8 @@ Three export scopes from the ⚙️ Data & Backup modal:
 
 | Scope | Contents | Restorable |
 |-------|----------|-----------|
-| **Full Backup** | All 29 registered data keys | ✓ Yes |
-| **AI Context** | 16 high-signal keys (curated, noise-stripped) | Read-only |
+| **Full Backup** | All registered data keys, including pending ideas. Credentials and the vault index are omitted | ✓ Yes |
+| **AI Context** | Preview of open projects and tasks, goals and decision titles with selected metadata. Check titles for private details before sharing | Read-only |
 | **Current Tool** | Active tool's key(s) only | Read-only |
 
 ### Local-only data (a feature, not a gap)

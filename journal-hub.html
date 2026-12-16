@@ -511,7 +511,7 @@
         <button class="rh-week-btn" id="rh-next-btn" onclick="rhShiftWeek(1)">›</button>
       </div>
       <div class="rh-topbar-spacer"></div>
-      <button class="btn btn-ghost" onclick="rhSendToDecision()" style="font-size:11px;padding:5px 10px" title="Create a decision from this week's blockers">→ Decision</button>
+      <button class="btn btn-ghost" onclick="rhSendToDecision()" style="font-size:11px;padding:5px 10px" title="Bring this week’s blockers to Decisions">→ Open question</button>
       <div class="rh-save-chip" id="rh-save-chip">Saved ✓</div>
     </div>
 
@@ -1006,8 +1006,9 @@
     if (!e || (!e.text && !e.learning)) { showToast('Write something first'); return; }
     const arr = Array.isArray(HubStorage.get('decision-hub-v1')) ? HubStorage.get('decision-hub-v1') : [];
     const id = 'dh-' + Date.now().toString(36);
-    arr.push({ id, title: 'Log ' + lhActiveDate, summary: (e.text || '').slice(0, 300), reasoning: e.learning || '', status: 'open', type: 'tactical', cynefin: '', confidence: 3, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), projectId: '', tags: [], options: '', outcome: '' });
-    HubStorage.set('decision-hub-v1', arr);
+    arr.push(HubUtils.decisionDraft({ id, title: 'Log ' + lhActiveDate, summary: (e.text || '').slice(0, 300),
+      reason: e.learning || '', source: { tool: 'journal-hub', id: lhActiveDate } }));
+    if (!HubStorage.set('decision-hub-v1', arr)) return showToast('Could not save this draft.', 'error');
     showToast('Decision created from log entry');
     if (typeof HubLinks !== 'undefined') HubLinks.navigateTo('decision-hub', id);
   }
@@ -1576,6 +1577,7 @@
   }
 
   function rhSendToDecision() {
+    if (!HubStorage.flush()) return;
     const monday = rhGetMonday(rhWeekOffset);
     const key = rhWeekKey(monday);
     const wd = rhGetWeekData(key);
@@ -1583,9 +1585,10 @@
     if (!block) { showToast('Add blockers first, then push to Decisions'); return; }
     const arr = Array.isArray(HubStorage.get('decision-hub-v1')) ? HubStorage.get('decision-hub-v1') : [];
     const id = 'dh-' + Date.now().toString(36);
-    arr.push({ id, title: 'Review blockers: ' + rhWeekRange(monday), summary: block, reasoning: (wd.learn || ''), status: 'open', type: 'tactical', cynefin: '', confidence: 3, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), projectId: '', tags: [], options: '', outcome: '' });
-    HubStorage.set('decision-hub-v1', arr);
-    showToast('Decision created from blockers');
+    arr.push(HubUtils.decisionDraft({ id, title: 'Review blockers: ' + rhWeekRange(monday), summary: block,
+      reason: wd.learn || '', type: 'open', source: { tool: 'journal-hub', id: 'week:' + HubUtils.localYmd(monday) } }));
+    if (!HubStorage.set('decision-hub-v1', arr)) return showToast('Could not save this draft.', 'error');
+    showToast('Open question saved in Decisions');
     if (typeof HubLinks !== 'undefined') HubLinks.navigateTo('decision-hub', id);
   }
 
@@ -2118,6 +2121,13 @@
   window.addEventListener('message', e => {
     if (e.origin !== window.location.origin) return;
     if (e.data?.type === 'hub-highlight' && e.data.itemId) {
+      if (/^week:\d{4}-\d{2}-\d{2}$/.test(e.data.itemId)) {
+        const date = new Date(e.data.itemId.slice(5) + 'T00:00:00');
+        rhWeekOffset = Math.round((date - rhGetMonday(0)) / 604800000);
+        switchJhTab('weekly');
+        rhRender();
+        return;
+      }
       if (e.data.itemId === 'postcards') {
         switchJhTab('weekly');
         const box = document.getElementById('weekly-postcard');

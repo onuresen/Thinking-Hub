@@ -617,7 +617,7 @@
     const highlights = (item.highlights || []).map(h => `<div class="highlight-item" id="hl-${h.id}">
       <div class="highlight-text">${_esc(h.text)}${h.ref ? `<div style="font-size:10px;color:var(--text3);font-family:var(--font-mono);margin-top:3px">${_esc(h.ref)}</div>` : ''}</div>
       <div class="highlight-actions">
-        <button class="hl-btn send" onclick="sendToSwiper('${h.id}')" title="Send to Ideas">→ Swiper</button>
+        <button class="hl-btn send" onclick="sendToSwiper('${h.id}')" title="Open this highlight in Ideas without voting">Review in Ideas</button>
         <button class="hl-btn del" onclick="removeHighlight('${h.id}')" title="Delete">✕</button>
       </div>
     </div>`).join('');
@@ -807,18 +807,12 @@
     if (!item) return;
     const hl = (item.highlights||[]).find(h => h.id === hlId);
     if (!hl) return;
-    const swRaw = HubStorage.get('ideaswipe_history_v6');
-    let swData = { ideas: [] };
-    if (swRaw) { try { swData = typeof swRaw === 'string' ? JSON.parse(swRaw) : swRaw; } catch {} }
-    if (!swData.ideas) swData.ideas = [];
-    swData.ideas.push({
-      id: uid(), text: hl.text, source: `Learning: ${item.title}`,
-      status: 'pending', createdAt: new Date().toISOString()
-    });
-    HubStorage.set('ideaswipe_history_v6', swData);
-    if (typeof HubLinks !== 'undefined' && HubLinks.toast) {
-      HubLinks.toast('Sent to Ideas');
-    }
+    const queue = HubUtils.pendingIdeas();
+    if (!queue) return showToast('Could not open pending ideas.', 'error');
+    const pending = queue.filter(q => q.text !== hl.text);
+    pending.unshift(HubUtils.stampCreate({ id: hl.id, text: hl.text, source: 'Learning: ' + item.title }));
+    if (!HubStorage.set('ideaswipe_pending_v1', pending)) return showToast('Could not save this idea.', 'error');
+    HubLinks.navigateTo('idea-swiper');
   }
 
   // ── Abridged copy + reading progress ─────────────────────────────────────────

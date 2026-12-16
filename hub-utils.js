@@ -227,6 +227,30 @@ const HubUtils = (() => {
     return card;
   }
 
-  return { postcard, journalMemory, occasions, occasionKind, repeatsYearly, scheduleOccurrences, esc, trapFocus, preparedMove, stampCreate, stampUpdate, stampArchive, relativeAge, daysSince, todayLocal, localYmd, isoToLocalDay,
+  // Older Learning builds wrote pending highlights into the history slot.
+  // Save the queue before replacing that object with a vote array.
+  function pendingIdeas() {
+    const history = HubStorage.get('ideaswipe_history_v6');
+    const queue = HubStorage.get('ideaswipe_pending_v1') || [];
+    if (!Array.isArray(queue)) return null;
+    if (Array.isArray(history?.ideas)) {
+      for (const row of history.ideas) {
+        if (row?.text && !queue.some(q => q.text === row.text)) queue.push(row);
+      }
+      if (!HubStorage.set('ideaswipe_pending_v1', queue) || !HubStorage.set('ideaswipe_history_v6', [])) return null;
+    }
+    return queue;
+  }
+
+  function decisionType(d) {
+    if (d.type === 'question' || (d.type === 'tactical' && d.status === 'open')) return 'open';
+    return ['note','risk','open'].includes(d.type) ? d.type : 'decision';
+  }
+  function decisionDraft(fields) {
+    return stampUpdate({ id: 'dh-' + crypto.randomUUID(), type: 'decision', confidence: '',
+      projectId: '', summary: '', reason: '', alternative: '', tags: '', outcome: null, ...fields });
+  }
+
+  return { decisionType, decisionDraft, pendingIdeas, postcard, journalMemory, occasions, occasionKind, repeatsYearly, scheduleOccurrences, esc, trapFocus, preparedMove, stampCreate, stampUpdate, stampArchive, relativeAge, daysSince, todayLocal, localYmd, isoToLocalDay,
            aiVisible, setAiVisible, applyAiVisibility };
 })();

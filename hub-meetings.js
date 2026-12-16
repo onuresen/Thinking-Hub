@@ -26,15 +26,12 @@ window.HubMeetings = (() => {
     const key = 'meeting-decision:' + m.id + ':' + d.id;
     const existing = list.find(item => item.source?.key === key);
     if (!existing) {
-      const now = new Date().toISOString();
-      list.push({
+      list.push(HubUtils.decisionDraft({
         id: 'dh-' + crypto.randomUUID(), title: d.text || 'Decision from ' + (m.title || 'meeting'),
         summary: 'From meeting: ' + (m.title || '') + (m.desiredOutcome ? '\nOutcome: ' + m.desiredOutcome : ''),
-        status: d.status === 'decided' ? 'decided' : 'open', type: 'tactical', cynefin: '',
-        confidence: 3, createdAt: now, updatedAt: now, projectId: m.projectId || '',
-        tags: [], reasoning: '', options: '', outcome: '',
+        type: d.status === 'decided' ? 'decision' : 'open', projectId: m.projectId || '',
         source: { tool: 'meetings-hub', id: m.id, date: row.date, key }
-      });
+      }));
       if (!HubStorage.set('decision-hub-v1', list)) return false;
     }
     d.decisionId = (existing || list.at(-1)).id;
@@ -55,14 +52,14 @@ window.HubMeetings = (() => {
         const source = { tool:'meetings-hub', itemId:m.id, occurrenceDate:row.date, day:row.date };
         if (row.notes?.trim()) notes.push({ ...source, text:row.notes, series:m.id === meeting.id });
         for (const d of row.decisions || []) {
-          if (d.text) decisions.push({ ...source, text:d.text, key:'meeting-decision:' + m.id + ':' + d.id });
+          if (d.text && (!d.status || d.status === 'decided')) decisions.push({ ...source, text:d.text, key:'meeting-decision:' + m.id + ':' + d.id });
         }
       }
     }
     if (meeting.projectId) {
       const list = HubStorage.get('decision-hub-v1');
       for (const d of Array.isArray(list) ? list : []) {
-        if (!sameProject(d) || !live(d) || !d.title || !d.createdAt || d.status === 'open') continue;
+        if (!sameProject(d) || !live(d) || !d.title || !d.createdAt || HubUtils.decisionType(d) === 'open') continue;
         const day = HubUtils.isoToLocalDay(d.createdAt);
         if (prior(day) && !decisions.some(row => row.key === d.source?.key))
           decisions.push({ day, tool:'decision-hub', itemId:d.id, text:[d.title, d.reason || d.reasoning].filter(Boolean).join(' — ') });

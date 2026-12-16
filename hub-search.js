@@ -12,12 +12,16 @@ window.HubSearch = (() => {
     'tags-hub', 'tool-portfolio', 'journal-hub', 'signals-hub', 'capture-hub'
   ];
 
+  function isShortcut(e) {
+    return (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key?.toLowerCase() === 'k';
+  }
+
   function init() {
     _injectStyles();
     _injectModal();
     
     document.addEventListener('keydown', e => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      if (isShortcut(e)) {
         e.preventDefault();
         openSearch();
       }
@@ -26,12 +30,6 @@ window.HubSearch = (() => {
       }
     });
 
-    // Listen to iframe keydowns as well
-    window.addEventListener('message', e => {
-      if (e.data && e.data.type === 'hub-search-hotkey') {
-        openSearch();
-      }
-    });
   }
 
   let records;
@@ -40,6 +38,7 @@ window.HubSearch = (() => {
   let _results = [];
 
   function openSearch() {
+    if (typeof window.flushActiveTool === 'function' && !window.flushActiveTool()) return;
     _isOpen = true;
     document.getElementById('hub-search-overlay').style.display = 'flex';
     const input = document.getElementById('hub-search-input');
@@ -210,7 +209,6 @@ window.HubSearch = (() => {
   }
 
   function executeAction(action) {
-    const ts = new Date().toISOString();
     const toast = (m) => { if (typeof window.showToast === 'function') window.showToast(m); };
     try {
       if (action.type === 'task' || action.type === 'capture') {
@@ -223,7 +221,7 @@ window.HubSearch = (() => {
         const decisions = HubStorage.get('decision-hub-v1') || [];
         const arr = Array.isArray(decisions) ? decisions : [];
         const id = 'dh-' + Date.now();
-        arr.push({ id, title: action.text, summary: '', status: 'open', confidence: 'medium', projectId: null, createdAt: ts });
+        arr.push(HubUtils.decisionDraft({ id, title: action.text }));
         if (!HubStorage.set('decision-hub-v1', arr)) return;
         toast('Decision logged');
         _navigate('decision-hub', id);
@@ -368,5 +366,5 @@ window.HubSearch = (() => {
     document.head.appendChild(style);
   }
 
-  return { init, openSearch, closeSearch, search: doSearch, writeCapture, writeLog };
+  return { init, isShortcut, openSearch, closeSearch, search: doSearch, writeCapture, writeLog };
 })();

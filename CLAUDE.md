@@ -25,7 +25,7 @@ Sidebar tools (21; sidebar order and groups set in P203: Work, Think, Overview, 
 | `town-hub.html` | Machi — pixel city from hub data. Fun, not insight (see below) |
 | `learning-hub.html` | Title or link and key insight first. Reading & learning log. Optional abridged-copy link and reading-progress file import (forward only); highlights may carry a chapter `ref` (P199) |
 | `cabinet-hub.html` | Cabinet, four rooms (P191–P196, P201–P202, P216): Then & now includes a discovery drawer for past writing and Learning highlights. Then & now (past Journal entries, Decisions and saved notes that name an active project or a recent Signals name, each with its reason; empty when nothing links), Done (completed projects, milestones), Paused (on hold, planning, no change for 45 days), Topics (project names, tags, tools and Signals names in your writing: new / steady / fading; themes from your own writing, never project words). `cabinet-v1` items have no room but are kept |
-| `idea-swiper.html` | Swipe triage of ideas |
+| `idea-swiper.html` | Swipe triage of ideas. Learning highlights wait separately until a vote (P231) |
 | `canvas-hub.html` | Canvas — boards, live cards with per-draw source indexes, frames, layers, color key. See "Canvas" below |
 | `decision-hub.html` | Choice, reason and alternatives with autosave. Decision log + Assumptions tab (`assumptions-hub-v1`) + Calibration |
 | `goals-hub.html` | OKRs by quarter |
@@ -92,7 +92,7 @@ When JS modules inject `<style>` blocks (hub-links.js, hub-search.js, hub-tutori
 
 
 ## localStorage keys (source of truth)
-Backed up (`SCOPE_KEYS.full` in `index.html`): `project-hub-v1`, `goals-hub-v1`, `decision-hub-v1`, `review-hub-v1`, `risk-hub-v1`, `meetings-hub-v1`, `assumptions-hub-v1`, `schedule-v1`, `learning-hub-v1`, `matrix-hub-v1` (no UI since P155, data kept), `stakeholder-hub-v1`, `focus-hub-v1`, `log-hub-v1`, `canvas-v1`, `ideaswipe_history_v6`, `hub-links-v1`, `hub-activity-v1`, `hub-settings-v1` (API key stripped on export), `tool-portfolio-v1`, `hub-tags-v1`, `capture-hub-v1`, `people-hub-v1`, `hub-vault-bridge-v1` (its `seen` map dedupes imports and `changeSets` records applied change files, so it must be backed up), `signals-hub-v1` (Signals readings, news, comments, choices and Mine signals; the morning run reads this state too), `cabinet-v1` (curious fragments, optional source links and user-confirmed mythology motifs).
+Backed up (`SCOPE_KEYS.full` in `index.html`): `project-hub-v1`, `goals-hub-v1`, `decision-hub-v1`, `review-hub-v1`, `risk-hub-v1`, `meetings-hub-v1`, `assumptions-hub-v1`, `schedule-v1`, `learning-hub-v1`, `matrix-hub-v1` (no UI since P155, data kept), `stakeholder-hub-v1`, `focus-hub-v1`, `log-hub-v1`, `canvas-v1`, `ideaswipe_history_v6`, `ideaswipe_pending_v1`, `hub-links-v1`, `hub-activity-v1`, `hub-settings-v1` (API key stripped on export), `tool-portfolio-v1`, `hub-tags-v1`, `capture-hub-v1`, `people-hub-v1`, `hub-vault-bridge-v1` (its `seen` map dedupes imports and `changeSets` records applied change files, so it must be backed up), `signals-hub-v1` (Signals readings, news, comments, choices and Mine signals; the morning run reads this state too), `cabinet-v1` (curious fragments, optional source links and user-confirmed mythology motifs).
 
 Not backed up (ephemeral UI state): `hub-session-v1`, `th-theme`, `tutorial-seen-v1`, `quick-tour-seen-v1`, `hub-resurface-v1`, `hub-last-backup-v1`, `hub-briefing-v1`, `ai-drawer-pos-v1`, `machi-milestones-v1`.
 
@@ -162,6 +162,10 @@ Every persisted **record** should carry a consistent lifecycle-timestamp trio so
 
 ---
 
+
+## Audit follow-up
+
+P230–232 implemented. See `docs/HISTORY.md` for export safeguards, task and idea handoffs, meeting receipts, decision ratings and shell search. The broader Help and tooltip refresh remains open.
 
 ## Key decisions that still bind
 - **Build for the solo user.** Ask "would one person open this weekly?" Team-cadence tools (War Room, Scrum) were built and deleted. Board-shaped "thinking boards" (KMQT, Reflection) never stuck.

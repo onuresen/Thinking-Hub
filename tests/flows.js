@@ -2065,7 +2065,8 @@ function startServer() {
           input.dispatchEvent(new Event('input', {bubbles:true}));
         }
       } finally { Storage.prototype.getItem = get; }
-      return reads <= 1 && row.isConnected && row.textContent.includes(input.value) &&
+      return document.querySelector('#i-conf').selectedOptions[0].textContent.includes('3') &&
+        reads <= 1 && row.isConnected && row.textContent.includes(input.value) &&
         decisions[0].confidence === 3 && decisions[0].type === 'tactical';
     }));
     check('Project renames refresh the sidebar without replacing the editor', await page.evaluate(() => {
@@ -2293,6 +2294,168 @@ function startServer() {
     await f.locator('#idea-original-dialog[open]').waitFor();
     check('Walk opens the original idea without errors', !errors.length,errors.join(','));
     await page.close();
+  }
+  // P230–232. Disposable records only. Exercise the actual shell, downloads and frames.
+  {
+    const p = await ctx.newPage();
+    p.setDefaultTimeout(6000);
+    const errors = [];
+    p.on('pageerror', e => errors.push(e.message));
+    const go = tool => p.goto(BASE + '/' + tool + '.html');
+    await go('index');
+    await p.evaluate(() => {
+      localStorage.clear();
+      sessionStorage.clear();
+      document.querySelector('#welcome-overlay')?.remove();
+      HubStorage.set('tutorial-seen-v1', true);
+      HubStorage.set('quick-tour-seen-v1', true);
+      openApp('journal-hub');
+    });
+    const f = p.frameLocator('#app-frame');
+    const download = async action => {
+      const event = p.waitForEvent('download');
+      await p.evaluate(action);
+      return JSON.parse(fs.readFileSync(await (await event).path(), 'utf8'));
+    };
+    await f.locator('#lh-log-textarea').fill('Immediate daily line');
+    const backup = await download(() => exportHubData());
+    check('Full Backup flushes Daily', JSON.stringify(backup.data.daily_log).includes('Immediate daily line'));
+    await p.keyboard.press('Control+k');
+    check('Search opens in the shell from Journal', await p.isVisible('#hub-search-input'));
+    await p.keyboard.press('Escape');
+    await f.locator('[data-tab="weekly"]').first().click();
+    await f.locator('#rh-cap-block').fill('Immediate weekly line');
+    const encrypted = await download(async () => {
+      openEncryptedExport();
+      document.querySelector('#enc-pass').value = document.querySelector('#enc-pass2').value = 'sample-passphrase';
+      await runEncryptedExport();
+    });
+    const crypto = require('crypto');
+    const key = crypto.pbkdf2Sync('sample-passphrase', Buffer.from(encrypted.salt,'base64'), encrypted.iterations, 32, 'sha256');
+    const dec = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(encrypted.iv,'base64'));
+    const ct = Buffer.from(encrypted.ciphertext,'base64');
+    dec.setAuthTag(ct.subarray(-16));
+    check('Encrypted Full Backup flushes Weekly', Buffer.concat([dec.update(ct.subarray(0,-16)),dec.final()]).toString().includes('Immediate weekly line'));
+    check('Blocked save prevents both exports', await p.evaluate(async () => {
+      const off = document.querySelector('#app-frame').contentWindow.HubStorage.onFlush(() => false);
+      let count = 0;
+      const click = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = () => count++;
+      try {
+        exportHubData();
+        document.querySelector('#enc-pass').value = document.querySelector('#enc-pass2').value = 'sample-passphrase';
+        await runEncryptedExport();
+        return !count && document.querySelector('#enc-export-go').disabled === false;
+      } finally { HTMLAnchorElement.prototype.click = click; off(); }
+    }));
+    check('Assistant creates a usable first project and reopens a completed task',await p.evaluate(() => {
+      goHome();
+      if (!_executeAction({type:'create_project',name:'Greenhouse',description:'private-detail'})) return false;
+      const data = HubStorage.get('project-hub-v1'), project = data.projects[0];
+      project.tasks.push({id:'t',title:'Water plants',desc:'private-text'});
+      HubStorage.set('project-hub-v1',data);
+      const change = newStatus => _executeAction({type:'update_task_status',newStatus,projectId:project.id,taskId:'t'});
+      if (!change('done') || !HubTasks.index().get('t').task.completedAt || !change('open')) return false;
+      const task = HubTasks.index().get('t').task;
+      return Array.isArray(data.members) && project.desc === 'private-detail' && !task.done && !task.completedAt && task.status === 'todo';
+    }));
+    check('Assistant cannot bypass the application route',await p.evaluate(()=>{
+      const raw=HubStorage.get('project-hub-v1'), project=raw.projects[0];
+      project.tasks.push({id:'app',title:'Apply',application:{steps:[],history:[]}});
+      HubStorage.set('project-hub-v1',raw);
+      return !_executeAction({type:'update_task_status',newStatus:'done',projectId:project.id,taskId:'app'}) &&
+        !HubTasks.index().get('app').task.done;
+    }));
+    check('AI Context excludes private categories and nested notes, Full Backup keeps them', await p.evaluate(() => {
+      for (const k of ['people-hub-v1','cabinet-v1','schedule-v1']) HubStorage.set(k,{notes:'private-'+k});
+      const context = JSON.stringify(buildExportPayload('curated', SCOPE_KEYS.full));
+      const full = JSON.stringify(buildExportPayload('full', SCOPE_KEYS.full));
+      return context.includes('Water plants') && !/private-|Immediate/.test(context) && full.includes('private-cabinet-v1') && full.includes('private-text');
+    }));
+    const contextFile = await download(() => {
+      openDataModal();
+      document.querySelector('[name="export-scope"][value="curated"]').checked = true;
+      updateExportSizeEstimate();
+      exportHubData();
+    });
+    check('AI Context download matches the local preview',await p.evaluate(file =>
+      JSON.stringify(file) === JSON.stringify(JSON.parse(document.querySelector('#context-preview pre').textContent)),contextFile));
+    await p.evaluate(()=>{closeDataModal();document.querySelector('[name="export-scope"][value="full"]').checked=true;});
+    await p.setViewportSize({width:390,height:844});
+    await p.locator('#global-search').click();
+    check('Mobile search is reachable',await p.isVisible('#hub-search-input') && await p.evaluate(()=>document.documentElement.scrollWidth <= 390));
+    await p.keyboard.press('Escape');
+    await p.evaluate(()=>openApp('project-hub'));
+    await f.getByText('Greenhouse',{exact:true}).first().waitFor();
+    await f.locator('body').press('Control+k');
+    check('Projects forwards search',await p.isVisible('#hub-search-input'));
+    await p.keyboard.press('Escape');
+    await p.setViewportSize({width:1280,height:800});
+    await p.evaluate(()=>{
+      const m={id:'note',title:'Garden',date:HubUtils.todayLocal(),notes:'First'};
+      HubStorage.set('meetings-hub-v1',{meetings:[m]});
+      openApp('schedule');
+    });
+    await p.waitForFunction(()=>document.querySelector('#app-frame').contentWindow.openMeetingPanel);
+    await p.evaluate(()=>document.querySelector('#app-frame').contentWindow.openMeetingPanel('note',HubUtils.todayLocal()));
+    await f.locator('#mp-notes').fill('Immediate meeting edit');
+    const meetingFile=await download(()=>exportHubData());
+    check('Full Backup flushes Schedule meeting notes',meetingFile.data.meetings.meetings[0].notes==='Immediate meeting edit');
+    await p.evaluate(()=>openApp('canvas-hub'));
+    await p.waitForFunction(()=>document.querySelector('#app-frame').contentWindow.pulseSave);
+    await f.locator('body').evaluate(()=>{db.name='Immediate board edit';pulseSave();});
+    const boardFile=await download(()=>exportHubData());
+    check('Full Backup flushes a pending Canvas save',boardFile.data.canvas.boards.some(b=>b.name==='Immediate board edit'));
+    await go('learning-hub');
+    for (const prior of [null,[{idea:'Earlier',vote:'like',ts:123}],{ideas:[{text:'Legacy'}]}]) {
+      await p.evaluate(value => {
+        localStorage.clear();
+        if (value) HubStorage.set('ideaswipe_history_v6',value);
+        HubStorage.set('learning-hub-v1',{items:[{id:'b',title:'Small gardens',type:'book',tags:[],highlights:[{id:'h',text:'Grow roses'}]}]});
+      },prior);
+      await p.reload();
+      await p.evaluate(()=>{openDetail('b');sendToSwiper('h');sendToSwiper('h');});
+      await go('idea-swiper');
+      await p.reload();
+      check('Learning highlight survives reload once without voting',await p.evaluate(old =>
+        ideas[current] === 'Grow roses' && ideas.filter(x=>x==='Grow roses').length===1 &&
+        (!old?.ideas || ideas.includes('Legacy')) && swipeHistory.length === (old?.length || 0),prior));
+      await p.evaluate(()=>vote('like'));
+      await p.reload();
+      check('Only a swipe adds a vote and consumes the pending highlight',await p.evaluate(() =>
+        swipeHistory.at(-1)?.idea==='Grow roses' && !HubUtils.pendingIdeas().some(x=>x.text==='Grow roses')));
+      await go('learning-hub');
+    }
+    await go('schedule');
+    await p.evaluate(()=>{
+      localStorage.clear();
+      HubStorage.set('project-hub-v1',{projects:[{id:'p',name:'Work',tasks:[]}],members:[]});
+      const m={id:'m',title:'Garden',date:HubUtils.todayLocal(),projectId:'',actionItems:[],decisions:[],notes:'Select plants'};
+      HubStorage.set('meetings-hub-v1',{meetings:[m],templates:[]});
+      openMeetingPanel('m',m.date);
+    });
+    await p.click('#mp-task');
+    await p.click('.task-destination [data-inbox]');
+    await p.locator('#mp-body [data-inbox-ref]').waitFor();
+    await p.click('#mp-decision');
+    await go('meetings-hub');
+    await p.evaluate(()=>openMeeting('m'));
+    check('Meetings shows Capture, restores dismissed actions and follows promoted tasks',await p.evaluate(()=>{
+      const m=activeMeeting(), a=m.actionItems[0];
+      if (!document.querySelector('#actions-list [data-inbox-ref]') || pendingAction(m,a)) return false;
+      const item=HubStorage.get('capture-hub-v1').inbox[0];
+      HubStorage.set('capture-hub-v1',{inbox:[]});
+      if (!HubTasks.pendingAction(m,a,HubTasks.index())) return false;
+      HubTasks.create({title:item.text,projectId:'p',source:item.source});
+      return HubTasks.receipt(m,a,HubTasks.index()).includes('data-task-ref');
+    }));
+    await go('decision-hub');
+    check('Schedule records a decision with no assumed confidence',await p.evaluate(()=>{
+      openDecision(decisions[0].id);
+      return decisions[0].type==='decision' && document.querySelector('#i-conf').value==='';
+    }));
+    check('Audit workflows run without browser errors',!errors.length,errors.join(', '));
+    await p.close();
   }
   await browser.close();
   server.close();

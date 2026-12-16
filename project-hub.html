@@ -445,7 +445,7 @@
       try {
         const saved = projectStore.read();
         if (saved) {
-          saved.projects?.forEach(p => {
+          HubTasks.projectData(saved).projects.forEach(p => {
             if (!p.group) p.group = '';
             if (!p.updatedAt) p.updatedAt = '';
             if (!Array.isArray(p.workstreams)) p.workstreams = [];
@@ -471,7 +471,7 @@
     }
 
     function saveState() {
-      return projectStore.write({ members: state.members, projects: state.projects, concepts: state.concepts, groupOrder: state.groupOrder });
+      return projectStore.write({ ...persisted, members: state.members, projects: state.projects, concepts: state.concepts, groupOrder: state.groupOrder });
     }
 
     // Stamp a project's last-activity time (drives the "Recent" overview sort).
@@ -2447,11 +2447,7 @@
       const task = findTask(taskId, projectId);
       if (!task) return;
       trackApplicationStatus(task, getProject(projectId) || state.projects.find(p => p.tasks.includes(task)), task.done ? 'todo' : 'done');
-      task.done = !task.done;
-      task.status = task.done ? 'done' : 'todo';
-      task.completedAt = task.done ? new Date().toISOString() : '';
-      if (task.done) task.blockedReason = '';
-      HubUtils.stampUpdate(task);
+      HubTasks.transition(task, task.done ? 'todo' : 'done');
       touchProjectOfTask(taskId, projectId);
       saveState();
       if (task.done) {
@@ -3117,7 +3113,8 @@
       const name = document.getElementById('proj-name').value.trim(); if (!name) return;
       const members = [...document.querySelectorAll('#proj-members input:checked')].map(cb => ({ memberId: cb.value, role: '' }));
       const isFirst = state.projects.length === 0;
-      state.projects.push({ id: uid(), name, desc: document.getElementById('proj-desc').value.trim(), status: document.getElementById('proj-status').value, color: document.getElementById('proj-color').value, members, goals: [], milestones: [], tasks: [], updatedAt: new Date().toISOString() });
+      state.projects.push(HubTasks.newProject({ id: uid(), name, description: document.getElementById('proj-desc').value.trim(),
+        status: document.getElementById('proj-status').value, color: document.getElementById('proj-color').value, members }));
       saveState(); closeModal('modal-project'); showToast('Project created'); renderContent();
       if (isFirst) window.parent.postMessage({ type: 'hub-first-project' }, window.location.origin || '*');
     }

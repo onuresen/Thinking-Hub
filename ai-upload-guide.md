@@ -1,14 +1,10 @@
 # Thinking Hub — Backup Schema Guide (for external AI uploads)
 
-Upload this file alongside a Thinking Hub backup JSON when asking an external AI
-(Claude, ChatGPT, etc.) to review your data and recommend updates. It tells the AI
-the exact shape of each section so it proposes edits that match the real schema
-instead of guessing field names.
+Prefer **Settings → AI Context** for a limited review. Check the local preview before sharing anything. Names, titles and dates can reveal private details. Export only downloads a file.
 
-Exports no longer include your Anthropic API key (it's stripped automatically as of
-2026-06-17) — if you're working from an older backup file, delete
-`data["⚙️ Settings"].anthropicKey` from the JSON before uploading it anywhere, since
-older files still have it in plaintext. New exports are safe to share as-is.
+AI Context uses selected fields from active projects and tasks, quarter objectives and unarchived decisions. It omits notes, contacts, birthdays, Journal, Cabinet and swipe history. An omitted field tells you nothing about its value in the full record.
+
+Keep Full Backup private. It contains personal writing and work data. Current Tool can also include sensitive fields. Older backups may include credentials. Current exports strip the Anthropic key from Settings.
 
 ## Top-level shape
 
@@ -17,15 +13,14 @@ older files still have it in plaintext. New exports are safe to share as-is.
   "version": 2,
   "app": "Thinking Hub",
   "exportedAt": "ISO timestamp",
-  "scope": "full" | "curated" | "tool",
+  "scope": "full" | "curated" | "current",
   "storageKeys": { "<label>": "<localStorage key>", ... },
   "data": { "<label>": <section data, shape below>, ... }
 }
 ```
 
 `data` keys use human-readable labels (e.g. `"projects"`, `"decisions"`). A section
-is only present if that tool has ever been used — an absent key means the tool has
-no data yet, not that something broke.
+may be missing because of export scope or because the tool has no saved data.
 
 ## Sections
 
@@ -75,7 +70,7 @@ Note: `group` is free text you've typed per project (e.g. `BASE`, `STRATEGY`,
 ```json
 [ {
   "id": "dh-...", "projectId": "or unset", "title", "summary", "reason",
-  "type": "open|decision|...", "confidence": "low|medium|high",
+  "type": "open|decision|...", "confidence": "low|medium|high or empty when unrated",
   "cynefin": "clear|complicated|complex|chaotic|disorder (optional)",
   "tags": "comma, separated, string — NOT an array",
   "links": "", "obsidianNote": "",
@@ -182,6 +177,10 @@ Keyed by ISO week, not an array.
 ```json
 { "nodes": [ { "id", "x", "y", "text": "HTML, may contain <!-- obsidian --> markers", "color": "c-gray|..." } ], "edges": [], "panX", "panY", "zoom" }
 ```
+
+### `pending_ideas` (ideaswipe_pending_v1)
+
+Learning highlights awaiting review in Ideas. Each row carries an id, text, source and creation time. A queued highlight has no vote.
 
 ### `idea_swiper` (ideaswipe_history_v6) — flat array
 ```json
