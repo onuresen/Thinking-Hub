@@ -1695,8 +1695,10 @@
         display: none;
       }
 
+      .session-bar { padding: 0 10px; gap: 6px; }
+      .session-spacer { display: none; }
       #session-name {
-        max-width: 140px;
+        text-overflow: ellipsis;
       }
 
       /* Hide tour button on mobile (secondary feature) */

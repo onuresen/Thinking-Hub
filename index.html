@@ -89,7 +89,7 @@
       <button class="mob-menu-btn" id="mob-menu-btn" onclick="toggleMobileSidebar()"
         aria-label="Open navigation">☰</button>
       <span class="session-label" id="session-label-el">Session</span>
-      <input id="session-name" type="text" placeholder="Name this session…" autocomplete="off" spellcheck="false">
+      <input id="session-name" type="text" aria-label="Name this session" placeholder="Session name" autocomplete="off" spellcheck="false">
       <div class="session-spacer"></div>
       <button class="btn btn-ghost" id="global-search" onclick="HubSearch.openSearch()" title="Search everything (Ctrl or ⌘ + K)">Search</button>
       <button
@@ -458,32 +458,32 @@
 
     const APPS = [
       // ── Work ────────────────────────────────────────────────────────
-      { id: 'project-hub', label: 'Projects', group: 'Work', wg: 'Work', icon: '◈', file: 'project-hub.html', desc: 'Create projects, track tasks and milestones, assign team members — start here' },
-      { id: 'schedule', label: 'Schedule', group: 'Work', wg: 'Work', icon: '▦', file: 'schedule.html', desc: 'See all your tasks and milestones on a timeline or calendar — syncs with Projects' },
+      { id: 'project-hub', label: 'Projects', group: 'Work', wg: 'Work', icon: '◈', file: 'project-hub.html', desc: 'Plan a project, track tasks or check where an application is waiting' },
+      { id: 'schedule', label: 'Schedule', group: 'Work', wg: 'Work', icon: '▦', file: 'schedule.html', desc: 'See tasks and meetings, add birthdays or religious days, and mark time off' },
       { id: 'meetings-hub', label: 'Meetings', group: 'Work', wg: 'Work', icon: '▣', file: 'meetings-hub.html', desc: 'Run structured meetings — capture agenda, decisions and action items in one place' },
       { id: 'tool-portfolio', label: 'Tools', group: 'Work', wg: 'Work', icon: '🧰', file: 'tool-portfolio.html', desc: 'Track the tools you actually use, and which projects each one is tied to' },
       // ── Think ───────────────────────────────────────────────────────
       { id: 'learning-hub', label: 'Learning', group: 'Think', wg: 'Think', icon: '◑', file: 'learning-hub.html', desc: 'Log books, articles and courses — capture highlights, key insights and reading progress' },
       { id: 'canvas-hub', label: 'Canvas', group: 'Think', wg: 'Think', icon: '✏️', file: 'canvas-hub.html', desc: 'Free-form whiteboard — place notes, connect thoughts, think spatially' },
-      { id: 'journal-hub', label: 'Journal', group: 'Think', wg: 'Think', icon: '◷', file: 'journal-hub.html', desc: 'Write a daily log or weekly review — track mood, streaks and key wins' },
-      { id: 'capture-hub', label: 'Capture', group: 'Think', wg: 'Think', icon: '⊞', file: 'capture-hub.html', desc: 'Brain dump everything at once — one line per thought, auto-sorted to the right tool' },
+      { id: 'journal-hub', label: 'Journal', group: 'Think', wg: 'Think', icon: '◷', file: 'journal-hub.html', desc: 'Write about today, look back over the week or keep a postcard' },
+      { id: 'capture-hub', label: 'Capture', group: 'Think', wg: 'Think', icon: '⊞', file: 'capture-hub.html', desc: 'Save one thought per line in your Inbox. You choose where it goes next.' },
       { id: 'idea-swiper', label: 'Ideas', group: 'Think', wg: 'Think', icon: '⟳', file: 'idea-swiper.html', desc: 'Capture ideas and swipe to sort them — keep the strong ones, discard the rest' },
       // ── Overview ────────────────────────────────────────────────────
       { id: 'graph-hub', label: 'Graph', group: 'Overview', wg: 'Overview', icon: '🕸️', file: 'graph-hub.html', desc: 'Draw links between tasks, decisions and ideas to see what depends on what' },
       { id: 'town-hub', label: 'Machi', group: 'Overview', wg: 'Overview', icon: '🏙', file: 'town-hub.html', desc: 'A living pixel city of Hub activity, tools, projects, people, achievements and risk response' },
-      { id: 'signals-hub', label: 'Signals', group: 'Overview', wg: 'Overview', icon: '📡', file: 'signals-hub.html', desc: 'Read what is changing outside and tap the moves Claude proposes' },
+      { id: 'signals-hub', label: 'Signals', group: 'Overview', wg: 'Overview', icon: '📡', file: 'signals-hub.html', desc: 'Read the latest brief, leave a comment or follow a signal' },
       { id: 'cabinet-hub', label: 'Cabinet', group: 'Overview', wg: 'Overview', icon: '✦', file: 'cabinet-hub.html', desc: 'Past Journal entries and Decisions that touch today\'s work, done and paused projects, and the topics you write about' },
       // ── Direction ───────────────────────────────────────────────────
       { id: 'decision-hub', label: 'Decisions', group: 'Direction', wg: 'Direction', icon: '⊕', file: 'decision-hub.html', desc: 'Record key decisions with context, reasoning and alternatives — avoid repeating past mistakes' },
       { id: 'goals-hub', label: 'Goals', group: 'Direction', wg: 'Direction', icon: '◎', file: 'goals-hub.html', desc: 'Set quarterly OKRs and track progress — connect daily work to strategic objectives' },
       { id: 'risk-hub', label: 'Risks', group: 'Direction', wg: 'Direction', icon: '⚠', file: 'risk-hub.html', desc: 'List risks, score them by probability and impact, and track mitigation actions' },
       // ── People ──────────────────────────────────────────────────────
-      { id: 'people-hub', label: 'People', group: 'People', wg: 'People', icon: '◉', file: 'people-hub.html', desc: 'See your whole team in one place — roles, workload and who is over-allocated' },
+      { id: 'people-hub', label: 'People', group: 'People', wg: 'People', icon: '◉', file: 'people-hub.html', desc: 'Keep personal contacts and team roles together. Link birthdays in Schedule.' },
       { id: 'stakeholder-hub', label: 'Stakeholders', group: 'People', wg: 'People', icon: '◇', file: 'stakeholder-hub.html', desc: 'Track who you work with, grouped by organization, with what you\'re waiting on from each' },
       // ── You & help ──────────────────────────────────────────────────
       { id: 'achievements-hub', label: 'Profile', group: 'You & help', wg: 'You & help', icon: '👤', file: 'achievements-hub.html', desc: 'Your profile — name, role and who-is-me — plus badges earned, streaks and an activity heatmap' },
       { id: 'tags-hub', label: 'Tags', group: 'You & help', wg: 'You & help', icon: '🏷', file: 'tags-hub.html', desc: 'Central registry of tags and topics — rename or merge duplicates and the change applies everywhere' },
-      { id: 'help-hub', label: 'Help', group: 'You & help', wg: 'You & help', icon: 'ℹ', file: 'help-hub.html', desc: 'New here? Read the tool guide, browse 37 frameworks, or follow a suggested workflow' },
+      { id: 'help-hub', label: 'Help', group: 'You & help', wg: 'You & help', icon: 'ℹ', file: 'help-hub.html', desc: 'Find a quick answer, explore the tools or browse optional frameworks' },
     ];
 
 
@@ -785,6 +785,9 @@
       setGreeting();
     });
 
+    // Help reads navigation metadata only. Keep names and order in sync with the shell.
+    window.helpDestinations = () => APPS.map(({ id, icon, label, wg, group, file }) => ({ id, icon, label, wg, group, file }));
+
     // ── Cross-tool navigation (postMessage from tools) ────────────────────────────
 
     let _pendingHighlight = null;
@@ -796,6 +799,15 @@
         const option = HubLinks.resumeOptions().find(r => r.tool === e.data.tool);
         if (option) pulseNav(option.tool, option.target);
         else showToast('That stop is no longer available.');
+        return;
+      }
+      if (e.data.type === 'help-action' && activeAppId === 'help-hub' && e.source === document.getElementById('app-frame').contentWindow) {
+        const action = e.data.action;
+        if (action === 'search') HubSearch.openSearch();
+        if (action === 'backup') openDataModal('data');
+        if (action === 'applications') pulseNav('project-hub', { view: 'applications' });
+        if (action === 'postcards') pulseNav('journal-hub', 'postcards');
+        if (['birthday','religious','calendar'].includes(action)) pulseNav('schedule', { helpAction: action });
         return;
       }
       if (e.data.type === 'hub-navigate') {
@@ -2748,27 +2760,27 @@
           {
             element: '.home-greeting',
             title: 'Welcome to Thinking Hub',
-            text: 'This is your connected workspace — 8 specialised tools that share data, link to each other, and build on your work across sessions.'
+            text: 'Start with one thing you want to remember. Home brings back upcoming dates, waiting applications and a little of what you wrote.'
+          },
+          {
+            element: '[data-app="capture-hub"]',
+            title: 'Get it out of your head',
+            text: 'Write one thought per line in Capture. Your Inbox keeps it until you choose where it belongs.'
+          },
+          {
+            element: '[data-app="schedule"]',
+            title: 'Keep the days that matter',
+            text: 'Add a birthday or religious day in Schedule. Use the corner of a calendar date to mark a morning or afternoon off.'
           },
           {
             element: '[data-app="project-hub"]',
-            title: '1 — Plan: Projects',
-            text: 'Start by creating a project and adding tasks with due dates. Those tasks flow automatically into Schedule, and you can promote ideas from Ideas directly into tasks here.'
+            title: 'Pick up where you left off',
+            text: 'Open Applications in Projects to see what came back, what needs a change and what you already sent.'
           },
           {
-            element: '[data-app="idea-swiper"]',
-            title: '2 — Think: Ideas',
-            text: 'Dump every idea into Ideas and swipe to sort (Like / Super / Nope). Strong ideas land in Projects; the rest you can capture and route from Capture.'
-          },
-          {
-            element: '[data-app="decision-hub"]',
-            title: '3 — Decide: Decisions',
-            text: 'Log decisions with problem framing, option mapping, and stakeholder alignment votes. Link decisions to tasks and ideas, and track the assumptions behind each call.'
-          },
-          {
-            element: '[data-app="graph-hub"]',
-            title: '4 — See Everything: Graph + Search',
-            text: 'The graph shows how all your items connect across tools. Press ⌘K (or Ctrl+K) anywhere to instantly search across every project, idea, decision, and note.'
+            element: '#global-search',
+            title: 'Find your way back',
+            text: 'Use Search or press Ctrl+K or ⌘K inside a tool. Try a few words from a note. Choose All to include archived items. Help has short guides for everyday tasks.'
           }
         ]);
       }, 100);
@@ -2789,17 +2801,17 @@
         {
           element: '[data-app="idea-swiper"]',
           title: 'Ideas → your project',
-          text: 'Dump raw ideas into Ideas and swipe to sort. Hit "Like" or "Super" and you can push the idea directly into your project as a task with one tap.'
+          text: 'Like or Super an idea you want to keep. When you are ready, send it to a project as a task.'
         },
         {
           element: '[data-app="decision-hub"]',
-          title: 'Log decisions, not just tasks',
-          text: 'When you face a real choice, log it in Decisions — frame the problem, map options, record the rationale, and calibrate your past calls over time.'
+          title: 'Remember why you chose it',
+          text: 'Write down your choice and why it felt right. Add a revisit date if you want to check how it worked out.'
         },
         {
           element: '[data-app="graph-hub"]',
           title: 'See everything connected',
-          text: 'The graph shows links across all tools. Press ⌘K (or Ctrl+K) anywhere in the hub to search every project, task, idea, decision, and note instantly.'
+          text: 'Graph shows how your work connects. To find a particular note or task, use Search or press Ctrl+K or ⌘K.'
         }
       ]);
     }

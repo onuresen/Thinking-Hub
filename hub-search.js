@@ -37,11 +37,17 @@ window.HubSearch = (() => {
   let _selectedIndex = -1;
   let _results = [];
 
+  let returnFocus, releaseTrap;
   function openSearch() {
+    const input = document.getElementById('hub-search-input');
+    if (_isOpen) return input.focus();
+    const active = document.activeElement;
+    const target = active?.id === 'app-frame' ? active.contentDocument?.activeElement : active;
     if (typeof window.flushActiveTool === 'function' && !window.flushActiveTool()) return;
     _isOpen = true;
     document.getElementById('hub-search-overlay').style.display = 'flex';
-    const input = document.getElementById('hub-search-input');
+    returnFocus = target;
+    releaseTrap = HubUtils.trapFocus(document.getElementById('hub-search-modal'));
     records = null;
     document.getElementById('hub-search-scope').value = 'active';
     input.value = '';
@@ -50,9 +56,13 @@ window.HubSearch = (() => {
   }
 
   function closeSearch() {
+    if (!_isOpen) return;
+    releaseTrap?.();
     records = null;
     _isOpen = false;
     document.getElementById('hub-search-overlay').style.display = 'none';
+    if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
+    returnFocus = null;
   }
 
   function doSearch(query) {
@@ -266,12 +276,13 @@ window.HubSearch = (() => {
     const div = document.createElement('div');
     div.id = 'hub-search-overlay';
     div.innerHTML = `
-      <div id="hub-search-modal">
+      <div id="hub-search-modal" role="dialog" aria-modal="true" aria-label="Search Thinking Hub">
         <div class="hs-input-wrap">
           <select aria-label="Search scope" id="hub-search-scope" style="color:var(--text);background:var(--surface);max-width:35%">
             <option value="active">Active</option><option value="all">All</option><option value="archived">Archived</option>
           </select>
-          <input type="text" id="hub-search-input" placeholder="Search Thinking Hub... (Cmd+K)" autocomplete="off" spellcheck="false">
+          <input type="text" id="hub-search-input" aria-label="Search Thinking Hub" placeholder="Search Thinking Hub…" autocomplete="off" spellcheck="false">
+          <button type="button" class="btn btn-ghost" id="hs-close">Close</button>
         </div>
         <div id="hub-search-list">
           <div class="hs-empty">Type to search — or run a quick action:<br><b>task:</b> …&nbsp;&nbsp;<b>capture:</b> …&nbsp;&nbsp;<b>log:</b> …&nbsp;&nbsp;<b>decide:</b> …&nbsp;&nbsp;<b>focus</b></div>
@@ -285,6 +296,7 @@ window.HubSearch = (() => {
 
     const input = document.getElementById('hub-search-input');
     
+    document.getElementById('hs-close').onclick = closeSearch;
     document.getElementById('hub-search-scope').onchange = () => renderResults(input.value);
     div.addEventListener('click', e => {
       if (e.target === div) closeSearch();

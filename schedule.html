@@ -59,9 +59,9 @@
       <!-- Calendar -->
       <div id="view-calendar">
         <div class="cal-nav">
-          <button class="cal-nav-btn" onclick="calNav(-1)">&#8249;</button>
+          <button class="cal-nav-btn" aria-label="Previous month" onclick="calNav(-1)">&#8249;</button>
           <span class="cal-nav-title" id="cal-title"></span>
-          <button class="cal-nav-btn" onclick="calNav(1)">&#8250;</button>
+          <button class="cal-nav-btn" aria-label="Next month" onclick="calNav(1)">&#8250;</button>
           <div class="sch-toolbar-sep"></div>
           <div class="sch-seg" role="group" aria-label="Calendar range">
             <button id="cal-month-btn" onclick="setCalMode(false)">Month</button>
@@ -498,6 +498,10 @@
     // ═══════════════════════════════════════════════════════════════
     function renderCalendar() {
       calendarGroups.length = 0;
+      document.querySelectorAll('#view-calendar .cal-nav-btn').forEach((button, i) => {
+        button.title = (i ? 'Next ' : 'Previous ') + (ui.calWeekMode ? 'week' : 'month');
+        button.setAttribute('aria-label', button.title);
+      });
       document.getElementById('cal-month-btn').classList.toggle('active', !ui.calWeekMode);
       document.getElementById('cal-week-btn').classList.toggle('active', ui.calWeekMode);
       if (ui.calWeekMode) renderCalWeek();
@@ -1326,6 +1330,15 @@ ${calendarTagButton(iso, tagDef)}
     window.addEventListener('message', e => {
       if (e.source !== parent || e.origin !== location.origin || e.data?.type !== 'hub-highlight') return;
       const { itemId, occurrenceDate } = e.data;
+      if (e.data.helpAction === 'calendar') return switchView('calendar');
+      if (['birthday','religious'].includes(e.data.helpAction)) {
+        openDrawer(null);
+        const select = document.getElementById('f-type');
+        select.value = e.data.helpAction;
+        select.dispatchEvent(new Event('change'));
+        document.getElementById('f-title').focus();
+        return;
+      }
       if (!e.data.fromWeek) {
         if (state.items.some(i => i.id === itemId)) selectAndEdit(itemId);
         return;

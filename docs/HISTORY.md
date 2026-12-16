@@ -4,6 +4,17 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### Priority 234 — Everyday Help
+Help starts with seven everyday questions. Each can open the appropriate tool, form or shell control. Search includes examples, features and familiar words. Added Machi, Cabinet and Signals. Updated both tours, sidebar descriptions and the Capture, Ideas and Decisions instructions.
+
+Key decisions
+- The shell supplies labels and ordering. Frameworks and workflows link by tool ID so renaming a tool leaves the connection intact.
+- Keep frameworks available as optional reading. Guide shortcuts open a view or draft and leave saving to the user.
+
+### Priority 233 — Search and calendar navigation
+Search traps keyboard focus while open and restores it on dismissal. Added a visible Close button and dynamic labels for calendar arrows. The browser suite checks keyboard search in every frame, Help links and mobile guide actions.
+
+
 ### Priority 232 — Meetings, Decisions and search
 Schedule records a chosen line as a decision. Open or deferred meeting items and Weekly blockers become open questions. Journal and meeting drafts link back to their source. Schedule and Meetings show In Capture until dismissal or promotion. Schedule tolerates a missing items list. The shell Search button and Ctrl/⌘ K work inside tool frames.
 

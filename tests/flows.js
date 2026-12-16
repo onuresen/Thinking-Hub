@@ -2323,6 +2323,7 @@ function startServer() {
     await p.keyboard.press('Control+k');
     check('Search opens in the shell from Journal', await p.isVisible('#hub-search-input'));
     await p.keyboard.press('Escape');
+    check('Escape returns to the Journal editor',await f.locator('#lh-log-textarea').evaluate(t=>t===document.activeElement));
     await f.locator('[data-tab="weekly"]').first().click();
     await f.locator('#rh-cap-block').fill('Immediate weekly line');
     const encrypted = await download(async () => {
@@ -2455,6 +2456,86 @@ function startServer() {
       return decisions[0].type==='decision' && document.querySelector('#i-conf').value==='';
     }));
     check('Audit workflows run without browser errors',!errors.length,errors.join(', '));
+    await p.close();
+  }
+  // P233–234. Follow real Help actions inside the shell.
+  {
+    const p = await ctx.newPage();
+    p.setDefaultTimeout(6000);
+    const errors = [];
+    p.on('pageerror', e => errors.push(e.message));
+    await p.setViewportSize({width:390,height:844});
+    await p.goto(BASE+'/index.html');
+    const f = p.frameLocator('#app-frame');
+    const ids = await p.evaluate(() => {
+      localStorage.clear();
+      document.querySelector('#welcome-overlay')?.remove();
+      HubStarter.seed();
+      HubStorage.set('tutorial-seen-v1',true);
+      openApp('help-hub');
+      return APPS.filter(t => t.id !== 'help-hub').map(t=>t.id);
+    });
+    await f.locator('[data-guide=birthday]').waitFor();
+    check('Help covers every other sidebar destination in order',await f.locator('body').evaluate((_,ids) =>
+      JSON.stringify(TOOLS.map(t=>t.id)) === JSON.stringify(ids),ids));
+    check('Framework and workflow links resolve in both directions',await f.locator('body').evaluate(() =>
+      TOOLS.every(t=>t.fwIds.every(id=>FRAMEWORKS.some(f=>f.id===id))) &&
+      [...FRAMEWORKS.flatMap(f=>f.tools), ...WORKFLOWS.flatMap(w=>w.steps.map(s=>s.tool)), ...GUIDES.map(g=>g.tool)]
+        .every(id=>TOOLS.some(t=>t.id===id))));
+    for (const word of ['applications','birthday','postcard','day off','religious','Machi','Signals','Cabinet','Ctrl+K','Arrow left']) {
+      await f.locator('#search-input').fill(word);
+      check('Mobile Help finds '+word,await f.locator('#main-panel .tool-tag').count()>0 &&
+        await f.locator('body').evaluate(()=>document.documentElement.scrollWidth<=390));
+    }
+    await f.locator('body').evaluate(()=>switchToFramework('PMBOK'));
+    await f.getByRole('button',{name:'Meetings',exact:true}).click();
+    check('PMBOK opens the Meetings guide',await f.locator('.detail-title').innerText()==='Meetings');
+    const launch = async action => {
+      await f.locator('body').evaluate(()=>showGuides());
+      const guide=f.locator('[data-guide="'+action+'"]');
+      await guide.locator('summary').click();
+      await guide.locator('button').click();
+    };
+    const help = async () => {
+      await p.evaluate(()=>openApp('help-hub'));
+      await f.locator('[data-guide=birthday]').waitFor();
+    };
+    await launch('search');
+    await p.locator('#hs-close').click();
+    check('Closing Search returns to the Help action',await f.locator('[data-guide=search] button').evaluate(b=>document.activeElement===b));
+    await launch('backup');
+    await p.locator('#data-modal').waitFor();
+    await p.evaluate(()=>closeDataModal());
+    for (const kind of ['birthday','religious']) {
+      await launch(kind);
+      await f.locator(kind==='birthday'?'#birthday-person':'#religious-list').waitFor();
+      check('Help opens '+kind+' with the right repeat setting',await f.locator('#f-type').inputValue()===kind &&
+        await f.locator('#f-yearly').isChecked()===(kind==='birthday'));
+      await help();
+    }
+    await launch('calendar');
+    await f.locator('#cal-week-btn').click();
+    check('Calendar arrows name the current range',await f.getByRole('button',{name:'Previous week',exact:true}).isVisible());
+    await f.locator('#cal-month-btn').click();
+    check('Calendar arrows switch back to month',await f.getByRole('button',{name:'Next month',exact:true}).isVisible());
+    await help();
+    await launch('postcards');
+    await f.locator('#panel-weekly').waitFor();
+    await help();
+    await launch('applications');
+    await p.waitForFunction(()=>document.querySelector('#app-frame').contentWindow.location.pathname.endsWith('project-hub.html'));
+    await f.locator('.nav-item.active[onclick*=applications]').waitFor({state:'attached'});
+    for (const id of [...ids,'help-hub']) {
+      await p.evaluate(id=>openApp(id),id);
+      await p.waitForFunction(id=>{
+        const frame=document.querySelector('#app-frame');
+        return frame.contentWindow.location.pathname.endsWith(id+'.html') && frame.contentDocument.readyState==='complete';
+      },id);
+      await f.locator('body').press('Control+k');
+      check('Shell search from '+id,await p.isVisible('#hub-search-input'));
+      await p.keyboard.press('Escape');
+    }
+    check('Help actions complete without page errors',!errors.length,errors.join(', '));
     await p.close();
   }
   await browser.close();

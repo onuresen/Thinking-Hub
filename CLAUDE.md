@@ -33,7 +33,7 @@ Sidebar tools (21; sidebar order and groups set in P203: Work, Think, Overview, 
 | `signals-hub.html` | Signals (P175–P177, P183, P189): Today, Library, Brief from morning readings and news, and **Mine**. Today preserves the canonical reading's World, My projects and New ideas groups behind compact doors without copying engine tools. Natural comments steer later readings; **Take forward** is the explicit Prove boundary. Reads the month files of the mailbox (`readings-YYYY-MM.json`, `news-YYYY-MM.json`; old folders too). Writes comments, choices and active signals to `hub-state.json` in the mailbox. No server, no fetch |
 | `achievements-hub.html` | Profile (identity) + achievements |
 | `tags-hub.html` | Central tag registry: rename, merge, delete everywhere |
-| `help-hub.html` | Help: tool cards, framework reference, workflows |
+| `help-hub.html` | Help: everyday guides, tool cards, optional frameworks and workflows. The shell supplies tool labels and handles guide destinations. |
 
 Shared modules and other files:
 
@@ -165,7 +165,7 @@ Every persisted **record** should carry a consistent lifecycle-timestamp trio so
 
 ## Audit follow-up
 
-P230–232 implemented. See `docs/HISTORY.md` for export safeguards, task and idea handoffs, meeting receipts, decision ratings and shell search. The broader Help and tooltip refresh remains open.
+P230–234 implemented. See `docs/HISTORY.md` for export safeguards, handoffs, meeting receipts, decision ratings, search navigation and everyday guides. Keep Help links keyed by tool ID.
 
 ## Key decisions that still bind
 - **Build for the solo user.** Ask "would one person open this weekly?" Team-cadence tools (War Room, Scrum) were built and deleted. Board-shaped "thinking boards" (KMQT, Reflection) never stuck.

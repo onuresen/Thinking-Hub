@@ -78,7 +78,7 @@ Tools are grouped by the kind of work they support.
 |------|-------------|
 | **Profile** | Identity, milestones, badges, streaks, and an activity heatmap |
 | **Tags** | A central topic registry with usage visibility and cross-tool rename support |
-| **Help** | Tool directory, framework reference, and pre-built workflow guides |
+| **Help** | Everyday questions with shortcuts, a tool directory, suggested workflows and optional frameworks |
 
 ### Built-in AI assistance
 
@@ -112,7 +112,7 @@ postMessage ◄─────────────────────�
 | `hub-vault-bridge.js` | Read-only vault-to-Hub proposal engine with explicit acceptance |
 | `hub-tags.js` | Central tag/topic registry and cross-tool rename support |
 | `hub-links.js` | Cross-tool linking via postMessage, picker modal, badges |
-| `hub-search.js` | Global Cmd+K search — injected into shell only |
+| `hub-search.js` | Search across indexed records, with keyboard access from each tool |
 | `hub-tutorial.js` | Shell onboarding and workflow tour |
 | `hub-toast.js` | Lightweight toast notifications |
 | `hub-bootstrap.js` | Init coordinator — call last in each tool |
@@ -129,8 +129,8 @@ Required order where applicable: `hub-storage.js` → `hub-utils.js` → `hub-st
 ### Cross-tool linking
 Items across supported tools (projects, decisions, canvas nodes, meetings, risks, goals, and others) can be linked to one another. The `hub-links.js` picker opens with `Ctrl+L`, embeds links as badges, and navigates on click. It works entirely via postMessage — no server needed.
 
-### Global Cmd+K search
-`hub-search.js` indexes all tools' localStorage data and surfaces results in a fuzzy command palette. Selecting a result navigates to the tool and highlights the item.
+### Search
+Choose **Search**, or press Ctrl+K or ⌘K in any tool. Try a few words from a title or note. Switch to **All** to include archived items. Select a result to open it or press Escape to return to your editor.
 
 ### Obsidian vault integration
 `hub-obsidian.js` uses the browser's File System Access API (`showDirectoryPicker()`) to read your vault folder directly — no backend, no Obsidian running. It indexes note titles, frontmatter, and tags for autocomplete. The optional **Vault Bridge** stays read-only: it turns vault signals into reviewable Hub proposals, and nothing changes until you explicitly accept an item. **Change files** are small JSON files of changes aimed at items by id. Apply a change file from Settings → Data → Apply changes. You review each change first.
@@ -163,7 +163,7 @@ Each tool is mapped to one or more established frameworks:
 | Kanban WIP limits | Projects |
 | Bullet Journal | Journal |
 
-Full framework reference (37 frameworks) is available inside **Help**.
+Open **Help** for the framework reference. For quick answers, try “birthday”, “day off” or “applications” in Search help.
 
 ---
 
@@ -189,7 +189,7 @@ python -m http.server 5500
 
 **First run**
 1. The onboarding tour starts automatically on first open.
-2. Create your first project in **Projects** to kick off the workflow tour (covers Schedule sync, Idea Swiper pipeline, Decisions, and Graph + Cmd+K).
+2. Create your first project in **Projects** to kick off the workflow tour (covers Schedule, Ideas, Decisions, Graph and Search).
 3. Optional: pick your Obsidian vault folder via ⚙️ → Obsidian Vault to enable note autocomplete.
 
 <details>
@@ -197,8 +197,8 @@ python -m http.server 5500
 
 | Key | Action |
 |-----|--------|
-| `Cmd/Ctrl+K` | Global search across all tools |
-| `Ctrl+L` | Open cross-tool link picker (in any tool) |
+| `Cmd/Ctrl+K` | Open Search from any tool |
+| `Escape` | Close Search and return to the previous control |
 
 </details>
 
