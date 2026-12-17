@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Applications use the whole page: a Board by whose turn it is and a Timeline of phases. Each application can have a deadline that also shows in Schedule.
 - Plain and encrypted backups save pending edits first. AI Context previews selected fields and leaves personal collections out.
 - Learning opens highlights in Ideas without voting. Full Backup includes pending highlights.
 - Fixed missing project defaults and inconsistent task completion fields in assistant actions. Application transitions stay in Projects.
