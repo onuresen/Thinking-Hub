@@ -1737,8 +1737,118 @@
       return stamp;
     }
 
+    // Phase timing is read from the dated history. A step without a dated
+    // stamp has unknown timing; it is shown without days, never guessed (P90).
+    const APP_DAY = 86400000;
+    const APP_WAIT = ['Submitted', 'Resubmitted', 'Waiting', 'Blocked', 'On Hold'];
+    const APP_TURN = ['Your turn', 'Sent back', 'Finished', 'Reopened', 'To Do', 'In Progress', 'Done'];
+    function applicationPhases(task, info) {
+      const history = applicationHistory(task, info);
+      const stampAt = {};
+      for (const e of history) {
+        if (e.action === 'Stamped') stampAt[e.text] = Date.parse(e.at) || null;
+        if (e.action === 'Stamp removed') stampAt[e.text] = null;
+      }
+      let prev = Date.parse(history.find(e => e.action === 'Started')?.at || task.createdAt) || null;
+      let found = false;
+      return info.steps.map(s => {
+        const phase = { label: s.label, done: !!s.stamped, now: false, start: prev, end: null };
+        if (s.stamped) phase.end = stampAt[s.label] || null;
+        else if (!found && !task.done) { found = phase.now = true; phase.end = Date.now(); }
+        if (phase.start && phase.end && phase.start > phase.end) phase.start = null;
+        prev = s.stamped ? phase.end : null;
+        return phase;
+      });
+    }
+    function applicationWaits(task, info) {
+      const waits = [];
+      let from = null;
+      for (const e of applicationHistory(task, info)) {
+        const at = Date.parse(e.at);
+        if (!at) continue;
+        if (APP_WAIT.includes(e.action)) from = from || at;
+        else if (from && APP_TURN.includes(e.action)) { waits.push({ start: from, end: at }); from = null; }
+      }
+      if (from && (task.status === 'blocked' || task.status === 'onhold')) waits.push({ start: from, end: Date.now(), open: true });
+      return waits;
+    }
+    function applicationDays(ms) { return Math.max(0, Math.round(ms / APP_DAY)); }
+    function applicationDue(due) {
+      if (!due) return null;
+      const days = Math.round((Date.parse(due) - Date.parse(HubUtils.todayLocal())) / APP_DAY);
+      const date = new Date(due + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      const text = days === 0 ? 'due today' : days > 0 ? `${days} day${days === 1 ? '' : 's'} left` : `passed ${-days} day${days === -1 ? '' : 's'} ago`;
+      return { date, days, text };
+    }
+    function applicationsDisplay() {
+      try { return JSON.parse(localStorage.getItem('hub-session-v1') || '{}').applicationsDisplay === 'timeline' ? 'timeline' : 'board'; } catch { return 'board'; }
+    }
+    function setApplicationsDisplay(v) {
+      try {
+        const s = JSON.parse(localStorage.getItem('hub-session-v1') || '{}');
+        s.applicationsDisplay = v;
+        localStorage.setItem('hub-session-v1', JSON.stringify(s));
+      } catch {}
+      renderContent();
+    }
+
+    // Timeline: one row per open application. Phases are bars, waiting is a
+    // thin line under them, and the deadline is a marker.
+    function renderApplicationTimeline(host, open, home) {
+      const esc = HubUtils.esc;
+      const today = Date.parse(HubUtils.todayLocal() + 'T00:00');
+      const rows = open.map(({ project, task }) => {
+        const info = applicationInfo(task);
+        return { project, task, phases: applicationPhases(task, info), waits: applicationWaits(task, info),
+          due: task.due ? Date.parse(task.due + 'T00:00') : null };
+      }).sort((a, b) => (a.due || Infinity) - (b.due || Infinity) || a.task.title.localeCompare(b.task.title));
+      const times = rows.flatMap(r => [...r.phases.map(p => p.start), ...r.waits.map(w => w.start)]).filter(Boolean);
+      let start = Math.max(Math.min(today - 14 * APP_DAY, ...times), today - 180 * APP_DAY);
+      const first = new Date(start);
+      first.setHours(0, 0, 0, 0);
+      first.setDate(first.getDate() - (first.getDay() + 6) % 7);
+      start = first.getTime();
+      const end = Math.max(today + APP_DAY, ...rows.map(r => r.due || 0)) + 10 * APP_DAY;
+      const pct = t => ((Math.min(Math.max(t, start), end) - start) / (end - start) * 100).toFixed(2) + '%';
+      const span = (a, b) => `left:${pct(a)};width:calc(${pct(b)} - ${pct(a)})`;
+      const weeks = Math.ceil((end - start) / (7 * APP_DAY));
+      const every = Math.max(1, Math.ceil(weeks / 12));
+      const ticks = [];
+      for (let i = 0; i < weeks; i += every) {
+        const d = new Date(start);
+        d.setDate(d.getDate() + i * 7);
+        ticks.push(`<span style="left:${pct(d.getTime())}">${esc(d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>`);
+      }
+      const todayLine = `<i class="rt-today" style="left:${pct(today + APP_DAY / 2)}"></i>`;
+      const wrap = document.createElement('div');
+      wrap.className = 'rally-timeline';
+      wrap.innerHTML = `<div class="rt-row rt-head"><div></div><div class="rt-scale">${ticks.join('')}${todayLine}</div></div>` + rows.map(r => {
+        const now = r.phases.find(p => p.now);
+        const wait = r.waits.find(w => w.open);
+        const due = applicationDue(r.task.due);
+        const back = /^(returned|差戻し)/i.test(r.task.blockedReason || '') && r.task.status === 'blocked';
+        const sub = [back ? 'Sent back' : wait ? `Waiting ${applicationDays(wait.end - wait.start)} days` : now ? now.label : 'Ready to submit',
+          due ? `until ${due.date}` : '', r.project === home ? '' : r.project.name].filter(Boolean).join(' · ');
+        const bars = r.phases.filter(p => p.start && p.end).map(p => `<span class="rt-phase" data-state="${p.now ? 'now' : 'done'}" style="${span(p.start, p.end)}"
+          title="${esc(`${p.label} · ${applicationDays(p.end - p.start)} days${p.now ? ' so far' : ''}`)}">${esc(p.label)}</span>`).join('');
+        const waits = r.waits.map(w => `<span class="rt-wait" style="${span(w.start, w.end)}" title="${esc(`Waiting · ${applicationDays(w.end - w.start)} days`)}"></span>`).join('');
+        const mark = due ? `<span class="rt-due${due.days < 0 ? ' passed' : ''}" style="left:${pct(r.due + APP_DAY)}" title="${esc(`Until ${due.date} · ${due.text}`)}"></span>` : '';
+        return `<div class="rt-row"><button type="button" class="rt-name" data-id="${esc(r.task.id)}">${esc(r.task.title)}<small>${esc(sub)}</small></button>
+          <div class="rt-lane">${todayLine}${bars || '<em>No dated steps yet</em>'}${waits}${mark}</div></div>`;
+      }).join('');
+      wrap.querySelectorAll('.rt-name').forEach(button => button.onclick = () => {
+        HubLinks.remember('project-hub', button.dataset.id);
+        setApplicationsDisplay('board');
+        const card = document.querySelector(`.rally-card[data-application-id="${CSS.escape(button.dataset.id)}"]`);
+        card?.scrollIntoView({ block: 'center' });
+        card?.focus();
+      });
+      host.append(wrap);
+    }
+
     function renderApplications(container) {
       const esc = HubUtils.esc;
+      const display = applicationsDisplay();
       const home = state.projects.find(p => String(p.name || '').trim().toLowerCase() === 'applications');
       const sources = state.projects.flatMap(project => project.tasks
         .filter(t => t.application || project === home)
@@ -1763,14 +1873,40 @@
           </details>
           <div class="rally-tips" hidden></div>
         </form>
-        <div class="rally-welcome"><span aria-hidden="true">✿</span><div><strong>Stamp rally</strong><br>Tap a step to stamp it. Tap again to undo.</div></div>
+        <div class="rally-bar">
+          <div class="rally-welcome"><span aria-hidden="true">✿</span><div><strong>Stamp rally</strong><br>Stamp each step as you pass it. Set a deadline to see it in Schedule.</div></div>
+          <div class="ov-view-seg" role="group" aria-label="Display">
+            <button type="button" class="ov-view-btn${display === 'board' ? ' active' : ''}" data-display="board" aria-pressed="${display === 'board'}" title="Cards grouped by whose turn it is">▦ Board</button>
+            <button type="button" class="ov-view-btn${display === 'timeline' ? ' active' : ''}" data-display="timeline" aria-pressed="${display === 'timeline'}" title="Each phase across the weeks, with deadlines">▤ Timeline</button>
+          </div>
+        </div>
         <div class="rally-list"></div>
         <details class="rally-finished"><summary>Stamp passport · ${rows.length - open.length} finished</summary>
           <div class="passport-page"></div></details>`;
+      sheet.querySelectorAll('[data-display]').forEach(b => b.onclick = () => setApplicationsDisplay(b.dataset.display));
       const finished = sheet.querySelector('.rally-finished');
-      finished.hidden = rows.length === open.length;
+      finished.hidden = rows.length === open.length || display === 'timeline';
       const list = sheet.querySelector('.rally-list');
+      const columns = {};
       if (!open.length) list.textContent = rows.length ? 'All caught up. Enjoy the breathing room.' : 'Start with a name. You can change the steps along the way.';
+      else if (display === 'timeline') renderApplicationTimeline(list, open, home);
+      else {
+        list.classList.add('rally-board');
+        for (const [key, label, hint] of [['me', 'Your turn', 'Nothing is waiting on you.'], ['wait', 'Waiting', 'Nothing submitted yet.'], ['back', 'Sent back', 'Nothing came back.']]) {
+          const col = document.createElement('section');
+          col.className = 'rally-col';
+          col.dataset.col = key;
+          col.innerHTML = `<h4>${label} <small></small></h4><p class="rally-empty">${hint}</p>`;
+          list.append(col);
+          columns[key] = col;
+        }
+      }
+      // Soonest deadline first; undated last.
+      open.sort((a, b) => (a.task.due || '9999').localeCompare(b.task.due || '9999'));
+      const columnOf = task => {
+        const waiting = task.status === 'blocked' || task.status === 'onhold';
+        return !waiting ? 'me' : /^(returned|差戻し)/i.test(task.blockedReason || '') ? 'back' : 'wait';
+      };
       const form = sheet.querySelector('form');
       const tips = sheet.querySelector('.rally-tips');
       function suggest() {
@@ -1826,7 +1962,12 @@
       const passport = finished.querySelector('.passport-page');
       const completed = rows.filter(r => r.task.done).sort((a, b) =>
         (Date.parse(b.task.completedAt) || 0) - (Date.parse(a.task.completedAt) || 0));
-      for (const { project, task } of [...open, ...completed]) {
+      const countColumns = () => Object.values(columns).forEach(col => {
+        const n = col.querySelectorAll('.rally-card').length;
+        col.querySelector('h4 small').textContent = n ? '· ' + n : '';
+        col.querySelector('.rally-empty').hidden = !!n;
+      });
+      for (const { project, task } of display === 'timeline' ? [] : [...open, ...completed]) {
         const info = applicationInfo(task);
         const card = document.createElement('article');
         card.className = 'rally-card';
@@ -1835,7 +1976,7 @@
         const remember = () => HubLinks.remember('project-hub', task.id);
         card.addEventListener('click', remember, true);
         card.addEventListener('focusin', remember);
-        (task.done ? finished : list).append(card);
+        (task.done ? finished : columns[columnOf(task)]).append(card);
         if (task.done) {
           const stamp = passportStamp(task);
           card.hidden = !!passport.childElementCount;
@@ -1881,6 +2022,13 @@
           const returned = waiting && /^(returned|差戻し)/i.test(task.blockedReason || '');
           const status = task.done ? '✓ Finished' : returned ? 'Sent back' : waiting ? 'Waiting' : 'Your turn';
           const note = returned ? task.blockedReason.replace(/^Returned[.:]\s*/i, '') : waiting ? task.blockedReason : info.note;
+          const column = columns[columnOf(task)];
+          if (!task.done && column && card.parentElement !== column) column.append(card);
+          countColumns();
+          const phases = applicationPhases(task, info);
+          const wait = applicationWaits(task, info).find(w => w.open);
+          const due = applicationDue(task.due);
+          const length = p => p.start && p.end ? applicationDays(p.end - p.start) : null;
           card.innerHTML = `
             <div class="rally-row"><span class="rally-status" data-tone="${returned ? 'back' : waiting ? 'wait' : 'ready'}">${status}</span> ${project === home ? '' : esc(project.name)}
               <button class="rally-edit" type="button">Edit task</button></div>
@@ -1888,7 +2036,14 @@
             ${!task.done && note ? `<p>${esc(note)}</p>` : ''}
             ${waiting && info.note && info.note !== note && !info.history?.some(e => e.action === 'Resubmitted' || e.action === 'Submitted') ? `<details><summary>More context</summary><p>${esc(info.note)}</p></details>` : ''}
             ${(info.reminders || []).map(r => `<p>💡 ${esc(r)}</p>`).join('')}
-            ${task.done ? '' : `<p>${returned ? 'Check the feedback and send it again.' : waiting ? 'Waiting for a reply.' : esc(info.steps.find(s => !s.stamped)?.label || 'Ready to submit')}</p>`}
+            ${task.done || (!waiting && info.steps.some(s => !s.stamped)) ? '' : `<p>${returned ? 'Check the feedback and send it again.' : waiting ? 'Waiting for a reply.' : 'Ready to submit'}</p>`}
+            <ol class="rally-track" aria-label="Phases">${phases.map(p => `<li data-state="${p.done ? 'done' : p.now ? 'now' : 'next'}"
+              title="${esc(p.label + (length(p) === null ? '' : ` · ${length(p)} days${p.now ? ' so far' : ''}`))}"><span>${esc(p.label)}</span>${length(p) === null ? '' : `<small>${length(p)}d</small>`}</li>`).join('')}</ol>
+            <div class="rally-row rally-when">
+              ${wait ? `<span>Waiting ${applicationDays(wait.end - wait.start)} days</span>` : ''}
+              ${task.done ? (due ? `<span>Deadline was ${esc(due.date)}</span>` : '') : `<label class="rally-due">Until <input type="date" class="form-input" value="${esc(task.due || '')}" aria-label="Deadline"></label>
+              ${due ? `<span class="rally-left${due.days < 0 ? ' passed' : ''}">${esc(due.text)}</span>` : ''}`}
+            </div>
             <div class="rally-row">
               ${task.done || (waiting && !returned) ? '' : `<button class="btn btn-primary rally-submit">${returned ? 'Resubmitted' : 'Submitted'}</button>`}
               ${!task.done && waiting && !returned ? '<button class="btn rally-back">Sent back</button>' : ''}
@@ -1938,15 +2093,21 @@
             }
           };
           if (task.done) return;
+          card.querySelector('.rally-due input').onchange = e => {
+            task.due = e.target.value;
+            logApplication(task, info, task.due ? 'Deadline' : 'Deadline removed', task.due);
+            save(task.due ? 'Deadline saved' : 'Deadline removed');
+            draw();
+          };
           card.querySelectorAll('.rally-steps button').forEach((button, i) => {
             button.onclick = () => {
               const step = info.steps[i];
               step.stamped = !step.stamped;
               logApplication(task, info, step.stamped ? 'Stamped' : 'Stamp removed', step.label);
-              drawHistory();
-              button.setAttribute('aria-pressed', String(step.stamped));
-              button.firstElementChild.textContent = step.stamped ? '✓' : '○';
               save();
+              draw();
+              card.querySelector('.rally-more').open = true;
+              card.querySelectorAll('.rally-steps button')[i].focus();
             };
           });
           const editor = card.querySelector('.rally-editor');

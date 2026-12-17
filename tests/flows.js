@@ -1605,6 +1605,22 @@ function startServer() {
       return tasks[0].application.reminders[0] === 'Add receipt' && !tasks[0].application.steps.some(s => s.label === 'Add receipt') &&
         history.some(e => e.action === 'Sent back' && e.lesson && e.at) && history.some(e => e.action === 'Resubmitted');
     }));
+    const openCards = await page.locator('.rally-board .rally-card').count();
+    check('applications: board groups open cards by whose turn it is', openCards > 0 &&
+      await page.locator('.rally-col').count() === 3 &&
+      await page.locator('.rally-col[data-col=me] .rally-card').count() + await page.locator('.rally-col[data-col=wait] .rally-card').count() +
+      await page.locator('.rally-col[data-col=back] .rally-card').count() === openCards);
+    await page.locator('.rally-due input').first().fill('2030-01-15');
+    check('applications: the deadline is the task due date', await page.evaluate(() =>
+      HubStorage.get('project-hub-v1').projects[0].tasks.some(t => t.due === '2030-01-15' && t.application.history.some(e => e.action === 'Deadline'))));
+    await press('[data-display=timeline]');
+    check('applications: timeline has one row per open application and marks the deadline',
+      await page.locator('.rt-row:not(.rt-head)').count() === openCards && await page.locator('.rt-due').count() === 1);
+    await page.reload();
+    await press('.nav-item:has-text("Applications")');
+    check('applications: the timeline choice stays', await page.locator('.rally-timeline').isVisible());
+    await press('.rt-name');
+    check('applications: a timeline name opens its card on the board', await page.locator('.rally-board').isVisible());
     await page.close();
   }
 

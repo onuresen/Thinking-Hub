@@ -4,6 +4,16 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### Priority 236 — Applications board and timeline
+Applications use the full page. Board (default) puts open applications in three columns: Your turn, Waiting, Sent back, soonest deadline first. Each card shows a phase bar with days per step, days waiting, and an "Until" date. Timeline shows one row per open application: phases as bars across the weeks, waiting as a dotted line, the deadline as a marker. The choice is kept in `hub-session-v1.applicationsDisplay`. Stamps and the passport stay.
+
+Key decisions
+- **Decision:** the deadline is the task's own `due`. **Why:** Schedule's Timeline already shows dated tasks, so no new sync or storage. **Alternative:** per-step target dates shown in Schedule; Onur chose deadline only. **Confidence:** high.
+- **Decision:** phase days come from dated history entries (Started, Stamped, Submitted, Sent back). **Why:** no new fields. A step without a dated stamp shows no days, never a guess (P90). **Confidence:** med.
+- Board and Timeline both stay (Onur's choice). If one goes unused, retire it (Lean).
+
+Files: `project-hub.html`, `styles/project-hub.css`, `tests/flows.js`.
+
 ### Priority 235 — Documentation review
 README.md follows the 21 sidebar destinations. ai-upload-guide.md maps the 26 possible Full Backup sections and separates recovery from limited sharing. The changelog records the P230–234 fixes. No storage or runtime change.
 

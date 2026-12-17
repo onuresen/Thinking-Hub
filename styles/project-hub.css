@@ -2,7 +2,7 @@
     /* ONLY styles unique to this tool go here */
 
     /* Applications */
-    .rally { width: min(100%, 920px); margin: 0 auto; color: var(--text2); font-size: 13px; line-height: 1.5; }
+    .rally { width: 100%; color: var(--text2); font-size: 13px; line-height: 1.5; }
     .rally-create { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-bottom: 20px; }
     .rally-create details { grid-column: 1 / -1; }
     .rally summary, .rally button { cursor: pointer; }
@@ -59,6 +59,45 @@
     .rally-event small { margin-right: 6px; font-size: 11px; }
     .rally-tips { grid-column: 1 / -1; padding: 12px; border-radius: var(--r); background: var(--accent2-dim); overflow-wrap: anywhere; }
     .rally-tips label { cursor: pointer; }
+    .rally-create { max-width: 760px; }
+    .rally-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 15px; }
+    .rally-bar .rally-welcome { margin: 0; }
+    .rally-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+    @media (max-width: 900px) { .rally-board { grid-template-columns: minmax(0, 1fr); } }
+    .rally-col { min-width: 0; padding: 10px; border-radius: var(--r); background: var(--surface2); }
+    .rally-col h4 { margin: 2px 4px 10px; font-size: 13px; color: var(--text); }
+    .rally-col h4 small { color: var(--text3); font-weight: 400; }
+    .rally-col .rally-card { padding: 14px; }
+    .rally-col .rally-card h3 { font-size: 15px; }
+    .rally-empty { margin: 4px; color: var(--text3); }
+    .rally-col .rally-status { display: none; }
+    .rally-track { display: flex; gap: 3px; list-style: none; margin: 10px 0 6px; padding: 0; }
+    .rally-track li { flex: 1; min-width: 0; padding-top: 6px; border-top: 4px solid var(--border2); font-size: 11px; color: var(--text3); }
+    .rally-track li span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rally-track li small { color: var(--text2); }
+    .rally-track li[data-state=done] { border-top-color: var(--accent2); color: var(--text2); }
+    .rally-track li[data-state=now] { border-top-color: var(--accent); color: var(--text); font-weight: 600; }
+    .rally-when { font-size: 12px; }
+    .rally .rally-due { display: flex; align-items: center; gap: 6px; flex: none; min-width: 0; margin: 0; }
+    .rally .rally-due .form-input { width: auto; margin: 0; padding: 3px 6px; }
+    .rally-left.passed { color: var(--accent-nope); }
+    .rally-timeline { border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); overflow: hidden; }
+    .rt-row { display: grid; grid-template-columns: minmax(150px, 240px) minmax(0, 1fr); border-top: 1px solid var(--border); }
+    .rt-head { border-top: none; background: var(--surface2); }
+    .rt-scale, .rt-lane { position: relative; min-height: 26px; }
+    .rt-scale span { position: absolute; top: 5px; padding-left: 4px; border-left: 1px solid var(--border2); font-size: 11px; color: var(--text3); white-space: nowrap; }
+    .rt-name { display: block; padding: 8px 12px; text-align: left; font: inherit; color: var(--text); background: none; border: none; border-right: 1px solid var(--border); overflow-wrap: anywhere; }
+    .rt-name:hover { color: var(--accent); }
+    .rt-name small { display: block; color: var(--text3); }
+    .rt-lane { min-height: 52px; }
+    .rt-lane em { position: absolute; top: 16px; left: 12px; color: var(--text3); }
+    .rt-phase { position: absolute; top: 10px; height: 22px; min-width: 3px; padding: 2px 6px; box-sizing: border-box; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+      font-size: 11px; line-height: 18px; border-radius: 6px; border: 1px solid var(--accent2); background: var(--accent2-dim); color: var(--text); }
+    .rt-phase[data-state=now] { border-color: var(--accent); background: var(--accent-glow); font-weight: 600; }
+    .rt-wait { position: absolute; top: 37px; height: 5px; border-radius: 3px; background: repeating-linear-gradient(90deg, var(--text3) 0 4px, transparent 4px 7px); }
+    .rt-due { position: absolute; top: 4px; bottom: 4px; width: 0; border-left: 2px solid var(--text); }
+    .rt-due.passed { border-left-color: var(--accent-nope); }
+    .rt-today { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed var(--accent); pointer-events: none; }
     .rally-event button[aria-pressed=true] { background: var(--accent2-dim); }
 
 
