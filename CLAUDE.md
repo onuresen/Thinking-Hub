@@ -2,6 +2,14 @@
 
 Short on purpose. Full priority history (P1–P157, every decision and verification note): `docs/HISTORY.md`. Grep it when you need the "why" behind old code.
 
+## Work on `main`
+
+- Commit and push straight to `main`. No session branches, no pull requests.
+- This also holds for cloud sessions and worktrees that start on another branch. Push them with `git push origin HEAD:main`.
+- Before each push, run `git pull --rebase origin main`. If it conflicts, keep both sides' work. Never force-push.
+- Use a branch only when Onur asks for one. If a change looks risky, say so before you start.
+- A push to `main` updates the live site. Run `node smoke.js`, `node flows.js` and `node vault-bridge.js` in `tests/` first.
+
 ## What this is
 Multi-tool personal productivity web app for one user. **No build step, no Node.js.** Pure HTML/CSS/JS loaded directly in the browser. `index.html` (shell) loads each tool in `<iframe id="app-frame">`; tools share state through `HubStorage` (localStorage).
 
