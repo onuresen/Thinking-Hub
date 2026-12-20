@@ -1614,12 +1614,22 @@ function startServer() {
     check('applications: the deadline is the task due date', await page.evaluate(() =>
       HubStorage.get('project-hub-v1').projects[0].tasks.some(t => t.due === '2030-01-15' && t.application.history.some(e => e.action === 'Deadline'))));
     await press('[data-display=timeline]');
-    check('applications: timeline has one row per open application and marks the deadline',
-      await page.locator('.rt-row:not(.rt-head)').count() === openCards && await page.locator('.rt-due').count() === 1);
+    const finishedCount = await page.evaluate(() => HubStorage.get('project-hub-v1').projects[0].tasks.filter(t => t.done && !t.archived).length);
+    check('applications: route has one row per application, finished ones included',
+      await page.locator('.route-row[data-state=open]').count() === openCards &&
+      await page.locator('.route-row[data-state=closed]').count() === finishedCount);
+    check('applications: route shows dated stops, days between them and the deadline',
+      await page.locator('.route-row[data-state=open] .route-line').count() === openCards &&
+      await page.locator('.route-stop[data-kind=due]').count() === 1 &&
+      (await page.locator('.route-row').first().innerText()).includes('so far'));
+    check('applications: resubmission and sent back are stops on the route', await page.evaluate(() => {
+      const row = [...document.querySelectorAll('.route-row')].find(r => r.textContent.includes('Travel expense'));
+      return !!row && !!row.querySelector('.route-stop[data-kind=back]') && row.textContent.includes('Resubmitted');
+    }));
     await page.reload();
     await press('.nav-item:has-text("Applications")');
-    check('applications: the timeline choice stays', await page.locator('.rally-timeline').isVisible());
-    await press('.rt-name');
+    check('applications: the timeline choice stays', await page.locator('.rally-routes').isVisible());
+    await press('.route-name');
     check('applications: a timeline name opens its card on the board', await page.locator('.rally-board').isVisible());
     await page.close();
   }
