@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixed: typing in the Journal while it was still opening could replace all saved days with one empty-dated entry. The fields now unlock once the day has loaded.
 - Applications use the whole page: a Board by whose turn it is and a Timeline of phases. Each application can have a deadline that also shows in Schedule.
 - Plain and encrypted backups save pending edits first. AI Context previews selected fields and leaves personal collections out.
 - Learning opens highlights in Ideas without voting. Full Backup includes pending highlights.

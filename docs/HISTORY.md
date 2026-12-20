@@ -4,6 +4,15 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### Priority 237 — Journal could overwrite itself during startup
+An edit that arrived before the Journal had loaded was saved by the first `HubStorage.flush()`. `lhData` was still empty and `lhActiveDate` was null, so the write replaced every saved day with one entry under `"null"`. An unstable step in `tests/flows.js` led to it. `lhSave` and `lhSaveEntry` now do nothing until a day is open, and both text fields start `readonly`.
+
+Key decisions
+- **Decision:** lock the fields and guard the save in the Journal. **Why:** the gap is in the Journal's own startup: its fields are in the HTML before its data is read. **Alternative:** a guard in `HubStorage.editor`; a refused write makes `flush()` fail, and then the Journal would not open. **Confidence:** high.
+- The flow test now checks the date an entry is saved under, not only its text. A forced early edit covers the overwrite.
+
+Files: `journal-hub.html`, `tests/flows.js`.
+
 ### Priority 236 — Applications board and timeline
 Applications use the full page. Board (default) puts open applications in three columns: Your turn, Waiting, Sent back, soonest deadline first. Each card shows a phase bar with days per step, days waiting, and an "Until" date. Timeline shows one row per open application: phases as bars across the weeks, waiting as a dotted line, the deadline as a marker. The choice is kept in `hub-session-v1.applicationsDisplay`. Stamps and the passport stay.
 

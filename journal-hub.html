@@ -460,7 +460,7 @@
             </div>
           </div>
           <div class="lh-editor-body">
-            <textarea class="lh-log-textarea" id="lh-log-textarea" aria-label="Journal entry" placeholder="Start writing…" oninput="lhOnEdit()"></textarea>
+            <textarea class="lh-log-textarea" id="lh-log-textarea" readonly aria-label="Journal entry" placeholder="Start writing…" oninput="lhOnEdit()"></textarea>
             <div class="cap-link" id="lh-captures" hidden></div>
             <details class="journal-extra">
               <summary>Writing prompts</summary>
@@ -474,7 +474,7 @@
                 </div>
                 <div class="lh-learning-section">
                   <div class="lh-learning-label">🔬 What did I learn today? <span class="lh-learning-hint">(Feynman: explain it simply)</span></div>
-                  <textarea class="lh-learning-textarea" id="lh-learning-textarea" rows="3"
+                  <textarea class="lh-learning-textarea" id="lh-learning-textarea" readonly rows="3"
                     placeholder="Explain the core insight as if teaching someone new. Avoid jargon — use a concrete analogy."
                     oninput="lhOnLearningEdit()"></textarea>
                 </div>
@@ -769,7 +769,9 @@
     if (!lhData.entries) lhData.entries = {};
   }
 
-  function lhSave() { return dailyStore.write(lhData); }
+  // No date is open until lhLoad has run. Until then lhData is empty, and writing it
+  // would replace every saved day.
+  function lhSave() { return lhActiveDate ? dailyStore.write(lhData) : false; }
 
   function lhGetEntry(date) { return lhData.entries[date] || { mood: 0, text: '' }; }
 
@@ -873,7 +875,7 @@
     if (edDateSub) edDateSub.textContent = dateStr === todayISO ? dateLabel : '';
 
     const ta = document.getElementById('lh-log-textarea');
-    if (ta) ta.value = e.text || '';
+    if (ta) { ta.value = e.text || ''; ta.readOnly = false; }
 
     const bf = e.bulletFocus || '';
     document.querySelectorAll('.lh-bf-chip').forEach(c => c.classList.toggle('active', c.dataset.bf === bf && !!bf));
@@ -885,7 +887,7 @@
     if (ta) ta.placeholder = (bf && placeholders[bf]) || 'Start writing…';
 
     const learningTA = document.getElementById('lh-learning-textarea');
-    if (learningTA) learningTA.value = e.learning || '';
+    if (learningTA) { learningTA.value = e.learning || ''; learningTA.readOnly = false; }
 
     document.querySelectorAll('.lh-mood-btn').forEach(btn => {
       btn.classList.toggle('active', parseInt(btn.dataset.mood) === e.mood);
@@ -970,6 +972,7 @@
 
   function lhSaveEntry() {
     clearTimeout(lhSaveTimer);
+    if (!lhActiveDate) { lhSaveTimer = null; return true; }
     const ta = document.getElementById('lh-log-textarea');
     const text = ta ? ta.value.trim() : '';
     const learningTA = document.getElementById('lh-learning-textarea');

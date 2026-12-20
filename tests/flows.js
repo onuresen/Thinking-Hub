@@ -1729,6 +1729,39 @@ function startServer() {
     await page.close();
   }
 
+  // An edit during startup must not replace the saved journal with an empty one.
+  {
+    const isolated = await browser.newContext({ serviceWorkers: 'block' });
+    await isolated.route(/fonts\.(googleapis|gstatic)\.com|esm\.sh/, r => r.abort());
+    const page = await isolated.newPage();
+    await page.clock.setFixedTime(new Date('2026-12-16T03:00:00Z'));
+    page.setDefaultTimeout(5000);
+    await page.goto(BASE + '/schedule.html');
+    await page.evaluate(() => {
+      localStorage.clear();
+      localStorage.setItem('tutorial-seen-v1','true');
+      HubStorage.set('log-hub-v1', { entries: { '2026-12-15': { mood: 3, text: 'Yesterday' } } });
+    });
+    // Registered before the page's own listener, so it runs just before the Journal loads.
+    await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+      const field = document.getElementById('lh-log-textarea');
+      if (!field) return;
+      window.__lockedAtStart = field.readOnly && document.getElementById('lh-learning-textarea').readOnly;
+      field.value = 'Too early';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    }));
+    await page.goto(BASE + '/journal-hub.html');
+    const early = await page.evaluate(() => ({
+      entries: HubStorage.get('log-hub-v1').entries,
+      locked: window.__lockedAtStart,
+      open: !document.getElementById('lh-log-textarea').readOnly && !document.getElementById('lh-learning-textarea').readOnly
+    }));
+    check('Journal keeps saved days when an edit arrives during startup',
+      early.entries['2026-12-15']?.text === 'Yesterday' && !('null' in early.entries), JSON.stringify(early.entries));
+    check('Journal fields accept typing only after the day has loaded', early.locked && early.open);
+    await isolated.close();
+  }
+
   // Rapid changes, failed writes and linked task handoffs.
   // Use the same local day across the shell, iframe and standalone reload.
   {
@@ -1765,7 +1798,7 @@ function startServer() {
     await frame.locator('#lh-log-textarea').fill('First line\nPrivate details');
     await page.locator('.sidebar-logo').click();
     check('Home flushes the outgoing daily entry', await page.evaluate(() =>
-      Object.values(HubStorage.get('log-hub-v1').entries).some(e => e.text === 'First line\nPrivate details')));
+      HubStorage.get('log-hub-v1').entries['2026-12-16']?.text === 'First line\nPrivate details'));
     await page.evaluate(() => openApp('canvas-hub'));
     await frame.locator('body').evaluate(() => { db.name = 'Board draft'; pulseSave(); });
     await page.evaluate(() => goHome());
