@@ -81,23 +81,34 @@
     .rally .rally-due { display: flex; align-items: center; gap: 6px; flex: none; min-width: 0; margin: 0; }
     .rally .rally-due .form-input { width: auto; margin: 0; padding: 3px 6px; }
     .rally-left.passed { color: var(--accent-nope); }
-    .rally-timeline { border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); overflow: hidden; }
-    .rt-row { display: grid; grid-template-columns: minmax(150px, 240px) minmax(0, 1fr); border-top: 1px solid var(--border); }
-    .rt-head { border-top: none; background: var(--surface2); }
-    .rt-scale, .rt-lane { position: relative; min-height: 26px; }
-    .rt-scale span { position: absolute; top: 5px; padding-left: 4px; border-left: 1px solid var(--border2); font-size: 11px; color: var(--text3); white-space: nowrap; }
-    .rt-name { display: block; padding: 8px 12px; text-align: left; font: inherit; color: var(--text); background: none; border: none; border-right: 1px solid var(--border); overflow-wrap: anywhere; }
-    .rt-name:hover { color: var(--accent); }
-    .rt-name small { display: block; color: var(--text3); }
-    .rt-lane { min-height: 52px; }
-    .rt-lane em { position: absolute; top: 16px; left: 12px; color: var(--text3); }
-    .rt-phase { position: absolute; top: 10px; height: 22px; min-width: 3px; padding: 2px 6px; box-sizing: border-box; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-      font-size: 11px; line-height: 18px; border-radius: 6px; border: 1px solid var(--accent2); background: var(--accent2-dim); color: var(--text); }
-    .rt-phase[data-state=now] { border-color: var(--accent); background: var(--accent-glow); font-weight: 600; }
-    .rt-wait { position: absolute; top: 37px; height: 5px; border-radius: 3px; background: repeating-linear-gradient(90deg, var(--text3) 0 4px, transparent 4px 7px); }
-    .rt-due { position: absolute; top: 4px; bottom: 4px; width: 0; border-left: 2px solid var(--text); }
-    .rt-due.passed { border-left-color: var(--accent-nope); }
-    .rt-today { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed var(--accent); pointer-events: none; }
+    .rally-routes { border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); overflow: hidden; }
+    .route-row { display: grid; grid-template-columns: minmax(150px, 240px) minmax(0, 1fr); border-top: 1px solid var(--border); }
+    .route-row:first-child { border-top: none; }
+    .route-row[data-state=closed] .route-name { color: var(--text2); }
+    .route-group { margin: 0; padding: 8px 12px; border-top: 1px solid var(--border); background: var(--surface2); font-size: 12px; font-weight: 600; color: var(--text2); }
+    .route-name { display: block; padding: 10px 12px; text-align: left; font: inherit; color: var(--text); background: none; border: none; border-right: 1px solid var(--border); overflow-wrap: anywhere; cursor: pointer; }
+    .route-name:hover { color: var(--accent); }
+    .route-name small { display: block; color: var(--text3); }
+    .route-empty { margin: 0; padding: 16px; color: var(--text3); font-style: italic; }
+    .route-line { display: flex; align-items: flex-start; list-style: none; margin: 0; padding: 24px 12px 10px; overflow-x: auto; }
+    .route-stop { position: relative; z-index: 1; flex: none; width: 84px; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; font-size: 11px; line-height: 1.25; }
+    .route-stop i { width: 12px; height: 12px; margin-bottom: 4px; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--accent2); background: var(--accent2); }
+    .route-stop strong { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+    .route-stop small { color: var(--text3); }
+    .route-stop[data-kind=start] i { background: var(--surface); }
+    .route-stop[data-kind=back] i { border-color: var(--accent-nope); background: var(--accent-nope); }
+    .route-stop[data-kind=close] i { border-color: var(--accent-like); background: var(--accent-like); }
+    .route-stop[data-kind=now] i { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px var(--accent-glow); }
+    .route-stop[data-kind=now] strong { color: var(--accent); }
+    .route-stop[data-kind=due] i { border-color: var(--text2); background: var(--surface); border-radius: 2px; transform: rotate(45deg); }
+    .route-stop[data-kind=due][data-passed] i { border-color: var(--accent-nope); }
+    .route-gap { position: relative; flex: 1 1 48px; min-width: 48px; height: 12px; }
+    .route-gap::before { content: ''; position: absolute; left: -36px; right: -36px; top: 5px; border-top: 2px solid var(--border2); }
+    .route-gap[data-kind=wait]::before { border-top-style: dotted; border-top-color: var(--text3); }
+    .route-gap[data-kind=ahead]::before, .route-gap[data-kind=passed]::before { border-top-style: dashed; border-top-color: var(--border); }
+    .route-gap span { position: absolute; left: 50%; top: -17px; transform: translateX(-50%); font-size: 11px; color: var(--text2); white-space: nowrap; }
+    .route-gap[data-kind=passed] span { color: var(--accent-nope); }
+    @media (max-width: 700px) { .route-row { grid-template-columns: minmax(0, 1fr); } .route-name { border-right: none; } }
     .rally-event button[aria-pressed=true] { background: var(--accent2-dim); }
 
 

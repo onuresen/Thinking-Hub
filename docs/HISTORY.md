@@ -4,6 +4,15 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### Priority 238 — Applications route
+The Applications Timeline is now one route per application instead of one shared calendar. Each dated event is a stop: Started, each stamp, Submitted, Sent back, Resubmitted, Waiting, Reply, Closed, Reopened. Stops are evenly spaced and the days are written between them. Waiting is a dotted line. Open applications end in Today and the deadline. Finished applications are included, with their total days and whether they closed before the deadline. A name opens its card, or its passport page when finished.
+
+Key decisions
+- **Decision:** even spacing with day counts, not a shared calendar. **Why:** applications run from three days to two months; one calendar made short ones slivers and stretched the axis for all. Schedule already shows deadlines on a real calendar. **Alternative:** all rows from their own Day 0 on one days scale; rejected because the short-vs-long problem stays. A route inside each Board card was rejected too (adds a surface; Lean). **Revisit when:** Onur wants to compare how long one kind of application takes. **Confidence:** med.
+- **Decision:** stops come only from dated history; a removed stamp drops its stop. **Why:** no new fields, nothing guessed (P90). Older applications without dates show a short route. **Confidence:** high.
+
+Files: `project-hub.html`, `styles/project-hub.css`, `tests/flows.js`, `CHANGELOG.md`.
+
 ### Priority 237 — Journal could overwrite itself during startup
 An edit that arrived before the Journal had loaded was saved by the first `HubStorage.flush()`. `lhData` was still empty and `lhActiveDate` was null, so the write replaced every saved day with one entry under `"null"`. An unstable step in `tests/flows.js` led to it. `lhSave` and `lhSaveEntry` now do nothing until a day is open, and both text fields start `readonly`.
 

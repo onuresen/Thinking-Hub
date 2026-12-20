@@ -1792,54 +1792,116 @@
       renderContent();
     }
 
-    // Timeline: one row per open application. Phases are bars, waiting is a
-    // thin line under them, and the deadline is a marker.
-    function renderApplicationTimeline(host, open, home) {
-      const esc = HubUtils.esc;
-      const today = Date.parse(HubUtils.todayLocal() + 'T00:00');
-      const rows = open.map(({ project, task }) => {
-        const info = applicationInfo(task);
-        return { project, task, phases: applicationPhases(task, info), waits: applicationWaits(task, info),
-          due: task.due ? Date.parse(task.due + 'T00:00') : null };
-      }).sort((a, b) => (a.due || Infinity) - (b.due || Infinity) || a.task.title.localeCompare(b.task.title));
-      const times = rows.flatMap(r => [...r.phases.map(p => p.start), ...r.waits.map(w => w.start)]).filter(Boolean);
-      let start = Math.max(Math.min(today - 14 * APP_DAY, ...times), today - 180 * APP_DAY);
-      const first = new Date(start);
-      first.setHours(0, 0, 0, 0);
-      first.setDate(first.getDate() - (first.getDay() + 6) % 7);
-      start = first.getTime();
-      const end = Math.max(today + APP_DAY, ...rows.map(r => r.due || 0)) + 10 * APP_DAY;
-      const pct = t => ((Math.min(Math.max(t, start), end) - start) / (end - start) * 100).toFixed(2) + '%';
-      const span = (a, b) => `left:${pct(a)};width:calc(${pct(b)} - ${pct(a)})`;
-      const weeks = Math.ceil((end - start) / (7 * APP_DAY));
-      const every = Math.max(1, Math.ceil(weeks / 12));
-      const ticks = [];
-      for (let i = 0; i < weeks; i += every) {
-        const d = new Date(start);
-        d.setDate(d.getDate() + i * 7);
-        ticks.push(`<span style="left:${pct(d.getTime())}">${esc(d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>`);
+    // Route: one row per application, open and finished. Each dated event is
+    // a stop. Stops are evenly spaced and the days are written between them, so
+    // a three-day claim and a two-month approval read the same way. Undated
+    // history is left out, never guessed (P90).
+    const APP_WAIT_STOP = ['Submitted', 'Resubmitted', 'Waiting'];
+    function applicationRoute(task, info) {
+      const history = applicationHistory(task, info);
+      const stampAt = {};
+      for (const e of history) {
+        if (e.action === 'Stamped') stampAt[e.text] = Date.parse(e.at) || null;
+        if (e.action === 'Stamp removed') stampAt[e.text] = null;
       }
-      const todayLine = `<i class="rt-today" style="left:${pct(today + APP_DAY / 2)}"></i>`;
+      const stamped = new Set(info.steps.filter(s => s.stamped).map(s => s.label));
+      const stops = [];
+      const add = (at, label, kind) => {
+        const last = stops[stops.length - 1];
+        if (last && last.label === label) return;
+        stops.push({ at, label, kind });
+      };
+      for (const e of history) {
+        const at = Date.parse(e.at);
+        if (!at) continue;
+        const last = stops[stops.length - 1];
+        const waiting = last && APP_WAIT_STOP.includes(last.label);
+        if (e.action === 'Started') { if (!stops.length) add(at, 'Started', 'start'); }
+        else if (e.action === 'Stamped') { if (stamped.has(e.text) && stampAt[e.text] === at) add(at, e.text, 'stamp'); }
+        else if (e.action === 'Submitted' || e.action === 'Resubmitted') add(at, e.action, 'wait');
+        else if (e.action === 'Sent back') add(at, 'Sent back', 'back');
+        else if (['Waiting', 'Blocked', 'On Hold'].includes(e.action)) { if (!waiting) add(at, 'Waiting', 'wait'); }
+        else if (e.action === 'Your turn') { if (waiting) add(at, 'Reply', 'turn'); }
+        else if (e.action === 'Finished' || e.action === 'Done') add(at, 'Closed', 'close');
+        else if (e.action === 'Reopened' || (last?.kind === 'close' && ['To Do', 'In Progress'].includes(e.action))) add(at, 'Reopened', 'reopen');
+      }
+      if (!stops.length) {
+        const created = Date.parse(task.createdAt);
+        if (created) stops.push({ at: created, label: 'Started', kind: 'start' });
+      }
+      const closedAt = Date.parse(task.completedAt);
+      if (task.done && closedAt && stops[stops.length - 1]?.kind !== 'close') add(closedAt, 'Closed', 'close');
+      return stops;
+    }
+    function applicationDate(t) {
+      const d = new Date(t);
+      const opts = { month: 'short', day: 'numeric' };
+      if (d.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric';
+      return d.toLocaleDateString('en-US', opts);
+    }
+    function applicationGap(ms) {
+      const days = applicationDays(ms);
+      return days === 0 ? 'same day' : days + 'd';
+    }
+    function renderApplicationRoutes(host, open, completed, home) {
+      const esc = HubUtils.esc;
+      const now = Date.now();
+      const byDue = (a, b) => (a.task.due || '9999').localeCompare(b.task.due || '9999') || a.task.title.localeCompare(b.task.title);
+      const byClose = (a, b) => (Date.parse(b.task.completedAt) || 0) - (Date.parse(a.task.completedAt) || 0);
+      const stop = s => `<li class="route-stop" data-kind="${s.kind}"><i></i><strong>${esc(s.label)}</strong><small>${esc(s.date)}</small></li>`;
+      const gap = (text, kind, title) => `<li class="route-gap"${kind ? ` data-kind="${kind}"` : ''} title="${esc(title || text)}"><span>${esc(text)}</span></li>`;
+      function row({ project, task }) {
+        const info = applicationInfo(task);
+        const stops = applicationRoute(task, info);
+        const due = applicationDue(task.due);
+        const parts = [];
+        stops.forEach((s, i) => {
+          if (i) {
+            const prev = stops[i - 1];
+            parts.push(gap(applicationGap(s.at - prev.at), prev.kind === 'wait' ? 'wait' : '',
+              `${prev.label} → ${s.label} · ${applicationDays(s.at - prev.at)} days`));
+          }
+          parts.push(stop({ ...s, date: applicationDate(s.at) }));
+        });
+        let sub;
+        if (task.done) {
+          const first = stops[0], last = stops[stops.length - 1];
+          const total = first && last && last !== first ? ` · ${applicationDays(last.at - first.at)} days` : '';
+          const late = due && last?.kind === 'close' ? Math.round((last.at - Date.parse(task.due + 'T23:59')) / APP_DAY) : null;
+          sub = [`Closed${total}`, late === null ? '' : late > 0 ? `${late} day${late === 1 ? '' : 's'} late` : 'before the deadline',
+            project === home ? '' : project.name];
+        } else {
+          const last = stops[stops.length - 1];
+          const phase = applicationPhases(task, info).find(p => p.now);
+          const waiting = task.status === 'blocked' || task.status === 'onhold';
+          const back = waiting && /^(returned|差戻し)/i.test(task.blockedReason || '');
+          const state = back ? 'Your turn' : waiting ? 'Waiting' : phase ? phase.label : 'Ready to submit';
+          if (last) {
+            parts.push(gap(applicationGap(now - last.at) + ' so far', waiting && !back ? 'wait' : '', `Since ${last.label} · ${applicationDays(now - last.at)} days`));
+            parts.push(stop({ label: state, kind: 'now', date: 'Today' }));
+          }
+          if (due) {
+            parts.push(gap(due.text, due.days < 0 ? 'passed' : 'ahead'));
+            parts.push(`<li class="route-stop" data-kind="due"${due.days < 0 ? ' data-passed' : ''}><i></i><strong>Deadline</strong><small>${esc(due.date)}</small></li>`);
+          }
+          sub = [stops[0] ? `Day ${applicationDays(now - stops[0].at) + 1}` : '', project === home ? '' : project.name];
+        }
+        const empty = !stops.length;
+        return `<div class="route-row" data-state="${task.done ? 'closed' : 'open'}">
+          <button type="button" class="route-name" data-id="${esc(task.id)}">${esc(task.title)}<small>${esc(sub.filter(Boolean).join(' · '))}</small></button>
+          ${empty ? '<p class="route-empty">No dated steps yet</p>' : `<ol class="route-line" aria-label="${esc(task.title)} route">${parts.join('')}</ol>`}</div>`;
+      }
       const wrap = document.createElement('div');
-      wrap.className = 'rally-timeline';
-      wrap.innerHTML = `<div class="rt-row rt-head"><div></div><div class="rt-scale">${ticks.join('')}${todayLine}</div></div>` + rows.map(r => {
-        const now = r.phases.find(p => p.now);
-        const wait = r.waits.find(w => w.open);
-        const due = applicationDue(r.task.due);
-        const back = /^(returned|差戻し)/i.test(r.task.blockedReason || '') && r.task.status === 'blocked';
-        const sub = [back ? 'Sent back' : wait ? `Waiting ${applicationDays(wait.end - wait.start)} days` : now ? now.label : 'Ready to submit',
-          due ? `until ${due.date}` : '', r.project === home ? '' : r.project.name].filter(Boolean).join(' · ');
-        const bars = r.phases.filter(p => p.start && p.end).map(p => `<span class="rt-phase" data-state="${p.now ? 'now' : 'done'}" style="${span(p.start, p.end)}"
-          title="${esc(`${p.label} · ${applicationDays(p.end - p.start)} days${p.now ? ' so far' : ''}`)}">${esc(p.label)}</span>`).join('');
-        const waits = r.waits.map(w => `<span class="rt-wait" style="${span(w.start, w.end)}" title="${esc(`Waiting · ${applicationDays(w.end - w.start)} days`)}"></span>`).join('');
-        const mark = due ? `<span class="rt-due${due.days < 0 ? ' passed' : ''}" style="left:${pct(r.due + APP_DAY)}" title="${esc(`Until ${due.date} · ${due.text}`)}"></span>` : '';
-        return `<div class="rt-row"><button type="button" class="rt-name" data-id="${esc(r.task.id)}">${esc(r.task.title)}<small>${esc(sub)}</small></button>
-          <div class="rt-lane">${todayLine}${bars || '<em>No dated steps yet</em>'}${waits}${mark}</div></div>`;
-      }).join('');
-      wrap.querySelectorAll('.rt-name').forEach(button => button.onclick = () => {
+      wrap.className = 'rally-routes';
+      wrap.innerHTML = [...open].sort(byDue).map(row).join('') +
+        (completed.length ? `<h4 class="route-group">Finished · ${completed.length}</h4>` + [...completed].sort(byClose).map(row).join('') : '');
+      wrap.querySelectorAll('.route-name').forEach(button => button.onclick = () => {
         HubLinks.remember('project-hub', button.dataset.id);
         setApplicationsDisplay('board');
-        const card = document.querySelector(`.rally-card[data-application-id="${CSS.escape(button.dataset.id)}"]`);
+        const id = CSS.escape(button.dataset.id);
+        const stamp = document.querySelector(`.passport-stamp[data-application-id="${id}"]`);
+        if (stamp) { stamp.closest('details').open = true; stamp.click(); }
+        const card = document.querySelector(`.rally-card[data-application-id="${id}"]`);
         card?.scrollIntoView({ block: 'center' });
         card?.focus();
       });
@@ -1877,7 +1939,7 @@
           <div class="rally-welcome"><span aria-hidden="true">✿</span><div><strong>Stamp rally</strong><br>Stamp each step as you pass it. Set a deadline to see it in Schedule.</div></div>
           <div class="ov-view-seg" role="group" aria-label="Display">
             <button type="button" class="ov-view-btn${display === 'board' ? ' active' : ''}" data-display="board" aria-pressed="${display === 'board'}" title="Cards grouped by whose turn it is">▦ Board</button>
-            <button type="button" class="ov-view-btn${display === 'timeline' ? ' active' : ''}" data-display="timeline" aria-pressed="${display === 'timeline'}" title="Each phase across the weeks, with deadlines">▤ Timeline</button>
+            <button type="button" class="ov-view-btn${display === 'timeline' ? ' active' : ''}" data-display="timeline" aria-pressed="${display === 'timeline'}" title="Each application from start to close, with days between steps">▤ Timeline</button>
           </div>
         </div>
         <div class="rally-list"></div>
@@ -1888,8 +1950,8 @@
       finished.hidden = rows.length === open.length || display === 'timeline';
       const list = sheet.querySelector('.rally-list');
       const columns = {};
-      if (!open.length) list.textContent = rows.length ? 'All caught up. Enjoy the breathing room.' : 'Start with a name. You can change the steps along the way.';
-      else if (display === 'timeline') renderApplicationTimeline(list, open, home);
+      if (display === 'timeline' && rows.length) renderApplicationRoutes(list, open, rows.filter(r => r.task.done), home);
+      else if (!open.length) list.textContent = rows.length ? 'All caught up. Enjoy the breathing room.' : 'Start with a name. You can change the steps along the way.';
       else {
         list.classList.add('rally-board');
         for (const [key, label, hint] of [['me', 'Your turn', 'Nothing is waiting on you.'], ['wait', 'Waiting', 'Nothing submitted yet.'], ['back', 'Sent back', 'Nothing came back.']]) {
@@ -1979,6 +2041,7 @@
         (task.done ? finished : columns[columnOf(task)]).append(card);
         if (task.done) {
           const stamp = passportStamp(task);
+          stamp.dataset.applicationId = task.id;
           card.hidden = !!passport.childElementCount;
           stamp.setAttribute('aria-pressed', String(!card.hidden));
           stamp.onclick = () => {
