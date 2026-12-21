@@ -46,6 +46,38 @@
     .place.on { color: var(--text); background: var(--accent-dim); font-weight: 600; }
     .topbar-spacer { flex: 1; }
     .status { font-size: 11.5px; color: var(--text3); }
+    /* ── Freshness, Projects and Radar (P239) ── */
+    .fresh { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 16px 24px 0; padding: 12px 16px; border: 1px solid var(--accent-super); border-radius: var(--r); background: var(--surface2); font-size: 13.5px; }
+    .fresh b { color: var(--text); }
+    .fresh .grow { flex: 1; min-width: 220px; color: var(--text2); }
+    .k-intro h1 { font-family: var(--font-display); font-size: 30px; line-height: 1.15; margin: 6px 0 6px; }
+    .k-intro p { color: var(--text2); font-size: 13.5px; max-width: 760px; }
+    .k-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 18px 0 8px; }
+    .k-cell { text-align: left; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r); background: var(--surface2); color: var(--text); cursor: pointer; font-family: var(--font-body); }
+    .k-cell:hover, .k-cell:focus-visible { border-color: var(--accent); }
+    .k-cell b { display: block; font-size: 13.5px; line-height: 1.3; margin: 4px 0; }
+    .k-cell small { color: var(--text3); font-size: 11.5px; }
+    .k-proj { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--border); }
+    .k-proj h2 { font-family: var(--font-display); font-size: 22px; }
+    .k-goal { margin: 10px 0; padding: 12px 14px; border-left: 3px solid var(--accent); border-radius: var(--r-sm); background: var(--surface2); max-width: 780px; }
+    .k-goal.working { border-left-color: var(--accent-like); }
+    .k-goal.proposed, .k-goal.missing { border-left-color: var(--accent-super); }
+    .k-goal .t { display: block; font-size: 15.5px; font-weight: 600; margin-top: 4px; }
+    .k-goal .w { display: block; color: var(--text2); font-size: 12.5px; margin-top: 4px; }
+    .k-nudge { color: var(--text2); font-size: 13px; margin: 6px 0; }
+    .k-step { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: start; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .k-step.done .k-title { text-decoration: line-through; color: var(--text3); }
+    .k-title { font-weight: 600; font-size: 14px; }
+    .k-why { color: var(--text2); font-size: 12.5px; margin-top: 2px; }
+    .k-help { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .k-sel { font-family: var(--font-body); font-size: 12.5px; padding: 5px 8px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); color: var(--text); }
+    .k-row { display: grid; grid-template-columns: 1fr auto; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+    .k-row h3 { font-size: 15px; margin: 2px 0 4px; }
+    .k-row h3 a { color: var(--text); }
+    .k-row p { font-size: 13px; color: var(--text2); margin-top: 3px; }
+    .k-meta { font-size: 11.5px; color: var(--text3); }
+    .k-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0 4px; }
+    .k-bar .seg { margin-top: 0; }
     .status.warn { color: var(--accent-super); }
 
     main { flex: 1; overflow-y: auto; }
@@ -352,6 +384,8 @@
     <div class="logo-mark" aria-hidden="true">📡</div>
     <div class="logo-text">Signals</div>
     <button class="place on" data-place="radar" type="button">Today</button>
+    <button class="place" data-place="plans" type="button">Projects</button>
+    <button class="place" data-place="outreach" type="button">Radar</button>
     <button class="place" data-place="library" type="button">Library</button>
     <button class="place" data-place="brief" type="button">Brief</button>
     <button class="place" data-place="mine" type="button">Mine</button>
@@ -360,7 +394,10 @@
     <input type="file" id="file-input" accept=".json" multiple class="hidden">
   </div>
   <main id="main">
+    <div class="fresh hidden" id="fresh" role="status"></div>
     <div class="page" id="place-radar"></div>
+    <div class="page hidden" id="place-plans"></div>
+    <div class="page hidden" id="place-outreach"></div>
     <div class="page hidden" id="place-library"></div>
     <div class="page hidden" id="place-brief"></div>
     <div class="page hidden" id="place-mine"></div>
@@ -387,6 +424,7 @@
 
     let data = load();
     let folder = null;
+    let knowledgeDir = null;
     let linkHandle = null;
     let needsPermission = false;
     let shownIndex = 0;
@@ -405,6 +443,10 @@
         items: d.items && typeof d.items === 'object' ? d.items : {},
         signals: Array.isArray(d.signals) ? d.signals : [],
         notes: Array.isArray(d.notes) ? d.notes : [],
+        // P239: projects.json plans and radar.json, kept so they stay readable when the folder link lapses.
+        plans: d.plans && typeof d.plans === 'object' ? d.plans : null,
+        radar: d.radar && typeof d.radar === 'object' ? d.radar : null,
+        choices: d.choices && typeof d.choices === 'object' ? d.choices : { radar: {}, steps: {}, ideas: {} },
         updatedAt: d.updatedAt || '',
       };
     }
@@ -582,6 +624,8 @@
         items: Object.entries(data.items).map(([url, v]) => ({ url, title: v.title, sourceName: v.source, state: v.state, at: v.at })),
         signals: data.signals.map((x) => ({ id: x.id, title: x.title, observation: x.observation || '', why: x.why || '', state: x.state, updatedAt: x.updatedAt || '' })),
         notes: data.notes,
+        // P239: status picks on Projects and Radar. The morning run applies them as Onur's.
+        choices: data.choices,
       };
     }
 
@@ -614,10 +658,11 @@
       return false;
     }
     async function resolveFolder(handle) {
+      knowledgeDir = null;
       const inner = await child(handle, 'signals-hub');
-      if (inner) return (await child(inner, 'mailbox')) || inner;
+      if (inner) { knowledgeDir = inner; return (await child(inner, 'mailbox')) || inner; }
       const mailbox = await child(handle, 'mailbox');
-      if (mailbox) return mailbox;
+      if (mailbox) { knowledgeDir = handle; return mailbox; }
       if (await child(handle, 'reviews') || await child(handle, 'news') || await hasMonthFiles(handle)) return handle;
       return null;
     }
@@ -693,6 +738,7 @@
       const stateDir = await child(folder, 'state');
       if (!pcState && stateDir) { try { pcState = await readJson(await stateDir.getFileHandle('pc-state.json')); } catch { } }
       if (pcState) adoptPcState(pcState);
+      if (knowledgeDir) await readKnowledge(knowledgeDir);
       save(false);
       if (readings) shownIndex = 0;
       render();
@@ -731,11 +777,13 @@
       for (const file of files) { try { parsed.push([file.name, JSON.parse(await file.text())]); } catch { } }
       const requests = {};
       parsed.forEach(([, d]) => { if (d && d.schema === 'signals-hub-review-request-v1') requests[d.id] = d; });
-      let readings = 0, news = 0, other = 0;
+      let readings = 0, news = 0, other = 0, knowledge = 0;
       parsed.forEach(([name, d]) => {
         if (d && d.schema === 'signals-hub-review-v1') readings += addReading(d, requests[d.requestId]) ? 1 : 0;
         else if (d && d.schema === 'signals-hub-news-v1') news += addNews(d, name);
         else if (d && d.schema === 'signals-hub-pc-state-v1') adoptPcState(d);
+        else if (d && Array.isArray(d.plans) && Array.isArray(d.profiles)) { useKnowledge(d, null); knowledge += 1; }
+        else if (d && Array.isArray(d.partners) && Array.isArray(d.events)) { useKnowledge(null, d); knowledge += 1; }
         else if (d && /^signals-hub-(readings|news)-month-v1$/.test(d.schema)) {
           const added = addMonth(d);
           readings += added.readings; news += added.news;
@@ -746,8 +794,8 @@
       if (readings) shownIndex = 0;
       render();
       setStatus(`${readings || news ? 'Imported' : 'No new data'} · ${latestReadingLabel()}`);
-      showToast(`${readings} reading${readings === 1 ? '' : 's'}, ${news} news items${other ? `, ${other} files skipped` : ''}`);
-      return { readings, news, other };
+      showToast(`${readings} reading${readings === 1 ? '' : 's'}, ${news} news items${knowledge ? `, ${knowledge} project or radar file${knowledge === 1 ? '' : 's'}` : ''}${other ? `, ${other} files skipped` : ''}`);
+      return { readings, news, other, knowledge };
     }
 
     function latestReadingLabel() {
@@ -1536,14 +1584,159 @@
       });
     }
 
+    // ── Projects and Radar (P239) ────────────────────────────────────────
+    // projects.json and radar.json sit next to the mailbox. Only plans,
+    // new ideas, project names and the radar lists are kept. Text that looks
+    // like an email or a phone number is dropped.
+    // A phone number has 9 or more digits; an ISO date has 8, so dates pass.
+    function looksContact(t) {
+      if (/[\w.+-]+@[\w-]+\.[\w.-]+/.test(t)) return true;
+      return (t.match(/\+?\d[\d ().-]{7,}\d/g) || []).some((m) => m.replace(/\D/g, '').length >= 9);
+    }
+    function clean(v) {
+      if (Array.isArray(v)) return v.map(clean);
+      if (v && typeof v === 'object') { const o = {}; Object.keys(v).forEach((k) => { o[k] = clean(v[k]); }); return o; }
+      return typeof v === 'string' && looksContact(v) ? '' : v;
+    }
+    async function readKnowledge(dir) {
+      let projects = null, radar = null;
+      try { projects = await readJson(await dir.getFileHandle('projects.json')); } catch { }
+      try { radar = await readJson(await dir.getFileHandle('radar.json')); } catch { }
+      useKnowledge(projects, radar);
+    }
+    function useKnowledge(projects, radar) {
+      if (projects && Array.isArray(projects.plans)) {
+        const names = {};
+        (projects.profiles || []).forEach((p) => { if (p && p.id) names[p.id] = p.name || p.id; });
+        data.plans = clean({ plans: projects.plans, newIdeas: projects.newIdeas || [], names, readAt: new Date().toISOString() });
+      }
+      if (radar && Array.isArray(radar.partners)) {
+        data.radar = clean({ partners: radar.partners, communities: radar.communities || [], events: radar.events || [], people: radar.people || [], projectNames: radar.projectNames || {}, updated: radar.updated || '', readAt: new Date().toISOString() });
+      }
+    }
+    const R_ST = {
+      partners: [['in-contact', 'In talks'], ['candidate', 'Known'], ['unverified', 'New lead'], ['evaluated', 'Evaluated'], ['declined', 'Skip']],
+      communities: [['watch', 'Watch'], ['join', 'Join'], ['member', 'Member'], ['skip', 'Skip']],
+      events: [['watch', 'Watch'], ['go', 'Go'], ['registered', 'Registered'], ['skip', 'Skip'], ['past', 'Past']],
+      people: [['watch', 'Watch'], ['reach-out', 'Reach out'], ['in-contact', 'In contact'], ['skip', 'Skip']],
+    };
+    const STEP_ST = [['next', 'Next'], ['doing', 'Doing'], ['waiting', 'Waiting'], ['stuck', 'Stuck'], ['done', 'Done']];
+    const IDEA_ST = [['proposed', 'To consider'], ['accepted', 'Take it'], ['dropped', 'Drop']];
+    const GOAL_LABEL = { set: 'Goal', working: 'Working goal · Claude works to it until you change it', proposed: 'Open question · two sources disagree', missing: 'No goal yet' };
+    const rKey = (kind, x) => kind + ':' + (x.id || x.name);
+    let radarKind = 'partners';
+    function picked(group, key) { const c = data.choices[group]?.[key]; return c && typeof c === 'object' ? c.status : c || ''; }
+    function choose(group, key, value, original) {
+      if (!data.choices[group]) data.choices[group] = {};
+      // A pick carries its time, so the morning run never lets an old pick undo a newer change.
+      if (value === original) delete data.choices[group][key]; else data.choices[group][key] = { status: value, at: new Date().toISOString() };
+      save(true);
+      writeState();
+    }
+    function selectHtml(options, value, attrs, label) {
+      return `<select class="k-sel" ${attrs} aria-label="${esc(label)}">${options.map(([v, t]) => `<option value="${esc(v)}"${v === value ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+    }
+    function freshness() {
+      const box = document.getElementById('fresh');
+      if (!box) return;
+      const latest = data.readings[0];
+      const day = latest ? String(latest.createdAt || '').slice(0, 10) : '';
+      const age = day ? Math.floor((Date.now() - new Date(day + 'T00:00:00').getTime()) / 864e5) : null;
+      let msg = '', act = '';
+      if (needsPermission) { msg = `<b>Signals shows data from ${esc(day || 'an earlier day')}.</b> Newer files may be waiting in the linked folder.`; act = 'Reconnect folder'; }
+      else if (folder && !knowledgeDir) { msg = '<b>Projects and Radar need the folder one level up.</b> Link the signals-hub folder, not mailbox.'; act = 'Link folder'; }
+      else if (!folder && supported() && !linkHandle) { msg = '<b>No folder linked.</b> Link the signals-hub folder to read readings, projects and the radar.'; act = 'Link folder'; }
+      else if (age !== null && age > 3) { msg = `<b>The newest reading is ${age} days old.</b> Pull the folder, then open Signals again.`; }
+      box.classList.toggle('hidden', !msg);
+      box.innerHTML = msg ? `<span class="grow">${msg}</span>${act ? `<button class="btn btn-primary btn-s" type="button" data-fresh>${act}</button>` : ''}` : '';
+      const b = box.querySelector('[data-fresh]');
+      if (b) b.onclick = () => linkFolder();
+    }
+    function helperName(h) {
+      if (h.name) return h.name;
+      const lists = data.radar ? { partner: data.radar.partners, community: data.radar.communities, event: data.radar.events, person: data.radar.people } : {};
+      const hit = (lists[h.kind] || []).find((x) => (x.id || x.name) === h.ref);
+      return hit ? hit.name : h.ref;
+    }
+    function stepRow(owner, st) {
+      const key = owner + '/' + st.id;
+      const value = picked('steps', key) || st.status;
+      const tasks = (st.tasks || []).filter((t) => t && t.title && !t.done).map((t) => `<div class="k-why">○ ${esc(t.title)}</div>`).join('');
+      const help = (st.helpers || []).map((h) => `<span class="chip-p" title="${esc(h.why || '')}">${esc({ partner: 'Partner', community: 'Community', event: 'Event', person: 'Person' }[h.kind] || h.kind)} · ${esc(helperName(h))}</span>`).join('');
+      return `<div class="k-step ${value === 'done' ? 'done' : ''}"><div><div class="k-title">${esc(st.title)}</div>
+        ${st.why ? `<div class="k-why">${esc(st.why)}</div>` : ''}${st.note ? `<div class="k-why">${esc(st.note)}</div>` : ''}${st.by && value !== 'done' ? `<div class="k-meta">by ${esc(st.by)}</div>` : ''}${tasks}
+        ${help ? `<div class="k-help">${help}</div>` : ''}</div>
+        <div>${selectHtml(STEP_ST, value, `data-step="${esc(key)}" data-orig="${esc(st.status)}"`, 'Status of ' + st.title)}</div></div>`;
+    }
+    function planName(p) { return p.label || (data.plans.names || {})[p.projectId] || p.projectId; }
+    function renderPlans() {
+      const view = document.getElementById('place-plans');
+      if (!data.plans) {
+        view.innerHTML = `<div class="k-intro"><div class="mono">Projects</div><h1>Goal → steps → who helps.</h1><p>Link the signals-hub folder to see each project's plan from the morning run.</p></div>`;
+        return;
+      }
+      const plans = data.plans.plans || [];
+      const stepStatus = (p, st) => picked('steps', p.projectId + '/' + st.id) || st.status;
+      const ideas = (data.plans.newIdeas || []).filter((x) => (picked('ideas', x.id) || x.status) === 'proposed' || picked('ideas', x.id));
+      const cells = plans.map((p) => {
+        const done = (p.steps || []).filter((st) => stepStatus(p, st) === 'done').length;
+        const next = (p.steps || []).find((st) => ['doing', 'next', 'stuck'].includes(stepStatus(p, st)));
+        return `<button type="button" class="k-cell" data-jump="plan-${esc(p.projectId)}"><span class="mono">${esc(planName(p))}</span><b>${esc(next ? next.title : 'No open step')}</b><small>${done} of ${(p.steps || []).length} steps done</small></button>`;
+      }).join('');
+      const blocks = plans.map((p) => {
+        const g = p.goal || { status: 'missing' };
+        return `<section class="k-proj" id="plan-${esc(p.projectId)}"><div class="mono">Project${p.updated ? ' · updated ' + esc(p.updated) : ''}</div><h2>${esc(planName(p))}</h2>
+          <div class="k-goal ${esc(g.status)}"><span class="mono">${esc(GOAL_LABEL[g.status] || 'Goal')}${g.source ? ' · from ' + esc(g.source) : ''}${g.by ? ' · by ' + esc(g.by) : ''}</span><span class="t">${esc(g.text || 'Claude drafts one from Thinking Hub and the vault.')}</span>${g.why ? `<span class="w">${esc(g.why)}</span>` : ''}</div>
+          ${p.nudge ? `<p class="k-nudge">→ ${esc(p.nudge)}</p>` : ''}
+          ${p.betterGoal ? `<details class="k-nudge"><summary>A better goal?</summary><p>${esc(p.betterGoal.text)}</p><p class="k-why">${esc(p.betterGoal.why || '')}</p></details>` : ''}
+          ${(p.steps || []).map((st) => stepRow(p.projectId, st)).join('')}</section>`;
+      }).join('');
+      const ideaBlock = ideas.length ? `<section class="k-proj" id="plan-ideas"><div class="mono">New ideas · optional</div><h2>To consider</h2>${ideas.map((x) => {
+        const v = picked('ideas', x.id) || x.status;
+        return `<div class="k-row"><div><span class="k-meta">${esc({ project: 'New project', goal: 'New goal', initiative: 'Initiative' }[x.kind] || x.kind || '')}</span><h3>${esc(x.title)}</h3><p>${esc(x.pitch || '')}</p>${x.why ? `<p class="k-why">${esc(x.why)}</p>` : ''}${x.goal ? `<p><b>Goal:</b> ${esc(x.goal)}</p>` : ''}</div>
+          <div>${selectHtml(IDEA_ST, v, `data-idea="${esc(x.id)}" data-orig="${esc(x.status)}"`, 'Choice for ' + x.title)}</div></div>`;
+      }).join('')}</section>` : '';
+      view.innerHTML = `<div class="k-intro"><div class="mono">Projects · read ${esc(String(data.plans.readAt || '').slice(0, 10))}</div><h1>Goal → steps → who helps.</h1>
+        <p>Claude keeps these current each morning from Thinking Hub and the vault. Change a status and it is yours: the next run applies it.</p></div>
+        <div class="k-grid">${cells}${ideas.length ? `<button type="button" class="k-cell" data-jump="plan-ideas"><span class="mono">New ideas</span><b>${ideas.length} to consider</b><small>Optional</small></button>` : ''}</div>${blocks}${ideaBlock}`;
+      view.querySelectorAll('[data-jump]').forEach((b) => { b.onclick = () => { const t = document.getElementById(b.dataset.jump); if (t) t.scrollIntoView({ block: 'start' }); }; });
+      view.querySelectorAll('[data-step]').forEach((el) => { el.onchange = () => { choose('steps', el.dataset.step, el.value, el.dataset.orig); renderPlans(); }; });
+      view.querySelectorAll('[data-idea]').forEach((el) => { el.onchange = () => { choose('ideas', el.dataset.idea, el.value, el.dataset.orig); }; });
+    }
+    function renderOutreach() {
+      const view = document.getElementById('place-outreach');
+      if (!data.radar) {
+        view.innerHTML = `<div class="k-intro"><div class="mono">Radar</div><h1>Who to work with, learn with and meet.</h1><p>Link the signals-hub folder to see partners, communities, events and people.</p></div>`;
+        return;
+      }
+      const names = data.radar.projectNames || {};
+      const kinds = [['partners', 'Partners'], ['communities', 'Communities'], ['events', 'Events'], ['people', 'People']];
+      const list = data.radar[radarKind] || [];
+      const rows = list.map((x) => {
+        const key = rKey(radarKind, x);
+        const v = picked('radar', key) || x.status;
+        const meta = [radarKind === 'events' ? x.when : '', x.role && x.org ? `${x.role}, ${x.org}` : x.org || '', x.where || '', x.format || ''].filter(Boolean).map(esc).join(' · ');
+        const projects = (x.projects || []).map((c) => `<span class="chip-p">${esc(names[c] || c)}</span>`).join('');
+        const title = x.homepage && /^https:\/\//.test(x.homepage) ? `<a href="${esc(x.homepage)}" target="_blank" rel="noopener noreferrer">${esc(x.name)}</a>` : esc(x.name);
+        return `<div class="k-row"><div><span class="k-meta">${meta}</span><h3>${title}</h3>${x.why ? `<p>${esc(x.why)}</p>` : ''}${x.firstMove ? `<p><b>First move:</b> ${esc(x.firstMove)}</p>` : ''}${projects ? `<div class="k-help">${projects}</div>` : ''}</div>
+          <div>${selectHtml(R_ST[radarKind], v, `data-radar="${esc(key)}" data-orig="${esc(x.status)}"`, 'Status of ' + x.name)}</div></div>`;
+      }).join('');
+      view.innerHTML = `<div class="k-intro"><div class="mono">Radar${data.radar.updated ? ' · updated ' + esc(data.radar.updated) : ''}</div><h1>Who to work with, learn with and meet.</h1>
+        <p>Claude marks past events, fills in dates and adds up to three new leads each morning. A status you pick is yours.</p></div>
+        <div class="k-bar"><div class="seg">${kinds.map(([k, t]) => `<button type="button" class="${radarKind === k ? 'on' : ''}" data-kind="${k}">${t} · ${(data.radar[k] || []).length}</button>`).join('')}</div></div>
+        ${rows || '<div class="empty-state"><div class="e-title">None here</div></div>'}`;
+      view.querySelectorAll('[data-kind]').forEach((b) => { b.onclick = () => { radarKind = b.dataset.kind; renderOutreach(); }; });
+      view.querySelectorAll('[data-radar]').forEach((el) => { el.onchange = () => choose('radar', el.dataset.radar, el.value, el.dataset.orig); });
+    }
+
     function render() {
-      renderRadar(); renderLibrary(); renderBrief(); renderMine();
+      renderRadar(); renderPlans(); renderOutreach(); renderLibrary(); renderBrief(); renderMine(); freshness();
       setStatus(needsPermission ? 'Reconnect the folder to read new files' : statusText || latestReadingLabel(), needsPermission || statusWarn);
     }
     function showPlace(name) {
       place = name;
       document.querySelectorAll('.place').forEach((b) => b.classList.toggle('on', b.dataset.place === name));
-      ['radar', 'library', 'brief', 'mine'].forEach((p) => document.getElementById('place-' + p).classList.toggle('hidden', p !== name));
+      ['radar', 'plans', 'outreach', 'library', 'brief', 'mine'].forEach((p) => document.getElementById('place-' + p).classList.toggle('hidden', p !== name));
       document.getElementById('main').scrollTop = 0;
     }
     document.querySelectorAll('.place').forEach((b) => { b.onclick = () => showPlace(b.dataset.place); });
@@ -1585,7 +1778,7 @@
     });
 
     // For tests and the shell; no storage beyond signals-hub-v1.
-    window.SignalsHubTool = { addReading, addNews, importFiles, adoptPcState, stateFile, sourceSummary, tap, mark, addNote, render, showPlace, briefMarkdown, addSignal, updateSignal, signalLinks, get data() { return data; } };
+    window.SignalsHubTool = { useKnowledge, addReading, addNews, importFiles, adoptPcState, stateFile, sourceSummary, tap, mark, addNote, render, showPlace, briefMarkdown, addSignal, updateSignal, signalLinks, get data() { return data; } };
 
     render();
     if (supported()) idb('readonly', (s) => s.get(HANDLE)).then((handle) => { if (handle) useHandle(handle, false); });

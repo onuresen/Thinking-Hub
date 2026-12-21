@@ -711,6 +711,8 @@ function startServer() {
       SignalsHubTool.showPlace('mine');
     });
     const click = async (locator) => {
+      // Scroll first: the freshness banner can push the control below the fold.
+      await locator.scrollIntoViewIfNeeded();
       const box = await locator.boundingBox();
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await page.mouse.down(); await page.waitForTimeout(80); await page.mouse.up();

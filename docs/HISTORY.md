@@ -4,6 +4,16 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### Priority 239 — Signals in one place: Projects, Radar, fresh data
+Signals now has Projects and Radar next to Today. Projects shows each project's goal, steps and helpers, and the new ideas, from `projects.json`. Radar shows partners, communities, events and people from `radar.json`. Both files are read from the linked signals-hub folder (one level above the mailbox) or imported by hand, and kept in `signals-hub-v1`, so they stay readable when the folder link lapses. A status pick is stored with its time in `choices` and written to `hub-state.json`; the morning run applies it as Onur's when it is newer than the item's last pick. A banner says when the folder link lapsed, when the folder is the mailbox only, or when the newest reading is more than three days old.
+
+Key decisions
+- **Decision:** Thinking Hub Signals is the one daily place; `Signals-Hub.html` stays as a no-install view and the local app as the engine. **Why:** Onur, 2026-12-21: three places drifted apart (Thinking Hub showed a reading from 2 Nov). Matches the 2 Nov call: Thinking Hub is the face. **Alternative:** the static page gains the reading and comments (it cannot write files), or keep the split by job. **Confidence:** med
+- **Decision:** a pick carries its time and wins only when newer. **Why:** a pick stays in the browser; without a time it would undo later changes made elsewhere every morning. **Confidence:** high
+- **Decision:** text that looks like an email or phone number is dropped when the files are read. **Why:** the radar must hold no personal contact data; this is a second guard. Dates pass (8 digits, a phone has 9 or more).
+
+Files: `signals-hub.html`, `sw.js`. Engine: personal-lab `Signals-Hub/signals_page.py` (`apply_choices`), `signals_hub.py`, `signals_cloud.py`.
+
 ### Priority 238 — Applications route
 The Applications Timeline is now one route per application instead of one shared calendar. Each dated event is a stop: Started, each stamp, Submitted, Sent back, Resubmitted, Waiting, Reply, Closed, Reopened. Stops are evenly spaced and the days are written between them. Waiting is a dotted line. Open applications end in Today and the deadline. Finished applications are included, with their total days and whether they closed before the deadline. A name opens its card, or its passport page when finished.
 
