@@ -1659,7 +1659,7 @@
       if (needsPermission) { msg = `<b>Signals shows data from ${esc(day || 'an earlier day')}.</b> Newer files may be waiting in the linked folder.`; act = 'Reconnect folder'; }
       else if (folder && !knowledgeDir) { msg = '<b>Projects and Radar need the folder one level up.</b> Link the signals-hub folder, not mailbox.'; act = 'Link folder'; }
       else if (!folder && supported() && !linkHandle) { msg = '<b>No folder linked.</b> Link the signals-hub folder to read readings, projects and the radar.'; act = 'Link folder'; }
-      else if (age !== null && age > 3) { msg = `<b>The newest reading is ${age} days old.</b> Pull the folder, then open Signals again.`; }
+      else if (age !== null && age > 8) { msg = `<b>The newest reading is ${age} days old.</b> A full reading comes each Monday. Pull the folder, then open Signals again.`; }
       box.classList.toggle('hidden', !msg);
       box.innerHTML = msg ? `<span class="grow">${msg}</span>${act ? `<button class="btn btn-primary btn-s" type="button" data-fresh>${act}</button>` : ''}` : '';
       const b = box.querySelector('[data-fresh]');

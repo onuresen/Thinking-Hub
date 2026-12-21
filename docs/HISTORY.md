@@ -4,6 +4,11 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### Priority 242 — Weekly readings: banner waits 8 days
+The morning run now writes a full reading on Mondays only, with a one-line push each morning (personal-lab `be039c1`). The Signals banner warned after 3 days, which would fire every Thursday. It now warns after 8 days and says a reading comes each Monday.
+
+Files: `signals-hub.html`, `sw.js`.
+
 ### Priority 241 — Radar ↔ Stakeholders, plan steps ↔ Projects tasks
 Radar partners and people show **In Stakeholders ↗** when Stakeholders already has them (same name, an alias, or a company name the radar name starts with, like "Palantir Foundry" → Palantir). The others get **Add to Stakeholders**: name, role, company, homepage, reason and first move. No contact details. Plan steps get **Add as task**: it goes straight into the plan's Thinking Hub project (`hubProjectId` in `projects.json`, else the same project name, else the usual project picker). The task's source key is `signals-step:<plan>/<step>`. A linked step shows the task's status link instead of the status menu, and its status follows the task. The morning run reads the same three links from the backup and applies them with `statusVia` (personal-lab `linked_choices`).
 
