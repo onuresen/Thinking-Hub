@@ -4,6 +4,16 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### Priority 240 — Radar events calendar and Schedule link
+Radar → Events opens as a calendar: one card per month, coming events only, skipped and past ones hidden, events with only a month under their month and events with no date at the end. Each event can go to Schedule with **Add to Schedule**: one Commitment with the event's start and end days, place, reason and homepage in its notes, `sourceTool: 'signals-hub'` and `sourceId` = the radar key. After that the event shows **In Schedule ↗**, which opens it there. A watched event becomes Go when added. The calendar names your own Schedule commitments and personal plans on the same days. Schedule's source badge now says where a linked item came from. List view keeps the status pickers and gets the same button.
+
+Key decisions
+- **Decision:** Schedule owns an event's date once Onur adds it; the radar keeps the lead. **Why:** Onur, 2026-12-21: a better single source of truth, even partly. Events were in two places with no link. **Alternative:** show radar events inside Schedule automatically; rejected: 34 leads would crowd a calendar of commitments, and "propose, never auto-import". **Revisit when:** the radar holds only events Onur plans to attend. **Confidence:** med
+- **Decision:** the end day is read from the `when` text ("11–15 Jan 2027", "26 Jun – 1 Jul"); otherwise one day. Month-only events cannot be added. **Why:** `radar.json` has a start but no end field; a guessed day would put a wrong date in Schedule. **Confidence:** high
+- **Decision:** a month card list, not a day grid. **Why:** about 30 events spread over a year; a grid would be mostly empty cells. Schedule already has the day grid. **Confidence:** med
+
+Files: `signals-hub.html`, `schedule.html`, `sw.js`, `tests/flows.js`.
+
 ### Priority 239 — Signals in one place: Projects, Radar, fresh data
 Signals now has Projects and Radar next to Today. Projects shows each project's goal, steps and helpers, and the new ideas, from `projects.json`. Radar shows partners, communities, events and people from `radar.json`. Both files are read from the linked signals-hub folder (one level above the mailbox) or imported by hand, and kept in `signals-hub-v1`, so they stay readable when the folder link lapses. A status pick is stored with its time in `choices` and written to `hub-state.json`; the morning run applies it as Onur's when it is newer than the item's last pick. A banner says when the folder link lapsed, when the folder is the mailbox only, or when the newest reading is more than three days old.
 

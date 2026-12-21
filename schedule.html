@@ -95,7 +95,7 @@
     </div>
     <div class="sch-drawer-body">
       <div id="drawer-badge" style="display:none">
-        <div class="sch-source-badge">Imported from Projects — edit the source there to update the origin.</div>
+        <div class="sch-source-badge" id="drawer-badge-text">Imported from Projects — edit the source there to update the origin.</div>
       </div>
       <div class="sch-field">
         <label class="sch-label" for="f-title">Title</label>
@@ -1426,6 +1426,9 @@ ${calendarTagButton(iso, tagDef)}
       document.getElementById('drawer-title').textContent = item ? 'Edit Item' : 'Add Item';
       document.getElementById('drawer-delete-btn').style.display = item ? '' : 'none';
       document.getElementById('drawer-badge').style.display = (item && item.sourceTool) ? '' : 'none';
+      document.getElementById('drawer-badge-text').textContent = item?.sourceTool === 'signals-hub'
+        ? 'Added from the Signals radar. The date here is yours; the radar keeps the lead.'
+        : 'Imported from Projects — edit the source there to update the origin.';
 
       const defaultDate = prefillDate || TODAY;
       document.getElementById('f-title').value = item ? (item.title || '') : '';

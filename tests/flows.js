@@ -2599,6 +2599,41 @@ function startServer() {
     check('Help actions complete without page errors',!errors.length,errors.join(', '));
     await p.close();
   }
+  // P240. A radar event goes into Schedule once, with its dates, and the calendar marks clashes.
+  {
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`${BASE}/signals-hub.html`, { waitUntil: 'load' });
+    await page.waitForTimeout(600); // let the page finish its own startup read first
+    await page.evaluate(() => {
+      HubStorage.set('schedule-v1', { items: [{ id: 'own', title: 'Trip home', type: 'personal', start: '2099-01-12', end: '2099-01-12' }], settings: {}, dayTags: {} });
+      SignalsHubTool.useKnowledge(null, { partners: [], events: [
+        { name: 'Test Fair', start: '2099-01-11', when: '11–15 Jan 2099', status: 'watch', where: 'Munich' },
+        { name: 'Month Only', start: '2099-02', when: 'February 2099', status: 'watch' },
+      ] });
+      SignalsHubTool.render(); SignalsHubTool.showPlace('outreach');
+    });
+    const click = async (locator) => {
+      await locator.scrollIntoViewIfNeeded();
+      const box = await locator.boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down(); await page.waitForTimeout(80); await page.mouse.up();
+    };
+    await click(page.locator('[data-kind="events"]'));
+    check('P240: calendar shows a clash with an own Schedule item', (await page.locator('.cal-clash').textContent() || '').includes('Trip home'));
+    check('P240: an event without a fixed day cannot be added', await page.locator('.cal-ev', { hasText: 'Month Only' }).locator('[data-add-sched]').count() === 0);
+    await click(page.locator('[data-add-sched]').first());
+    await click(page.locator('[data-eview="list"]'));
+    const linked = await page.evaluate(() => HubStorage.get('schedule-v1').items.filter((i) => i.sourceTool === 'signals-hub'));
+    check('P240: Add to Schedule writes one dated commitment', linked.length === 1 && linked[0].start === '2099-01-11' && linked[0].end === '2099-01-15' && linked[0].sourceId === 'events:Test Fair', JSON.stringify(linked));
+    check('P240: the list shows the link instead of a second add', await page.locator('[data-open-sched]').count() === 1);
+    const pick = await page.evaluate(() => SignalsHubTool.data.choices.radar['events:Test Fair']);
+    check('P240: adding a watched event marks it Go', pick && pick.status === 'go', JSON.stringify(pick));
+    check('P240: no page errors', !errors.length, errors.join('; '));
+    await page.close();
+  }
+
   await browser.close();
   server.close();
   console.log(failures === 0 ? '\nALL FLOW CHECKS PASSED' : `\n${failures} FLOW CHECK(S) FAILED`);

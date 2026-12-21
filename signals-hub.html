@@ -78,6 +78,18 @@
     .k-meta { font-size: 11.5px; color: var(--text3); }
     .k-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0 4px; }
     .k-bar .seg { margin-top: 0; }
+    .k-side { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+    .cal-note { margin: 4px 0 8px; }
+    .cal { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; margin-top: 8px; }
+    .cal-month { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 12px 14px; }
+    .cal-month h3 { font-family: var(--font-display); font-size: 16px; margin-bottom: 6px; }
+    .cal-ev { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--border); font-size: 13px; }
+    .cal-ev .grow { flex: 1; min-width: 0; }
+    .cal-ev.firm b { color: var(--accent); }
+    .cal-day { font-family: var(--font-mono); font-size: 12px; color: var(--text2); min-width: 44px; }
+    .cal-clash { color: var(--accent-super); }
+    .k-st { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: var(--surface3); color: var(--text2); white-space: nowrap; }
+    .k-st.go, .k-st.registered { background: var(--accent-dim); color: var(--text); }
     .status.warn { color: var(--accent-super); }
 
     main { flex: 1; overflow-y: auto; }
@@ -1703,6 +1715,93 @@
       view.querySelectorAll('[data-step]').forEach((el) => { el.onchange = () => { choose('steps', el.dataset.step, el.value, el.dataset.orig); renderPlans(); }; });
       view.querySelectorAll('[data-idea]').forEach((el) => { el.onchange = () => { choose('ideas', el.dataset.idea, el.value, el.dataset.orig); }; });
     }
+    // ── Events ↔ Schedule (P240). Schedule owns dates Onur commits to; the radar owns leads.
+    const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+    const SCHEDULE_COLOR = '#a78bfa'; // one of Schedule's own palette values
+    let eventView = 'calendar';
+    function eventDates(x) {
+      const start = String(x.start || '');
+      if (/^\d{4}-\d{2}-\d{2}$/.test(start)) {
+        let end = start;
+        const w = String(x.when || '').toLowerCase().replace(/[–—]/g, '-');
+        const y = start.slice(0, 4);
+        const pad = (n) => String(n).padStart(2, '0');
+        let m = w.match(/^\s*\d{1,2}\s*-\s*(\d{1,2})\s+([a-z]{3})/);
+        if (m && MONTHS.includes(m[2])) end = `${y}-${pad(MONTHS.indexOf(m[2]) + 1)}-${pad(m[1])}`;
+        m = w.match(/^\s*\d{1,2}\s+[a-z]{3}[a-z]*\s*-\s*(\d{1,2})\s+([a-z]{3})/);
+        if (m && MONTHS.includes(m[2])) end = `${y}-${pad(MONTHS.indexOf(m[2]) + 1)}-${pad(m[1])}`;
+        if (end < start) end = start;
+        return { start, end, month: start.slice(0, 7), exact: true };
+      }
+      if (/^\d{4}-\d{2}$/.test(start)) return { start: '', end: '', month: start, exact: false };
+      return { start: '', end: '', month: '', exact: false };
+    }
+    function scheduleState() { const s = HubStorage.get('schedule-v1'); return s && Array.isArray(s.items) ? s : null; }
+    function scheduleLinks() {
+      const map = {};
+      (scheduleState()?.items || []).forEach((it) => { if (it.sourceTool === 'signals-hub' && it.sourceId) map[it.sourceId] = it; });
+      return map;
+    }
+    function scheduleClashes(d, own) {
+      if (!d.exact) return [];
+      return (scheduleState()?.items || []).filter((it) => it.sourceTool !== 'signals-hub' && it.id !== own && ['commitment', 'personal'].includes(it.type || 'commitment')
+        && it.start && it.start <= d.end && (it.end || it.start) >= d.start).map((it) => it.title).slice(0, 3);
+    }
+    function addToSchedule(key) {
+      const x = (data.radar?.events || []).find((e) => rKey('events', e) === key);
+      const d = x && eventDates(x);
+      if (!d || !d.exact) return showToast('This event has no fixed date yet.', 'error');
+      const state = scheduleState() || (localStorage.getItem('schedule-v1') === null ? { items: [], settings: {}, dayTags: {} } : null);
+      if (!state) return showToast('Could not read Schedule. Nothing was changed.', 'error');
+      if (state.items.some((it) => it.sourceTool === 'signals-hub' && it.sourceId === key)) { renderOutreach(); return showToast('Already in Schedule.'); }
+      const notes = [x.where, x.why, /^https:\/\//.test(x.homepage || '') ? x.homepage : ''].filter(Boolean).join('\n');
+      state.items.push(HubUtils.stampCreate({ id: 'sig-' + crypto.randomUUID(), sourceTool: 'signals-hub', sourceId: key,
+        title: x.name, type: 'commitment', kind: null, repeat: 'none', start: d.start, end: d.end, startTime: null, endTime: null,
+        color: SCHEDULE_COLOR, projectId: null, projectRef: null, notes, done: false }));
+      if (!HubStorage.set('schedule-v1', state)) return showToast('Could not save to Schedule.', 'error');
+      const v = picked('radar', key) || x.status;
+      if (v === 'watch') choose('radar', key, 'go', x.status);
+      showToast('Added to Schedule.');
+      renderOutreach();
+    }
+    function scheduleButton(x, links) {
+      const key = rKey('events', x);
+      const linked = links[key];
+      if (linked) return `<button type="button" class="btn btn-ghost btn-s" data-open-sched="${esc(linked.id)}" title="Open in Schedule">In Schedule ↗</button>`;
+      if (!eventDates(x).exact) return '<span class="k-meta">Date not fixed</span>';
+      return `<button type="button" class="btn btn-ghost btn-s" data-add-sched="${esc(key)}">Add to Schedule</button>`;
+    }
+    function renderEventCalendar(list, links) {
+      const now = HubUtils.todayLocal();
+      const thisMonth = now.slice(0, 7);
+      const groups = {}, undated = [];
+      list.forEach((x) => {
+        const d = eventDates(x);
+        const v = picked('radar', rKey('events', x)) || x.status;
+        if (v === 'skip') return;
+        if (!d.month) { undated.push(x); return; }
+        if (d.month < thisMonth || (d.exact && d.end < now && v !== 'registered')) return;
+        (groups[d.month] ||= []).push({ x, d, v });
+      });
+      const months = Object.keys(groups).sort();
+      const label = (ym) => new Date(ym + '-01T00:00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+      const chip = (v) => `<span class="k-st ${esc(v)}">${esc((R_ST.events.find(([k]) => k === v) || [v, v])[1])}</span>`;
+      const row = ({ x, d, v }) => {
+        const key = rKey('events', x);
+        const clash = scheduleClashes(d, links[key]?.id);
+        const short = (iso) => new Date(iso + 'T00:00:00').toLocaleDateString(undefined, { month: 'short' });
+        const day = !d.exact ? '–' : d.end === d.start ? String(+d.start.slice(8))
+          : `${+d.start.slice(8)}–${+d.end.slice(8)}${d.end.slice(0, 7) === d.start.slice(0, 7) ? '' : ' ' + short(d.end)}`;
+        return `<div class="cal-ev ${v === 'go' || v === 'registered' ? 'firm' : ''}"><span class="cal-day">${esc(day)}</span><div class="grow"><b>${esc(x.name)}</b>
+          <div class="k-meta">${[x.where, x.format].filter(Boolean).map(esc).join(' · ')}${clash.length ? ` · <span class="cal-clash">Same days: ${clash.map(esc).join(', ')}</span>` : ''}</div></div>${chip(v)}${scheduleButton(x, links)}</div>`;
+      };
+      const cards = months.map((m) => {
+        const items = groups[m].sort((a, b) => (a.d.start || '9') < (b.d.start || '9') ? -1 : 1);
+        return `<section class="cal-month"><h3>${esc(label(m))}</h3>${items.map(row).join('')}</section>`;
+      }).join('');
+      const later = undated.length ? `<section class="cal-month"><h3>No date yet</h3>${undated.map((x) => row({ x, d: eventDates(x), v: picked('radar', rKey('events', x)) || x.status })).join('')}</section>` : '';
+      return cards || later ? `<div class="cal">${cards}${later}</div>` : '<div class="empty-state"><div class="e-title">No coming events</div></div>';
+    }
     function renderOutreach() {
       const view = document.getElementById('place-outreach');
       if (!data.radar) {
@@ -1712,21 +1811,28 @@
       const names = data.radar.projectNames || {};
       const kinds = [['partners', 'Partners'], ['communities', 'Communities'], ['events', 'Events'], ['people', 'People']];
       const list = data.radar[radarKind] || [];
-      const rows = list.map((x) => {
+      const links = radarKind === 'events' ? scheduleLinks() : {};
+      const calendar = radarKind === 'events' && eventView === 'calendar';
+      const rows = calendar ? renderEventCalendar(list, links) : list.map((x) => {
         const key = rKey(radarKind, x);
         const v = picked('radar', key) || x.status;
         const meta = [radarKind === 'events' ? x.when : '', x.role && x.org ? `${x.role}, ${x.org}` : x.org || '', x.where || '', x.format || ''].filter(Boolean).map(esc).join(' · ');
         const projects = (x.projects || []).map((c) => `<span class="chip-p">${esc(names[c] || c)}</span>`).join('');
         const title = x.homepage && /^https:\/\//.test(x.homepage) ? `<a href="${esc(x.homepage)}" target="_blank" rel="noopener noreferrer">${esc(x.name)}</a>` : esc(x.name);
         return `<div class="k-row"><div><span class="k-meta">${meta}</span><h3>${title}</h3>${x.why ? `<p>${esc(x.why)}</p>` : ''}${x.firstMove ? `<p><b>First move:</b> ${esc(x.firstMove)}</p>` : ''}${projects ? `<div class="k-help">${projects}</div>` : ''}</div>
-          <div>${selectHtml(R_ST[radarKind], v, `data-radar="${esc(key)}" data-orig="${esc(x.status)}"`, 'Status of ' + x.name)}</div></div>`;
+          <div class="k-side">${selectHtml(R_ST[radarKind], v, `data-radar="${esc(key)}" data-orig="${esc(x.status)}"`, 'Status of ' + x.name)}${radarKind === 'events' ? scheduleButton(x, links) : ''}</div></div>`;
       }).join('');
       view.innerHTML = `<div class="k-intro"><div class="mono">Radar${data.radar.updated ? ' · updated ' + esc(data.radar.updated) : ''}</div><h1>Who to work with, learn with and meet.</h1>
         <p>Claude marks past events, fills in dates and adds up to three new leads each morning. A status you pick is yours.</p></div>
-        <div class="k-bar"><div class="seg">${kinds.map(([k, t]) => `<button type="button" class="${radarKind === k ? 'on' : ''}" data-kind="${k}">${t} · ${(data.radar[k] || []).length}</button>`).join('')}</div></div>
+        <div class="k-bar"><div class="seg">${kinds.map(([k, t]) => `<button type="button" class="${radarKind === k ? 'on' : ''}" data-kind="${k}">${t} · ${(data.radar[k] || []).length}</button>`).join('')}</div>
+        ${radarKind === 'events' ? `<div class="seg" aria-label="Event view">${[['calendar', 'Calendar'], ['list', 'List']].map(([k, t]) => `<button type="button" class="${eventView === k ? 'on' : ''}" data-eview="${k}">${t}</button>`).join('')}</div>` : ''}</div>
+        ${calendar ? '<p class="k-meta cal-note">Coming events by month. Skipped and past events are hidden. Add one to Schedule once you plan to go; Schedule then holds the date.</p>' : ''}
         ${rows || '<div class="empty-state"><div class="e-title">None here</div></div>'}`;
       view.querySelectorAll('[data-kind]').forEach((b) => { b.onclick = () => { radarKind = b.dataset.kind; renderOutreach(); }; });
       view.querySelectorAll('[data-radar]').forEach((el) => { el.onchange = () => choose('radar', el.dataset.radar, el.value, el.dataset.orig); });
+      view.querySelectorAll('[data-eview]').forEach((b) => { b.onclick = () => { eventView = b.dataset.eview; renderOutreach(); }; });
+      view.querySelectorAll('[data-add-sched]').forEach((b) => { b.onclick = () => addToSchedule(b.dataset.addSched); });
+      view.querySelectorAll('[data-open-sched]').forEach((b) => { b.onclick = () => HubLinks.navigateTo('schedule', b.dataset.openSched); });
     }
 
     function render() {
