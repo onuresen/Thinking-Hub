@@ -4,6 +4,16 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### Priority 241 — Radar ↔ Stakeholders, plan steps ↔ Projects tasks
+Radar partners and people show **In Stakeholders ↗** when Stakeholders already has them (same name, an alias, or a company name the radar name starts with, like "Palantir Foundry" → Palantir). The others get **Add to Stakeholders**: name, role, company, homepage, reason and first move. No contact details. Plan steps get **Add as task**: it goes straight into the plan's Thinking Hub project (`hubProjectId` in `projects.json`, else the same project name, else the usual project picker). The task's source key is `signals-step:<plan>/<step>`. A linked step shows the task's status link instead of the status menu, and its status follows the task. The morning run reads the same three links from the backup and applies them with `statusVia` (personal-lab `linked_choices`).
+
+Key decisions
+- **Decision:** Stakeholders owns people and companies Onur works with; Projects owns steps that became tasks; the radar and plans keep leads and the plan shape. **Why:** Onur, 2026-12-21: a better single source of truth. Six names and 14 plans were kept twice. **Alternative:** copy statuses both ways on every change; rejected: two writers for one fact. **Confidence:** med
+- **Decision:** plans carry `hubProjectId`, set by the morning run. **Why:** Signals ids (`illoca-plamo`) and Thinking Hub ids (`rd-illoca-pilot`) differ; a name match breaks when one is renamed. **Confidence:** high
+- **Decision:** a link never replaces a firmer status (Registered, In talks). **Why:** a Stakeholders entry says "I know them", not "we are in talks". **Confidence:** med
+
+Files: `signals-hub.html`, `sw.js`, `tests/flows.js`. Engine: personal-lab `Signals-Hub/signals_cloud.py` (`linked_choices`, `merge_choices`), `signals_page.py`, `signals_hub.py`.
+
 ### Priority 240 — Radar events calendar and Schedule link
 Radar → Events opens as a calendar: one card per month, coming events only, skipped and past ones hidden, events with only a month under their month and events with no date at the end. Each event can go to Schedule with **Add to Schedule**: one Commitment with the event's start and end days, place, reason and homepage in its notes, `sourceTool: 'signals-hub'` and `sourceId` = the radar key. After that the event shows **In Schedule ↗**, which opens it there. A watched event becomes Go when added. The calendar names your own Schedule commitments and personal plans on the same days. Schedule's source badge now says where a linked item came from. List view keeps the status pickers and gets the same button.
 

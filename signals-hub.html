@@ -7,6 +7,7 @@
   <title>Signals</title>
   <script src="hub-storage.js"></script>
   <script src="hub-utils.js"></script>
+  <script src="hub-tasks.js"></script>
   <script src="hub-links.js"></script>
   <script src="hub-toast.js"></script>
   <script src="hub-bootstrap.js"></script>
@@ -1670,15 +1671,40 @@
       const hit = (lists[h.kind] || []).find((x) => (x.id || x.name) === h.ref);
       return hit ? hit.name : h.ref;
     }
+    // ── Plan steps ↔ Projects tasks (P241). Once a step is a task, Projects owns its status.
+    const TASK_TO_STEP = { done: 'done', inprogress: 'doing', blocked: 'stuck', onhold: 'waiting', todo: 'next' };
+    let taskIndex = null;
+    const stepTaskKey = (owner, st) => 'signals-step:' + owner + '/' + st.id;
+    function stepTask(owner, st) { return (taskIndex ||= HubTasks.index()).get('source:' + stepTaskKey(owner, st)) || null; }
+    function hubProjectFor(plan) {
+      const list = HubTasks.projectData(HubStorage.get('project-hub-v1') || {}).projects.filter(HubTasks.available);
+      if (plan.hubProjectId) return list.find((p) => p.id === plan.hubProjectId) || null;
+      const names = [plan.label, (data.plans.names || {})[plan.projectId]].map(norm).filter(Boolean);
+      return list.find((p) => names.includes(norm(p.name))) || null;
+    }
+    function stepStatus(owner, st) {
+      const ref = stepTask(owner, st);
+      return ref ? TASK_TO_STEP[HubTasks.normalize(ref.task).status] || 'next' : picked('steps', owner + '/' + st.id) || st.status;
+    }
+    function addStepTask(owner, sid) {
+      const plan = (data.plans?.plans || []).find((p) => p.projectId === owner);
+      const st = plan && (plan.steps || []).find((x) => x.id === sid);
+      if (!st) return;
+      const project = hubProjectFor(plan);
+      HubTasks.send({ projectId: project ? project.id : '', title: st.title, desc: st.why || '',
+        due: /^\d{4}-\d{2}-\d{2}$/.test(st.by || '') ? st.by : '',
+        source: { tool: 'signals-hub', key: stepTaskKey(owner, st), label: planName(plan) } }, () => { taskIndex = null; renderPlans(); return true; });
+    }
     function stepRow(owner, st) {
       const key = owner + '/' + st.id;
-      const value = picked('steps', key) || st.status;
+      const ref = stepTask(owner, st);
+      const value = stepStatus(owner, st);
       const tasks = (st.tasks || []).filter((t) => t && t.title && !t.done).map((t) => `<div class="k-why">○ ${esc(t.title)}</div>`).join('');
       const help = (st.helpers || []).map((h) => `<span class="chip-p" title="${esc(h.why || '')}">${esc({ partner: 'Partner', community: 'Community', event: 'Event', person: 'Person' }[h.kind] || h.kind)} · ${esc(helperName(h))}</span>`).join('');
       return `<div class="k-step ${value === 'done' ? 'done' : ''}"><div><div class="k-title">${esc(st.title)}</div>
         ${st.why ? `<div class="k-why">${esc(st.why)}</div>` : ''}${st.note ? `<div class="k-why">${esc(st.note)}</div>` : ''}${st.by && value !== 'done' ? `<div class="k-meta">by ${esc(st.by)}</div>` : ''}${tasks}
         ${help ? `<div class="k-help">${help}</div>` : ''}</div>
-        <div>${selectHtml(STEP_ST, value, `data-step="${esc(key)}" data-orig="${esc(st.status)}"`, 'Status of ' + st.title)}</div></div>`;
+        <div class="k-side">${ref ? HubTasks.link({ taskId: ref.id }, taskIndex) : `${selectHtml(STEP_ST, value, `data-step="${esc(key)}" data-orig="${esc(st.status)}"`, 'Status of ' + st.title)}${value !== 'done' ? `<button type="button" class="btn btn-ghost btn-s" data-step-task="${esc(key)}">Add as task</button>` : ''}`}</div></div>`;
     }
     function planName(p) { return p.label || (data.plans.names || {})[p.projectId] || p.projectId; }
     function renderPlans() {
@@ -1688,11 +1714,11 @@
         return;
       }
       const plans = data.plans.plans || [];
-      const stepStatus = (p, st) => picked('steps', p.projectId + '/' + st.id) || st.status;
+      taskIndex = null;
       const ideas = (data.plans.newIdeas || []).filter((x) => (picked('ideas', x.id) || x.status) === 'proposed' || picked('ideas', x.id));
       const cells = plans.map((p) => {
-        const done = (p.steps || []).filter((st) => stepStatus(p, st) === 'done').length;
-        const next = (p.steps || []).find((st) => ['doing', 'next', 'stuck'].includes(stepStatus(p, st)));
+        const done = (p.steps || []).filter((st) => stepStatus(p.projectId, st) === 'done').length;
+        const next = (p.steps || []).find((st) => ['doing', 'next', 'stuck'].includes(stepStatus(p.projectId, st)));
         return `<button type="button" class="k-cell" data-jump="plan-${esc(p.projectId)}"><span class="mono">${esc(planName(p))}</span><b>${esc(next ? next.title : 'No open step')}</b><small>${done} of ${(p.steps || []).length} steps done</small></button>`;
       }).join('');
       const blocks = plans.map((p) => {
@@ -1713,6 +1739,7 @@
         <div class="k-grid">${cells}${ideas.length ? `<button type="button" class="k-cell" data-jump="plan-ideas"><span class="mono">New ideas</span><b>${ideas.length} to consider</b><small>Optional</small></button>` : ''}</div>${blocks}${ideaBlock}`;
       view.querySelectorAll('[data-jump]').forEach((b) => { b.onclick = () => { const t = document.getElementById(b.dataset.jump); if (t) t.scrollIntoView({ block: 'start' }); }; });
       view.querySelectorAll('[data-step]').forEach((el) => { el.onchange = () => { choose('steps', el.dataset.step, el.value, el.dataset.orig); renderPlans(); }; });
+      view.querySelectorAll('[data-step-task]').forEach((b) => { b.onclick = () => { const [o, ...r] = b.dataset.stepTask.split('/'); addStepTask(o, r.join('/')); }; });
       view.querySelectorAll('[data-idea]').forEach((el) => { el.onchange = () => { choose('ideas', el.dataset.idea, el.value, el.dataset.orig); }; });
     }
     // ── Events ↔ Schedule (P240). Schedule owns dates Onur commits to; the radar owns leads.
@@ -1802,6 +1829,40 @@
       const later = undated.length ? `<section class="cal-month"><h3>No date yet</h3>${undated.map((x) => row({ x, d: eventDates(x), v: picked('radar', rKey('events', x)) || x.status })).join('')}</section>` : '';
       return cards || later ? `<div class="cal">${cards}${later}</div>` : '<div class="empty-state"><div class="e-title">No coming events</div></div>';
     }
+    // ── Radar ↔ Stakeholders (P241). Stakeholders owns the people and companies Onur works with.
+    const norm = (t) => String(t || '').toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    function stakeholderState() { const s = HubStorage.get('stakeholder-hub-v1'); return s && Array.isArray(s.stakeholders) ? s : null; }
+    function stakeholderFor(kind, x, list) {
+      const names = [x.name, ...(x.aliases || [])].map(norm).filter(Boolean);
+      return list.find((s) => {
+        const own = [s.name, kind === 'partners' ? s.org : ''].map(norm).filter(Boolean);
+        // Same name, or the radar name starts with it ("Palantir Foundry" → "Palantir").
+        return own.some((o) => names.some((n) => n === o || (o.length >= 5 && n.startsWith(o + ' '))));
+      }) || null;
+    }
+    function stakeholderButton(kind, x, list) {
+      if (kind !== 'partners' && kind !== 'people') return '';
+      const hit = stakeholderFor(kind, x, list);
+      if (hit) return `<button type="button" class="btn btn-ghost btn-s" data-open-stk="${esc(hit.id)}" title="Open in Stakeholders">In Stakeholders ↗</button>`;
+      return `<button type="button" class="btn btn-ghost btn-s" data-add-stk="${esc(rKey(kind, x))}">Add to Stakeholders</button>`;
+    }
+    function addToStakeholders(key) {
+      const kind = key.split(':')[0];
+      const x = (data.radar?.[kind] || []).find((e) => rKey(kind, e) === key);
+      if (!x) return;
+      const state = stakeholderState() || (localStorage.getItem('stakeholder-hub-v1') === null ? { stakeholders: [] } : null);
+      if (!state) return showToast('Could not read Stakeholders. Nothing was changed.', 'error');
+      if (stakeholderFor(kind, x, state.stakeholders)) { renderOutreach(); return showToast('Already in Stakeholders.'); }
+      // Name, role, company, reason and homepage only. Contact details are typed in Stakeholders.
+      const person = kind === 'people';
+      state.stakeholders.push(HubUtils.stampCreate({ id: 'stk-' + crypto.randomUUID(), name: x.name,
+        role: person ? x.role || '' : '', org: person ? x.org || '' : x.name, orgType: '',
+        url: /^https:\/\//.test(x.homepage || '') ? x.homepage : '', waitingOn: '', projectIds: [], projectRoles: {},
+        notes: [x.why, x.firstMove ? 'First move: ' + x.firstMove : ''].filter(Boolean).join('\n') }));
+      if (!HubStorage.set('stakeholder-hub-v1', state)) return showToast('Could not save to Stakeholders.', 'error');
+      showToast('Added to Stakeholders.');
+      renderOutreach();
+    }
     function renderOutreach() {
       const view = document.getElementById('place-outreach');
       if (!data.radar) {
@@ -1812,6 +1873,7 @@
       const kinds = [['partners', 'Partners'], ['communities', 'Communities'], ['events', 'Events'], ['people', 'People']];
       const list = data.radar[radarKind] || [];
       const links = radarKind === 'events' ? scheduleLinks() : {};
+      const stakeholders = stakeholderState()?.stakeholders || [];
       const calendar = radarKind === 'events' && eventView === 'calendar';
       const rows = calendar ? renderEventCalendar(list, links) : list.map((x) => {
         const key = rKey(radarKind, x);
@@ -1820,7 +1882,7 @@
         const projects = (x.projects || []).map((c) => `<span class="chip-p">${esc(names[c] || c)}</span>`).join('');
         const title = x.homepage && /^https:\/\//.test(x.homepage) ? `<a href="${esc(x.homepage)}" target="_blank" rel="noopener noreferrer">${esc(x.name)}</a>` : esc(x.name);
         return `<div class="k-row"><div><span class="k-meta">${meta}</span><h3>${title}</h3>${x.why ? `<p>${esc(x.why)}</p>` : ''}${x.firstMove ? `<p><b>First move:</b> ${esc(x.firstMove)}</p>` : ''}${projects ? `<div class="k-help">${projects}</div>` : ''}</div>
-          <div class="k-side">${selectHtml(R_ST[radarKind], v, `data-radar="${esc(key)}" data-orig="${esc(x.status)}"`, 'Status of ' + x.name)}${radarKind === 'events' ? scheduleButton(x, links) : ''}</div></div>`;
+          <div class="k-side">${selectHtml(R_ST[radarKind], v, `data-radar="${esc(key)}" data-orig="${esc(x.status)}"`, 'Status of ' + x.name)}${radarKind === 'events' ? scheduleButton(x, links) : stakeholderButton(radarKind, x, stakeholders)}</div></div>`;
       }).join('');
       view.innerHTML = `<div class="k-intro"><div class="mono">Radar${data.radar.updated ? ' · updated ' + esc(data.radar.updated) : ''}</div><h1>Who to work with, learn with and meet.</h1>
         <p>Claude marks past events, fills in dates and adds up to three new leads each morning. A status you pick is yours.</p></div>
@@ -1833,6 +1895,8 @@
       view.querySelectorAll('[data-eview]').forEach((b) => { b.onclick = () => { eventView = b.dataset.eview; renderOutreach(); }; });
       view.querySelectorAll('[data-add-sched]').forEach((b) => { b.onclick = () => addToSchedule(b.dataset.addSched); });
       view.querySelectorAll('[data-open-sched]').forEach((b) => { b.onclick = () => HubLinks.navigateTo('schedule', b.dataset.openSched); });
+      view.querySelectorAll('[data-add-stk]').forEach((b) => { b.onclick = () => addToStakeholders(b.dataset.addStk); });
+      view.querySelectorAll('[data-open-stk]').forEach((b) => { b.onclick = () => HubLinks.navigateTo('stakeholder-hub', b.dataset.openStk); });
     }
 
     function render() {

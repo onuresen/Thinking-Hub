@@ -2634,6 +2634,42 @@ function startServer() {
     await page.close();
   }
 
+  // P241. Radar ↔ Stakeholders and plan steps ↔ Projects tasks.
+  {
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`${BASE}/signals-hub.html`, { waitUntil: 'load' });
+    await page.waitForTimeout(600);
+    await page.evaluate(() => {
+      HubStorage.set('stakeholder-hub-v1', { stakeholders: [{ id: 'stk-p', name: 'Palantir' }] });
+      HubStorage.set('project-hub-v1', { projects: [{ id: 'hub-pl', name: 'Portable Logic', status: 'active', tasks: [] }] });
+      SignalsHubTool.useKnowledge(
+        { profiles: [{ id: 'pl', name: 'Portable Logic' }], plans: [{ projectId: 'pl', hubProjectId: 'hub-pl', goal: { status: 'set', text: 'G' }, steps: [{ id: 's1', title: 'Check one model', status: 'next' }] }], newIdeas: [] },
+        { partners: [{ id: 'palantir', name: 'Palantir Foundry', status: 'unverified' }, { id: 'tek', name: 'Tektome', status: 'candidate', why: 'Drawing AI', homepage: 'https://example.org' }], events: [], people: [] });
+      SignalsHubTool.render(); SignalsHubTool.showPlace('outreach');
+    });
+    const click = async (locator) => {
+      await locator.scrollIntoViewIfNeeded();
+      const box = await locator.boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down(); await page.waitForTimeout(80); await page.mouse.up();
+    };
+    check('P241: a partner already in Stakeholders shows the link', await page.locator('[data-open-stk="stk-p"]').count() === 1);
+    await click(page.locator('[data-add-stk="partners:tek"]'));
+    const added = await page.evaluate(() => HubStorage.get('stakeholder-hub-v1').stakeholders.find((s) => s.name === 'Tektome'));
+    check('P241: Add to Stakeholders keeps name, company and reason only', added && added.org === 'Tektome' && added.notes === 'Drawing AI' && !('email' in added) && !('phone' in added), JSON.stringify(added));
+    check('P241: the added partner shows In Stakeholders', await page.locator('[data-open-stk]').count() === 2);
+    await page.evaluate(() => SignalsHubTool.showPlace('plans'));
+    await click(page.locator('[data-step-task="pl/s1"]'));
+    const tasks = await page.evaluate(() => HubStorage.get('project-hub-v1').projects[0].tasks);
+    check('P241: Add as task puts the step in its Thinking Hub project', tasks.length === 1 && tasks[0].title === 'Check one model' && tasks[0].source.key === 'signals-step:pl/s1', JSON.stringify(tasks));
+    await page.evaluate(() => { const d = HubStorage.get('project-hub-v1'); d.projects[0].tasks[0].status = 'done'; d.projects[0].tasks[0].done = true; HubStorage.set('project-hub-v1', d); SignalsHubTool.render(); });
+    check('P241: the step follows the task status', (await page.locator('#plan-pl .task-ref').textContent()).includes('Completed') && await page.locator('#plan-pl .k-step.done').count() === 1);
+    check('P241: no page errors', !errors.length, errors.join('; '));
+    await page.close();
+  }
+
   await browser.close();
   server.close();
   console.log(failures === 0 ? '\nALL FLOW CHECKS PASSED' : `\n${failures} FLOW CHECK(S) FAILED`);
