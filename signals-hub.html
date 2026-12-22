@@ -1695,6 +1695,34 @@
         due: /^\d{4}-\d{2}-\d{2}$/.test(st.by || '') ? st.by : '',
         source: { tool: 'signals-hub', key: stepTaskKey(owner, st), label: planName(plan) } }, () => { taskIndex = null; renderPlans(); return true; });
     }
+    // ── A taken idea becomes an Incubating project (P243). Projects then owns it.
+    const ideaKey = (x) => 'signals-idea:' + x.id;
+    function ideaProject(x) {
+      return (HubStorage.get('project-hub-v1')?.projects || []).find((p) => p.source?.key === ideaKey(x)) || null;
+    }
+    function makeIdeaProject(id) {
+      const x = (data.plans?.newIdeas || []).find((i) => i.id === id);
+      if (!x) return;
+      const raw = HubStorage.get('project-hub-v1');
+      if (!raw && localStorage.getItem('project-hub-v1') !== null) return showToast('Could not read Projects. Nothing was changed.', 'error');
+      const store = HubTasks.projectData(raw || {});
+      if (store.projects.some((p) => p.source?.key === ideaKey(x))) { renderPlans(); return showToast('Already in Projects.'); }
+      const desc = [x.pitch, x.hypothesis ? 'We think: ' + x.hypothesis : '', x.goal ? 'Goal: ' + x.goal : '', x.stopIf ? 'Stop if: ' + x.stopIf : '', x.why ? 'Why: ' + x.why : '']
+        .filter(Boolean).join('\n\n');
+      const project = HubUtils.stampCreate(HubTasks.newProject({ name: x.title, description: desc, status: 'planning' }));
+      project.source = { tool: 'signals-hub', key: ideaKey(x), label: 'Signals new idea' };
+      const test = (x.steps || [])[0];
+      if (test) {
+        project.tasks.push(HubTasks.normalize(HubUtils.stampCreate({ id: 'task-' + crypto.randomUUID(), title: test.title, priority: 'medium',
+          due: '', desc: test.why || '', source: { tool: 'signals-hub', key: 'signals-idea-step:' + x.id + '/' + test.id, label: 'First test' },
+          milestoneId: '', blockedReason: '', completedAt: '', archivedAt: '' })));
+      }
+      store.projects.push(project);
+      if (!HubStorage.set('project-hub-v1', store)) return showToast('Could not save to Projects.', 'error');
+      if ((picked('ideas', x.id) || x.status) !== 'accepted') choose('ideas', x.id, 'accepted', x.status);
+      showToast('Added to Projects as Incubating.');
+      renderPlans();
+    }
     function stepRow(owner, st) {
       const key = owner + '/' + st.id;
       const ref = stepTask(owner, st);
@@ -1715,7 +1743,8 @@
       }
       const plans = data.plans.plans || [];
       taskIndex = null;
-      const ideas = (data.plans.newIdeas || []).filter((x) => (picked('ideas', x.id) || x.status) === 'proposed' || picked('ideas', x.id));
+      // Proposed ideas, ideas you picked, and taken ideas that are not a project yet.
+      const ideas = (data.plans.newIdeas || []).filter((x) => { const v = picked('ideas', x.id) || x.status; return v === 'proposed' || picked('ideas', x.id) || (v === 'accepted' && !ideaProject(x)); });
       const cells = plans.map((p) => {
         const done = (p.steps || []).filter((st) => stepStatus(p.projectId, st) === 'done').length;
         const next = (p.steps || []).find((st) => ['doing', 'next', 'stuck'].includes(stepStatus(p.projectId, st)));
@@ -1731,8 +1760,13 @@
       }).join('');
       const ideaBlock = ideas.length ? `<section class="k-proj" id="plan-ideas"><div class="mono">New ideas · optional</div><h2>To consider</h2>${ideas.map((x) => {
         const v = picked('ideas', x.id) || x.status;
-        return `<div class="k-row"><div><span class="k-meta">${esc({ project: 'New project', goal: 'New goal', initiative: 'Initiative' }[x.kind] || x.kind || '')}</span><h3>${esc(x.title)}</h3><p>${esc(x.pitch || '')}</p>${x.why ? `<p class="k-why">${esc(x.why)}</p>` : ''}${x.goal ? `<p><b>Goal:</b> ${esc(x.goal)}</p>` : ''}</div>
-          <div>${selectHtml(IDEA_ST, v, `data-idea="${esc(x.id)}" data-orig="${esc(x.status)}"`, 'Choice for ' + x.title)}</div></div>`;
+        const project = ideaProject(x);
+        const test = (x.steps || [])[0];
+        const make = project ? `<button type="button" class="btn btn-ghost btn-s" data-open-proj="${esc(project.id)}" title="Open in Projects">In Projects ↗</button>`
+          : v === 'accepted' ? `<button type="button" class="btn btn-primary btn-s" data-make-proj="${esc(x.id)}">Make it a project</button>` : '';
+        return `<div class="k-row"><div><span class="k-meta">${esc({ project: 'New project', goal: 'New goal', initiative: 'Initiative' }[x.kind] || x.kind || '')}</span><h3>${esc(x.title)}</h3><p>${esc(x.pitch || '')}</p>${x.why ? `<p class="k-why">${esc(x.why)}</p>` : ''}
+          ${x.hypothesis ? `<p><b>We think:</b> ${esc(x.hypothesis)}</p>` : ''}${x.goal ? `<p><b>Goal:</b> ${esc(x.goal)}</p>` : ''}${test ? `<p><b>First test:</b> ${esc(test.title)}</p>` : ''}${x.stopIf ? `<p><b>Stop if:</b> ${esc(x.stopIf)}</p>` : ''}</div>
+          <div class="k-side">${selectHtml(IDEA_ST, v, `data-idea="${esc(x.id)}" data-orig="${esc(x.status)}"`, 'Choice for ' + x.title)}${make}</div></div>`;
       }).join('')}</section>` : '';
       view.innerHTML = `<div class="k-intro"><div class="mono">Projects · read ${esc(String(data.plans.readAt || '').slice(0, 10))}</div><h1>Goal → steps → who helps.</h1>
         <p>Claude keeps these current each morning from Thinking Hub and the vault. Change a status and it is yours: the next run applies it.</p></div>
@@ -1740,7 +1774,9 @@
       view.querySelectorAll('[data-jump]').forEach((b) => { b.onclick = () => { const t = document.getElementById(b.dataset.jump); if (t) t.scrollIntoView({ block: 'start' }); }; });
       view.querySelectorAll('[data-step]').forEach((el) => { el.onchange = () => { choose('steps', el.dataset.step, el.value, el.dataset.orig); renderPlans(); }; });
       view.querySelectorAll('[data-step-task]').forEach((b) => { b.onclick = () => { const [o, ...r] = b.dataset.stepTask.split('/'); addStepTask(o, r.join('/')); }; });
-      view.querySelectorAll('[data-idea]').forEach((el) => { el.onchange = () => { choose('ideas', el.dataset.idea, el.value, el.dataset.orig); }; });
+      view.querySelectorAll('[data-idea]').forEach((el) => { el.onchange = () => { choose('ideas', el.dataset.idea, el.value, el.dataset.orig); renderPlans(); }; });
+      view.querySelectorAll('[data-make-proj]').forEach((b) => { b.onclick = () => makeIdeaProject(b.dataset.makeProj); });
+      view.querySelectorAll('[data-open-proj]').forEach((b) => { b.onclick = () => HubLinks.navigateTo('project-hub', b.dataset.openProj); });
     }
     // ── Events ↔ Schedule (P240). Schedule owns dates Onur commits to; the radar owns leads.
     const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];

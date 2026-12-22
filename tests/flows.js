@@ -2670,6 +2670,37 @@ function startServer() {
     await page.close();
   }
 
+  // P243. A taken idea becomes an Incubating project with its first test as a task.
+  {
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`${BASE}/signals-hub.html`, { waitUntil: 'load' });
+    await page.waitForTimeout(600);
+    await page.evaluate(() => {
+      HubStorage.set('project-hub-v1', { projects: [] });
+      SignalsHubTool.useKnowledge({ profiles: [], plans: [], newIdeas: [{ id: 'idea-x', kind: 'initiative', title: 'Open SBS checks', status: 'proposed', pitch: 'Publish the checks.',
+        hypothesis: 'Outside teams will run them.', goal: 'One outside team runs them.', stopIf: 'Nobody runs them by June.', steps: [{ id: 's1', title: 'Ask one team', status: 'next' }] }] }, null);
+      SignalsHubTool.render(); SignalsHubTool.showPlace('plans');
+    });
+    const click = async (locator) => {
+      await locator.scrollIntoViewIfNeeded();
+      const box = await locator.boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down(); await page.waitForTimeout(80); await page.mouse.up();
+    };
+    check('P243: a proposed idea shows its hypothesis, first test and stop condition', (await page.locator('#plan-ideas').innerText()).includes('First test: Ask one team'));
+    check('P243: no project button before the idea is taken', await page.locator('[data-make-proj]').count() === 0);
+    await page.selectOption('[data-idea="idea-x"]', 'accepted');
+    await click(page.locator('[data-make-proj="idea-x"]'));
+    const p = await page.evaluate(() => HubStorage.get('project-hub-v1').projects[0]);
+    check('P243: Make it a project creates one Incubating project', p && p.status === 'planning' && p.name === 'Open SBS checks' && p.source.key === 'signals-idea:idea-x' && /Stop if: Nobody/.test(p.desc), JSON.stringify(p));
+    check('P243: the first test becomes its task', p && p.tasks.length === 1 && p.tasks[0].title === 'Ask one team');
+    check('P243: the idea then links to Projects', await page.locator('[data-open-proj]').count() === 1 && await page.locator('[data-make-proj]').count() === 0);
+    check('P243: no page errors', !errors.length, errors.join('; '));
+    await page.close();
+  }
+
   await browser.close();
   server.close();
   console.log(failures === 0 ? '\nALL FLOW CHECKS PASSED' : `\n${failures} FLOW CHECK(S) FAILED`);

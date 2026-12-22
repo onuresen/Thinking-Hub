@@ -4,6 +4,16 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### Priority 243 — A taken idea becomes an Incubating project
+New ideas in Signals → Projects now show what we think (hypothesis), the first test (the idea's first step) and when to stop. Once an idea is taken, **Make it a project** creates a Thinking Hub project with status Incubating: the pitch, hypothesis, goal, stop condition and reason in its description, and the first test as its one task. The project carries `source: { tool: 'signals-hub', key: 'signals-idea:<id>' }`, and the idea then shows **In Projects ↗**. Taken ideas without a project stay visible until they get one. The morning run reads such projects from the backup and records the idea as taken with its `hubProjectId`.
+
+Key decisions
+- **Decision:** Incubating, not Active. **Why:** Incubating keeps an idea without asking for attention; Onur decides when it becomes active work. **Confidence:** high
+- **Decision:** only the first test becomes a task. **Why:** the next steps depend on what the test shows; seeding all steps would fill Projects with guesses. **Alternative:** copy every idea step as a task. **Confidence:** med
+- **Decision:** a button after "Take it", not automatic on the pick. **Why:** "Take it" can mean "fold into an existing plan"; creating a project is its own choice. **Confidence:** med
+
+Files: `signals-hub.html`, `sw.js`, `tests/flows.js`. Engine: personal-lab `signals_plans.py` (idea fields required), `signals_cloud.py`, `signals_page.py`.
+
 ### Priority 242 — Weekly readings: banner waits 8 days
 The morning run now writes a full reading on Mondays only, with a one-line push each morning (personal-lab `be039c1`). The Signals banner warned after 3 days, which would fire every Thursday. It now warns after 8 days and says a reading comes each Monday.
 
