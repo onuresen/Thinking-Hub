@@ -2187,3 +2187,13 @@
       .weather-cards { display: grid; }
     }
     @media (prefers-reduced-motion: reduce) { .star-light { transition: none; } }
+
+/* Next step from the Signals plan (P246) */
+.plan-step { margin-bottom: 12px; padding: 2px 14px; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: var(--r-sm); background: var(--surface2); }
+.plan-step-row { padding: 10px 0; }
+.plan-step-row + .plan-step-row { border-top: 1px solid var(--border); }
+.plan-step-meta { font-size: 11.5px; color: var(--text3); }
+.plan-step-title { margin-top: 3px; font-size: 14px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.plan-step-why { margin-top: 2px; font-size: 12.5px; color: var(--text2); overflow-wrap: anywhere; }
+.plan-step-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.plan-step-acts .btn { font-size: 12px; padding: 5px 10px; }

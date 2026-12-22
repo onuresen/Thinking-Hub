@@ -2911,6 +2911,44 @@
       if (state.selectedProject) renderPanel(state.selectedProject);
     }
 
+    // The project's next step from its Signals plan, with any ready draft (P246).
+    // Signals owns the plan; a step added here becomes a task the step then follows.
+    const STEP_LABEL = { doing: 'Doing', stuck: 'Stuck', waiting: 'Waiting' };
+    function planStepEl(proj) {
+      if (!HubTasks.available(proj)) return null;
+      const signals = HubStorage.get('signals-hub-v1') || {};
+      const names = signals.plans?.names, picks = signals.choices?.steps, api = HubTasks.plans;
+      const plan = (signals.plans?.plans || []).find(p => api.fits(p, proj, names));
+      if (!plan) return null;
+      const byId = HubTasks.index(state.projects);
+      const status = st => api.stepStatus(plan.projectId, st, byId, picks);
+      const next = api.nextStep(plan, byId, picks);
+      const steps = (plan.steps || []).filter(st => st === next || (st.prepared?.text && status(st) !== 'done'));
+      if (!steps.length) return null;
+      if (next) steps.sort((a, b) => Number(b === next) - Number(a === next));
+      const esc = HubUtils.esc;
+      const box = document.createElement('section');
+      box.className = 'plan-step';
+      box.setAttribute('aria-label', 'Next step from Signals');
+      box.innerHTML = steps.map((st, i) => {
+        const ref = api.stepTask(plan.projectId, st, byId);
+        return `<div class="plan-step-row"><div class="plan-step-meta">${[st === next ? 'Next step' : 'Later step', status(st) === 'next' ? '' : esc(STEP_LABEL[status(st)] || status(st))].filter(Boolean).join(' · ')}${st.by ? ' · by ' + esc(formatDate(st.by)) : ''}</div>
+          <div class="plan-step-title">${esc(st.title)}</div>${st === next && st.why ? `<div class="plan-step-why">${esc(st.why)}</div>` : ''}${api.draftHtml(st)}
+          <div class="plan-step-acts">${ref ? '<span class="task-ref">In your tasks</span>' : `<button type="button" class="btn btn-ghost" data-plan-add="${i}">Add as task</button>`}<button type="button" class="btn btn-ghost" data-plan-open="${i}">Open in Signals ↗</button></div></div>`;
+      }).join('');
+      box.querySelectorAll('[data-plan-open]').forEach(b => { b.onclick = () => parent.postMessage({ type: 'hub-navigate', tool: 'signals-hub', itemId: api.stepKey(plan.projectId, steps[b.dataset.planOpen]) }, location.origin || '*'); });
+      box.querySelectorAll('[data-plan-add]').forEach(b => { b.onclick = () => {
+        const st = steps[b.dataset.planAdd];
+        if (api.stepTask(plan.projectId, st, HubTasks.index(state.projects))) return renderPanel(proj.id);
+        proj.tasks.push(HubTasks.newTask({ title: st.title, desc: st.why || '', due: /^\d{4}-\d{2}-\d{2}$/.test(st.by || '') ? st.by : '',
+          source: { tool: 'signals-hub', key: api.stepKey(plan.projectId, st), label: api.label(plan, names) } }));
+        touchProject(proj.id);
+        if (saveState()) showToast('Task added');
+        renderContent(); renderPanel(proj.id);
+      }; });
+      return box;
+    }
+
     function renderPanel(projId) {
       const proj = getProject(projId); if (!proj) return;
       document.getElementById('panel-project-name').textContent = proj.name;
@@ -2945,6 +2983,8 @@
       body.innerHTML = '';
 
       if (state.currentTab === 'tasks') {
+        const planStep = planStepEl(proj);
+        if (planStep) body.appendChild(planStep);
         const addBtn = document.createElement('button');
         addBtn.className = 'btn btn-ghost';
         addBtn.style.cssText = 'width:100%;margin-bottom:12px;font-size:12px;justify-content:center';

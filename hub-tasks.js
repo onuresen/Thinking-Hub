@@ -95,6 +95,49 @@ window.HubTasks = (() => {
     if (button) HubLinks.navigateTo('project-hub', button.dataset.taskRef);
   });
 
+  // Signals project plans (P241, P246). A step that is a task follows the task;
+  // else the status picked in Signals counts, else the plan's own.
+  const STEP_FROM_TASK = { done: 'done', inprogress: 'doing', blocked: 'stuck', onhold: 'waiting', todo: 'next' };
+  const DRAFT_KIND = { agenda: 'Agenda', email: 'Email text', comparison: 'Comparison', checklist: 'Checklist', note: 'Note' };
+  const plainName = t => String(t || '').toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const stepKey = (owner, step) => 'signals-step:' + owner + '/' + step.id;
+  const stepTask = (owner, step, byId) => byId.get('source:' + stepKey(owner, step)) || null;
+  function stepStatus(owner, step, byId, picks) {
+    const ref = stepTask(owner, step, byId);
+    if (ref) return STEP_FROM_TASK[normalize(ref.task).status] || 'next';
+    const pick = picks?.[owner + '/' + step.id];
+    return (pick && typeof pick === 'object' ? pick.status : pick) || step.status;
+  }
+  const planLabel = (plan, names) => plan.label || names?.[plan.projectId] || plan.projectId;
+  const planFits = (plan, project, names) => plan.hubProjectId ? plan.hubProjectId === project.id
+    : [plan.label, names?.[plan.projectId]].map(plainName).filter(Boolean).includes(plainName(project.name));
+  const nextStep = (plan, byId, picks) => (plan.steps || []).find(st => ['doing', 'next', 'stuck'].includes(stepStatus(plan.projectId, st, byId, picks)));
+  function draftHtml(step) {
+    const d = step.prepared, esc = HubUtils.esc;
+    if (!d || !d.text) return '';
+    const links = (d.sources || []).filter(u => /^https:\/\//.test(u)).map(u => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u.replace(/^https:\/\/(www\.)?/, '').slice(0, 48))}</a>`).join(' · ');
+    return `<details class="k-draft"><summary>Draft ready · ${esc(DRAFT_KIND[d.kind] || 'Draft')}: ${esc(d.title || '')}</summary>
+      <div class="k-draft-text">${esc(d.text)}</div>${links ? `<div class="k-draft-src">Sources: ${links}</div>` : ''}
+      <button type="button" class="btn btn-ghost" data-copy-draft>Copy</button></details>`;
+  }
+  document.addEventListener('click', async event => {
+    const button = event.target.closest('[data-copy-draft]');
+    if (!button) return;
+    const text = button.closest('.k-draft').querySelector('.k-draft-text').textContent;
+    try { await navigator.clipboard.writeText(text); window.showToast?.('Draft copied.'); }
+    catch { window.showToast?.('Could not copy. Select the text instead.', 'error'); }
+  });
+  const plans = { stepKey, stepTask, stepStatus, nextStep, label: planLabel, fits: planFits, draftHtml };
+
+  function newTask(input) {
+    const task = normalize(HubUtils.stampCreate({
+      id: 'task-' + crypto.randomUUID(), title: input.title.trim(), priority: input.priority,
+      due: input.due || '', assigneeId: input.assigneeId || '', assigned: input.assignee, source: input.source,
+      desc: input.desc || '', milestoneId: '', blockedReason: '', completedAt: '', archivedAt: ''
+    }));
+    task.updatedAt = task.createdAt;
+    return task;
+  }
   // Re-read at submit time. A retry after the source write failed finds the
   // existing destination even if it was subsequently moved to another project.
   function create(input) {
@@ -108,13 +151,8 @@ window.HubTasks = (() => {
       }
     }
     if (!project || !input.title?.trim()) return null;
-    const task = normalize(HubUtils.stampCreate({
-      id: 'task-' + crypto.randomUUID(), title: input.title.trim(), priority: input.priority,
-      due: input.due || '', assigneeId: input.assigneeId || '', assigned: input.assignee, source: input.source,
-      desc: input.desc || '', milestoneId: '', blockedReason: '', completedAt: '', archivedAt: ''
-    }));
+    const task = newTask(input);
     (project.tasks ||= []).push(task);
-    task.updatedAt = task.createdAt;
     project.updatedAt = task.createdAt;
     return HubStorage.set(key, data) ? { task, project } : null;
   }
@@ -179,5 +217,5 @@ window.HubTasks = (() => {
     dialog.onclose = () => dialog.remove();
     dialog.showModal();
   }
-  return { projectData, newProject, transition, available, archived, done, live, normalize, index, link, create, send, linkedAction, receipt, pendingAction, openTasks };
+  return { projectData, newProject, newTask, plans, transition, available, archived, done, live, normalize, index, link, create, send, linkedAction, receipt, pendingAction, openTasks };
 })();

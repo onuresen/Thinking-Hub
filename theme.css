@@ -462,6 +462,13 @@ body {
 .task-destination form > div { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .task-ref { font: 12px var(--font-body); border: 0; color: var(--text2); background: var(--surface2); border-radius: var(--r-sm); padding: 4px 7px; }
 button.task-ref { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+/* A ready draft on a plan step, in Signals and Projects */
+.k-draft { margin-top: 8px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); padding: 6px 10px; }
+.k-draft summary { cursor: pointer; font-size: 12.5px; color: var(--accent); }
+.k-draft-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; color: var(--text); margin: 8px 0; line-height: 1.5; }
+.k-draft-src { font-size: 11.5px; color: var(--text3); overflow-wrap: anywhere; }
+.k-draft-src a { color: var(--accent); }
+.k-draft .btn { margin-top: 4px; font-size: 12px; padding: 6px 12px; }
 
 /* Buttons */
 .btn {

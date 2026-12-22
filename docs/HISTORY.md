@@ -4,6 +4,16 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### Priority 246 — Next step and draft on the project
+A project's panel (Tasks tab) opens with the next step of its Signals plan: title, why, date and status. Ready drafts of open steps open in place, with sources and **Copy**. **Add as task** makes the linked task. **Open in Signals** lands on the step. A project without a plan, or with no open step, shows nothing.
+
+Key decisions
+- **Decision:** on the project itself, not on Home. **Why:** Onur picked it (2026-12-22); the step belongs where the work is. **Alternative:** Home → Today; it adds to a page that already shows the current direction. **Confidence:** med
+- **Decision:** step status, next step and draft rendering moved from Signals into `HubTasks.plans`. **Why:** both pages must name the same next step. **Confidence:** high
+- **Decision:** Projects adds the task to its own open state and saves. **Why:** `HubTasks.create` writes storage directly, and the page's older copy could then overwrite it. **Confidence:** high
+
+Files: `project-hub.html`, `hub-tasks.js`, `signals-hub.html`, `theme.css`, `styles/project-hub.css`, `help-hub.html`, `sw.js`, `tests/flows.js`.
+
 ### Priority 245 — A Signals task opens its step
 A task made from a plan step or a new idea now shows **From Signals ↗** in Projects, like tasks from Meetings, Goals, Journal and Capture. It opens Signals → Projects at that step or idea. If the step has left the plan, Signals says so. Help and the AI upload guide describe the Projects and Radar tabs and the Signals links.
 

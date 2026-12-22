@@ -81,10 +81,6 @@
     .k-bar .seg { margin-top: 0; }
     .k-weak { display: inline-block; margin-top: 6px; font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--accent-dim); color: var(--text); border: 1px solid var(--accent-glow); }
     .k-weak-dot { color: var(--accent); }
-    .k-draft { margin-top: 8px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); padding: 6px 10px; }
-    .k-draft summary { cursor: pointer; font-size: 12.5px; color: var(--accent); }
-    .k-draft-text { white-space: pre-wrap; font-size: 13px; color: var(--text); margin: 8px 0; line-height: 1.5; }
-    .k-draft .btn { margin-top: 4px; }
     .k-side { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
     .cal-note { margin: 4px 0 8px; }
     .cal { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; margin-top: 8px; }
@@ -1678,19 +1674,14 @@
       return hit ? hit.name : h.ref;
     }
     // ── Plan steps ↔ Projects tasks (P241). Once a step is a task, Projects owns its status.
-    const TASK_TO_STEP = { done: 'done', inprogress: 'doing', blocked: 'stuck', onhold: 'waiting', todo: 'next' };
     let taskIndex = null;
-    const stepTaskKey = (owner, st) => 'signals-step:' + owner + '/' + st.id;
-    function stepTask(owner, st) { return (taskIndex ||= HubTasks.index()).get('source:' + stepTaskKey(owner, st)) || null; }
+    const stepTask = (owner, st) => HubTasks.plans.stepTask(owner, st, taskIndex ||= HubTasks.index());
     function hubProjectFor(plan) {
       const list = HubTasks.projectData(HubStorage.get('project-hub-v1') || {}).projects.filter(HubTasks.available);
-      if (plan.hubProjectId) return list.find((p) => p.id === plan.hubProjectId) || null;
-      const names = [plan.label, (data.plans.names || {})[plan.projectId]].map(norm).filter(Boolean);
-      return list.find((p) => names.includes(norm(p.name))) || null;
+      return list.find((p) => HubTasks.plans.fits(plan, p, data.plans.names)) || null;
     }
     function stepStatus(owner, st) {
-      const ref = stepTask(owner, st);
-      return ref ? TASK_TO_STEP[HubTasks.normalize(ref.task).status] || 'next' : picked('steps', owner + '/' + st.id) || st.status;
+      return HubTasks.plans.stepStatus(owner, st, taskIndex ||= HubTasks.index(), data.choices.steps);
     }
     function addStepTask(owner, sid) {
       const plan = (data.plans?.plans || []).find((p) => p.projectId === owner);
@@ -1699,7 +1690,7 @@
       const project = hubProjectFor(plan);
       HubTasks.send({ projectId: project ? project.id : '', title: st.title, desc: st.why || '',
         due: /^\d{4}-\d{2}-\d{2}$/.test(st.by || '') ? st.by : '',
-        source: { tool: 'signals-hub', key: stepTaskKey(owner, st), label: planName(plan) } }, () => { taskIndex = null; renderPlans(); return true; });
+        source: { tool: 'signals-hub', key: HubTasks.plans.stepKey(owner, st), label: planName(plan) } }, () => { taskIndex = null; renderPlans(); return true; });
     }
     // ── Work for an open bet, and drafts the morning run prepared (P244).
     function weakBadge(item) {
@@ -1707,15 +1698,6 @@
       const bet = mark && (data.plans?.bets || []).find((b) => b.id === mark.bet);
       if (!bet) return '';
       return `<span class="k-weak" title="${esc(bet.label + ': ' + bet.weakPoint + '. ' + (mark.why || ''))}">Moves the ${esc(bet.label)} weak point</span>`;
-    }
-    const DRAFT_KIND = { agenda: 'Agenda', email: 'Email text', comparison: 'Comparison', checklist: 'Checklist', note: 'Note' };
-    function draftHtml(st) {
-      const d = st.prepared;
-      if (!d || !d.text) return '';
-      const links = (d.sources || []).filter((u) => /^https:\/\//.test(u)).map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u.replace(/^https:\/\/(www\.)?/, '').slice(0, 48))}</a>`).join(' · ');
-      return `<details class="k-draft"><summary>Draft ready · ${esc(DRAFT_KIND[d.kind] || 'Draft')}: ${esc(d.title || '')}</summary>
-        <div class="k-draft-text">${esc(d.text)}</div>${links ? `<div class="k-meta">Sources: ${links}</div>` : ''}
-        <button type="button" class="btn btn-ghost btn-s" data-copy-draft>Copy</button></details>`;
     }
     // ── A taken idea becomes an Incubating project (P243). Projects then owns it.
     const ideaKey = (x) => 'signals-idea:' + x.id;
@@ -1753,10 +1735,10 @@
       const help = (st.helpers || []).map((h) => `<span class="chip-p" title="${esc(h.why || '')}">${esc({ partner: 'Partner', community: 'Community', event: 'Event', person: 'Person' }[h.kind] || h.kind)} · ${esc(helperName(h))}</span>`).join('');
       return `<div class="k-step ${value === 'done' ? 'done' : ''}" data-step-row="${esc(key)}"><div><div class="k-title">${esc(st.title)}</div>
         ${st.why ? `<div class="k-why">${esc(st.why)}</div>` : ''}${st.note ? `<div class="k-why">${esc(st.note)}</div>` : ''}${st.by && value !== 'done' ? `<div class="k-meta">by ${esc(st.by)}</div>` : ''}${tasks}
-        ${help ? `<div class="k-help">${help}</div>` : ''}${weakBadge(st)}${value !== 'done' ? draftHtml(st) : ''}</div>
+        ${help ? `<div class="k-help">${help}</div>` : ''}${weakBadge(st)}${value !== 'done' ? HubTasks.plans.draftHtml(st) : ''}</div>
         <div class="k-side">${ref ? HubTasks.link({ taskId: ref.id }, taskIndex) : `${selectHtml(STEP_ST, value, `data-step="${esc(key)}" data-orig="${esc(st.status)}"`, 'Status of ' + st.title)}${value !== 'done' ? `<button type="button" class="btn btn-ghost btn-s" data-step-task="${esc(key)}">Add as task</button>` : ''}`}</div></div>`;
     }
-    function planName(p) { return p.label || (data.plans.names || {})[p.projectId] || p.projectId; }
+    function planName(p) { return HubTasks.plans.label(p, data.plans.names); }
     function renderPlans() {
       const view = document.getElementById('place-plans');
       if (!data.plans) {
@@ -1769,7 +1751,7 @@
       const ideas = (data.plans.newIdeas || []).filter((x) => { const v = picked('ideas', x.id) || x.status; return v === 'proposed' || picked('ideas', x.id) || (v === 'accepted' && !ideaProject(x)); });
       const cells = plans.map((p) => {
         const done = (p.steps || []).filter((st) => stepStatus(p.projectId, st) === 'done').length;
-        const next = (p.steps || []).find((st) => ['doing', 'next', 'stuck'].includes(stepStatus(p.projectId, st)));
+        const next = HubTasks.plans.nextStep(p, taskIndex ||= HubTasks.index(), data.choices.steps);
         const weak = (p.steps || []).some((st) => st.weakPoint && stepStatus(p.projectId, st) !== 'done');
         const ready = (p.steps || []).filter((st) => st.prepared && stepStatus(p.projectId, st) !== 'done').length;
         return `<button type="button" class="k-cell" data-jump="plan-${esc(p.projectId)}"><span class="mono">${esc(planName(p))}${weak ? ' · <span class="k-weak-dot" title="Has a step that moves a bet\'s weak point">●</span>' : ''}${ready ? ` · ${ready} draft${ready === 1 ? '' : 's'}` : ''}</span><b>${esc(next ? next.title : 'No open step')}</b><small>${done} of ${(p.steps || []).length} steps done</small></button>`;
@@ -1799,10 +1781,6 @@
       view.querySelectorAll('[data-step]').forEach((el) => { el.onchange = () => { choose('steps', el.dataset.step, el.value, el.dataset.orig); renderPlans(); }; });
       view.querySelectorAll('[data-step-task]').forEach((b) => { b.onclick = () => { const [o, ...r] = b.dataset.stepTask.split('/'); addStepTask(o, r.join('/')); }; });
       view.querySelectorAll('[data-idea]').forEach((el) => { el.onchange = () => { choose('ideas', el.dataset.idea, el.value, el.dataset.orig); renderPlans(); }; });
-      view.querySelectorAll('[data-copy-draft]').forEach((b) => { b.onclick = async () => {
-        const text = b.closest('.k-draft').querySelector('.k-draft-text').textContent;
-        try { await navigator.clipboard.writeText(text); showToast('Draft copied.'); } catch { showToast('Could not copy. Select the text instead.', 'error'); }
-      }; });
       view.querySelectorAll('[data-make-proj]').forEach((b) => { b.onclick = () => makeIdeaProject(b.dataset.makeProj); });
       view.querySelectorAll('[data-open-proj]').forEach((b) => { b.onclick = () => HubLinks.navigateTo('project-hub', b.dataset.openProj); });
     }

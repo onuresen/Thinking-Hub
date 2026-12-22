@@ -2772,6 +2772,58 @@ function startServer() {
     await page.close();
   }
 
+  // P246. The project panel shows the plan's next step and ready drafts.
+  {
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto(`${BASE}/index.html`, { waitUntil: 'load' });
+    await page.waitForTimeout(600);
+    await page.evaluate(() => {
+      const step = (id, title, status, more) => ({ id, title, status, ...more });
+      HubStorage.set('project-hub-v1', { members: [], projects: [
+        { id: 'hub-ic', name: 'IC', status: 'active', tasks: [{ id: 'own', title: 'Own task', status: 'todo', done: false }] },
+        { id: 'plain', name: 'No plan', status: 'active', tasks: [] }] });
+      HubStorage.set('signals-hub-v1', { readings: [], choices: { radar: {}, ideas: {}, steps: { 'ic/s1': { status: 'done', at: '2026-12-22T00:00:00Z' } } },
+        plans: { names: { ic: 'Industrialized' }, bets: [], newIdeas: [], plans: [{ projectId: 'ic', hubProjectId: 'hub-ic', steps: [
+          step('s1', 'Picked done in Signals', 'next'), step('s2', 'Ask <b>one</b> lab', 'next', { why: 'They have data.', by: '2099-01-15' }),
+          step('s3', 'Compare data sets', 'waiting', { prepared: { kind: 'comparison', title: 'Three data sets', text: 'A, B and C.', sources: ['https://example.org/a', 'javascript:alert(1)'] } }),
+          step('s4', 'Finished', 'done', { prepared: { kind: 'note', title: 'Old', text: 'Old draft' } })] }] } });
+      openApp('project-hub');
+    });
+    const frame = page.frameLocator('#app-frame');
+    const click = async (locator) => {
+      await locator.scrollIntoViewIfNeeded();
+      const box = await locator.boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down(); await page.waitForTimeout(80); await page.mouse.up();
+    };
+    const openProj = (id) => page.evaluate((x) => document.getElementById('app-frame').contentWindow.openProject(x), id);
+    await frame.locator('.project-grid').waitFor();
+    await openProj('plain');
+    check('P246: a project without a plan shows no step', await frame.locator('.plan-step').count() === 0);
+    await openProj('hub-ic');
+    const rows = await frame.locator('.plan-step-row').allInnerTexts();
+    check('P246: the next step skips one picked done, and only open drafts follow', rows.length === 2 && rows[0].includes('Ask <b>one</b> lab') && rows[0].includes('They have data.') && rows[1].includes('Compare data sets'), JSON.stringify(rows));
+    await click(frame.locator('.k-draft summary'));
+    check('P246: the draft opens with safe sources only', await frame.locator('.k-draft-text').isVisible() && await frame.locator('.k-draft-src a').count() === 1);
+    await click(frame.locator('[data-copy-draft]'));
+    await page.waitForTimeout(150);
+    check('P246: Copy works in Projects', (await page.evaluate(() => navigator.clipboard.readText()).catch(() => '')) === 'A, B and C.');
+    await click(frame.locator('[data-plan-add="0"]'));
+    await page.waitForTimeout(200);
+    const saved = await page.evaluate(() => HubStorage.get('project-hub-v1').projects[0].tasks);
+    check('P246: Add as task saves one linked task and keeps the others', saved.length === 2 && saved[0].id === 'own' && saved[1].source.key === 'signals-step:ic/s2' && saved[1].due === '2099-01-15' && !!saved[1].createdAt, JSON.stringify(saved));
+    check('P246: the step then says it is in your tasks', (await frame.locator('.plan-step-row').first().innerText()).includes('In your tasks'));
+    await click(frame.locator('[data-plan-open="0"]'));
+    await frame.locator('#place-plans:not(.hidden)').waitFor();
+    await page.waitForTimeout(300);
+    check('P246: Open in Signals lands on the step', await page.evaluate(() => document.getElementById('app-frame').contentDocument.activeElement.dataset.stepRow) === 'ic/s2');
+    check('P246: no page errors', !errors.length, errors.join('; '));
+    await page.close();
+  }
+
   await browser.close();
   server.close();
   console.log(failures === 0 ? '\nALL FLOW CHECKS PASSED' : `\n${failures} FLOW CHECK(S) FAILED`);
