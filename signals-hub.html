@@ -1751,7 +1751,7 @@
       const value = stepStatus(owner, st);
       const tasks = (st.tasks || []).filter((t) => t && t.title && !t.done).map((t) => `<div class="k-why">○ ${esc(t.title)}</div>`).join('');
       const help = (st.helpers || []).map((h) => `<span class="chip-p" title="${esc(h.why || '')}">${esc({ partner: 'Partner', community: 'Community', event: 'Event', person: 'Person' }[h.kind] || h.kind)} · ${esc(helperName(h))}</span>`).join('');
-      return `<div class="k-step ${value === 'done' ? 'done' : ''}"><div><div class="k-title">${esc(st.title)}</div>
+      return `<div class="k-step ${value === 'done' ? 'done' : ''}" data-step-row="${esc(key)}"><div><div class="k-title">${esc(st.title)}</div>
         ${st.why ? `<div class="k-why">${esc(st.why)}</div>` : ''}${st.note ? `<div class="k-why">${esc(st.note)}</div>` : ''}${st.by && value !== 'done' ? `<div class="k-meta">by ${esc(st.by)}</div>` : ''}${tasks}
         ${help ? `<div class="k-help">${help}</div>` : ''}${weakBadge(st)}${value !== 'done' ? draftHtml(st) : ''}</div>
         <div class="k-side">${ref ? HubTasks.link({ taskId: ref.id }, taskIndex) : `${selectHtml(STEP_ST, value, `data-step="${esc(key)}" data-orig="${esc(st.status)}"`, 'Status of ' + st.title)}${value !== 'done' ? `<button type="button" class="btn btn-ghost btn-s" data-step-task="${esc(key)}">Add as task</button>` : ''}`}</div></div>`;
@@ -1788,7 +1788,7 @@
         const test = (x.steps || [])[0];
         const make = project ? `<button type="button" class="btn btn-ghost btn-s" data-open-proj="${esc(project.id)}" title="Open in Projects">In Projects ↗</button>`
           : v === 'accepted' ? `<button type="button" class="btn btn-primary btn-s" data-make-proj="${esc(x.id)}">Make it a project</button>` : '';
-        return `<div class="k-row"><div><span class="k-meta">${esc({ project: 'New project', goal: 'New goal', initiative: 'Initiative' }[x.kind] || x.kind || '')}</span><h3>${esc(x.title)}</h3><p>${esc(x.pitch || '')}</p>${x.why ? `<p class="k-why">${esc(x.why)}</p>` : ''}
+        return `<div class="k-row" data-idea-row="${esc(x.id)}"><div><span class="k-meta">${esc({ project: 'New project', goal: 'New goal', initiative: 'Initiative' }[x.kind] || x.kind || '')}</span><h3>${esc(x.title)}</h3><p>${esc(x.pitch || '')}</p>${x.why ? `<p class="k-why">${esc(x.why)}</p>` : ''}
           ${weakBadge(x)}${x.hypothesis ? `<p><b>We think:</b> ${esc(x.hypothesis)}</p>` : ''}${x.goal ? `<p><b>Goal:</b> ${esc(x.goal)}</p>` : ''}${test ? `<p><b>First test:</b> ${esc(test.title)}</p>` : ''}${x.stopIf ? `<p><b>Stop if:</b> ${esc(x.stopIf)}</p>` : ''}</div>
           <div class="k-side">${selectHtml(IDEA_ST, v, `data-idea="${esc(x.id)}" data-orig="${esc(x.status)}"`, 'Choice for ' + x.title)}${make}</div></div>`;
       }).join('')}</section>` : '';
@@ -1985,6 +1985,20 @@
       showToast('Comment saved for the next reading.');
     };
 
+    // A task or project made here opens the plan step or idea it came from (P245).
+    function showSource(key) {
+      const [, kind, ref] = /^signals-(step|idea|idea-step):(.*)$/.exec(key);
+      const attr = kind === 'step' ? 'stepRow' : 'ideaRow';
+      const id = kind === 'idea-step' ? ref.split('/')[0] : ref;
+      renderPlans();
+      showPlace('plans');
+      const row = [...document.querySelectorAll('#place-plans [data-step-row], #place-plans [data-idea-row]')].find((el) => el.dataset[attr] === id);
+      if (!row) { showToast(kind === 'step' ? 'This step is no longer in the plan.' : 'This idea is no longer listed.'); return; }
+      row.tabIndex = -1;
+      row.focus({ preventScroll: true });
+      row.scrollIntoView({ block: 'center' });
+    }
+
     // A link made in the picker, or a jump here from another tool.
     window.__hl_onLinkChange = () => renderMine();
     window.addEventListener('message', (e) => {
@@ -2003,6 +2017,7 @@
         }
         return;
       }
+      if (/^signals-(step|idea|idea-step):/.test(e.data.itemId || '')) { showSource(e.data.itemId); return; }
       if (data.signals.some((x) => x.id === e.data.itemId)) {
         const sig = data.signals.find((x) => x.id === e.data.itemId);
         mineShow = ACTIVE.includes(sig.state) ? 'active' : 'all';

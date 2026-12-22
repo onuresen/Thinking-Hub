@@ -62,7 +62,7 @@ This synthetic excerpt shows how a section name in `data` maps to its browser ke
 | `capture_inbox` | `capture-hub-v1` | Inbox and recent log. A capture can carry a source key linking back to the original meeting. |
 | `people` | `people-hub-v1` | Personal members and contact details. Birthday dates are stored in Schedule. |
 | `vault_bridge` | `hub-vault-bridge-v1` | Vault import tracking including seen and changeSets. Preserve these to avoid repeat imports. |
-| `signals_hub` | `signals-hub-v1` | Local readings, news, comments, choices and followed signals. The external mailbox is separate. |
+| `signals_hub` | `signals-hub-v1` | Local readings, news, comments, followed signals, project plans and new ideas (`plans`), the radar (`radar`) and status picks (`choices`). A plan names its project in `hubProjectId`. The external mailbox is separate. |
 | `cabinet` | `cabinet-v1` | Kept postcards and earlier fragments or motifs. A postcard can contain a copy of private Journal text. |
 
 ## How to read connected records
@@ -70,6 +70,8 @@ This synthetic excerpt shows how a section name in `data` maps to its browser ke
 **Tasks and applications.** Follow `projects[].tasks[]` by id. Current statuses are `todo`, `inprogress`, `blocked`, `onhold` and `done`. An older task can use taskId or dueDate. A completed task can have done set or status done. Reopening clears done and completedAt. An application uses the same task with route, steps, reminders and history under application. Record returns and resubmissions in Projects → Applications. A stamped step alone does not establish approval.
 
 **Meeting dates.** For a one-off meeting read notes, actionItems and decisions directly. For a series use occurrenceDates for scheduling and log entries by date for the writing. A meeting action can link to Capture through captureId or to a task through taskId or source.key. Check for promotion before suggesting another task. An absent capture alone proves nothing about completion.
+
+**Signals links.** A plan step made into a task keeps `source.key` = `signals-step:<plan>/<step>`; the task owns its status. An idea made into a project keeps `signals-idea:<id>`. A radar event in Schedule has `sourceTool: "signals-hub"`; Schedule owns its dates. Do not add any of these again.
 
 **Decisions.** Types include `decision`, `open`, `note` and `risk`. Schedule records a chosen line as a decision. Weekly blockers and open or deferred meeting items become open questions. Preserve source links and older numeric confidence. Empty confidence is unrated. Calibration uses explicit low, medium or high with outcomes held, partly or didnt. The value tooearly defers scoring.
 

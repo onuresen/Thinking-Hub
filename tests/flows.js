@@ -2736,6 +2736,42 @@ function startServer() {
     await page.close();
   }
 
+  // P245. A task made from a Signals step opens that step, through the shell.
+  {
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`${BASE}/index.html`, { waitUntil: 'load' });
+    await page.waitForTimeout(600);
+    await page.evaluate(() => {
+      const task = (id, title, key) => ({ id, title, status: 'todo', done: false, priority: 'medium', source: { tool: 'signals-hub', key } });
+      HubStorage.set('project-hub-v1', { members: [], projects: [{ id: 'hub-pl', name: 'Portable Logic', status: 'active', tasks: [
+        task('t1', 'Check one model', 'signals-step:pl/s9'), task('t2', 'Ask one team', 'signals-idea-step:idea-x/s1'), task('t3', 'Old step', 'signals-step:pl/gone')] }] });
+      HubStorage.set('signals-hub-v1', { readings: [], plans: { names: { pl: 'Portable Logic' }, bets: [],
+        plans: [{ projectId: 'pl', hubProjectId: 'hub-pl', goal: { status: 'set', text: 'G' }, steps: Array.from({ length: 12 }, (_, i) => ({ id: 's' + i, title: 'Step ' + i, status: 'next' })) }],
+        newIdeas: [{ id: 'idea-x', title: 'Open checks', status: 'accepted', steps: [] }] }, choices: { radar: {}, steps: {}, ideas: { 'idea-x': { status: 'accepted', at: '2026-12-22T00:00:00Z' } } } });
+    });
+    const open = async (id) => {
+      await page.evaluate(() => openApp('project-hub'));
+      const frame = page.frameLocator('#app-frame');
+      await frame.getByText('All Tasks', { exact: false }).first().click();
+      const button = frame.locator(`[data-source-task="${id}"]`).first();
+      const label = await button.textContent();
+      await button.click();
+      await frame.locator('#place-plans:not(.hidden)').waitFor();
+      await page.waitForTimeout(300);
+      return { label, focus: await page.evaluate(() => { const d = document.getElementById('app-frame').contentDocument; return { ...d.activeElement.dataset, text: d.body.innerText.includes('no longer in the plan') }; }) };
+    };
+    const step = await open('t1');
+    check('P245: the task says From Signals and opens its step', step.label.includes('From Signals') && step.focus.stepRow === 'pl/s9', JSON.stringify(step));
+    const idea = await open('t2');
+    check('P245: a first test opens its idea', idea.focus.ideaRow === 'idea-x', JSON.stringify(idea));
+    const gone = await open('t3');
+    check('P245: a step that left the plan is said, not guessed', !gone.focus.stepRow && gone.focus.text, JSON.stringify(gone));
+    check('P245: no page errors', !errors.length, errors.join('; '));
+    await page.close();
+  }
+
   await browser.close();
   server.close();
   console.log(failures === 0 ? '\nALL FLOW CHECKS PASSED' : `\n${failures} FLOW CHECK(S) FAILED`);

@@ -2251,7 +2251,7 @@
       const button = event.target.closest('[data-source-task]');
       if (!button) return;
       const source = findTask(button.dataset.sourceTask)?.source;
-      if (source) parent.postMessage({ type: 'hub-navigate', tool: source.tool, itemId: source.id, occurrenceDate: source.date }, location.origin || '*');
+      if (source) parent.postMessage({ type: 'hub-navigate', tool: source.tool, itemId: source.tool === 'signals-hub' ? source.key : source.id, occurrenceDate: source.date }, location.origin || '*');
     });
 
     function renderAllTasks(container) {
@@ -2528,8 +2528,8 @@
           ${ageBadge}
           ${linkBadge}
           ${obsidianBadge}
-          ${task.source && ['meetings-hub','goals-hub','journal-hub','capture-hub'].includes(task.source.tool)
-            ? `<button class="task-ref" data-source-task="${HubUtils.esc(task.id)}">From ${({'meetings-hub':'Meetings','goals-hub':'Goals','journal-hub':'Journal','capture-hub':'Capture'})[task.source.tool]} ↗</button>` : ''}
+          ${task.source && ['meetings-hub','goals-hub','journal-hub','capture-hub','signals-hub'].includes(task.source.tool)
+            ? `<button class="task-ref" data-source-task="${HubUtils.esc(task.id)}">From ${({'meetings-hub':'Meetings','goals-hub':'Goals','journal-hub':'Journal','capture-hub':'Capture','signals-hub':'Signals'})[task.source.tool]} ↗</button>` : ''}
         </div>
         ${blockedNote}
       </div>

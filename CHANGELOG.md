@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A task made from a Signals plan step or idea shows **From Signals** in Projects and opens where it came from.
 - Fixed: typing in the Journal while it was still opening could replace all saved days with one empty-dated entry. The fields now unlock once the day has loaded.
 - Applications use the whole page: a Board by whose turn it is and a Timeline. Each application can have a deadline that also shows in Schedule.
 - The Applications Timeline shows one route per application, from start to close. Steps are evenly spaced with the days between them, so short and long applications read the same way. Finished applications show their total days.

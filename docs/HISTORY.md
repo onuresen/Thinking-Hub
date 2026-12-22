@@ -4,6 +4,14 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### Priority 245 — A Signals task opens its step
+A task made from a plan step or a new idea now shows **From Signals ↗** in Projects, like tasks from Meetings, Goals, Journal and Capture. It opens Signals → Projects at that step or idea. If the step has left the plan, Signals says so. Help and the AI upload guide describe the Projects and Radar tabs and the Signals links.
+
+Key decisions
+- **Decision:** reuse the task's source key as the jump target. **Why:** P241 and P243 already store it, so older tasks work too and nothing new is saved. **Confidence:** high
+
+Files: `project-hub.html`, `signals-hub.html`, `help-hub.html`, `ai-upload-guide.md`, `sw.js`, `tests/flows.js`. The Copilot slice and guide changed with it in esen-vault (`scripts/hub_changes.py`).
+
 ### Priority 244 — Weak-point badges and ready drafts
 Signals → Projects shows **Moves the IC research weak point** on steps, ideas and radar items the morning run marks (`weakPoint: { bet, why }`, with the bet's label and weak point from `bets` in `projects.json`). A plan card shows a dot when it has such a step and counts its ready drafts. A step with a draft (`prepared: { kind, title, text, sources }`) shows **Draft ready**: it opens in place, with its sources and a **Copy** button. Drafts are written by the morning run, at most three a morning, under 2000 characters, with no contact details (checked).
 
