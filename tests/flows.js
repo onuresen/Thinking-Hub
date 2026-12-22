@@ -2701,6 +2701,41 @@ function startServer() {
     await page.close();
   }
 
+  // P244. Weak-point badges and ready drafts.
+  {
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto(`${BASE}/signals-hub.html`, { waitUntil: 'load' });
+    await page.waitForTimeout(600);
+    await page.evaluate(() => {
+      HubStorage.set('project-hub-v1', { projects: [] });
+      SignalsHubTool.useKnowledge({ profiles: [{ id: 'ic', name: 'IC' }], bets: [{ id: 'B', label: 'IC research', weakPoint: 'Real data' }],
+        plans: [{ projectId: 'ic', goal: { status: 'set', text: 'G' }, steps: [
+          { id: 's1', title: 'Get real data', status: 'next', weakPoint: { bet: 'B', why: 'It is real data.' },
+            prepared: { kind: 'email', title: 'Ask for access', text: 'Could we use one project?\nThank you.', sources: ['https://example.org/a'] } },
+          { id: 's2', title: 'Other', status: 'next' }] }], newIdeas: [] }, null);
+      SignalsHubTool.render(); SignalsHubTool.showPlace('plans');
+    });
+    const click = async (locator) => {
+      await locator.scrollIntoViewIfNeeded();
+      const box = await locator.boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down(); await page.waitForTimeout(80); await page.mouse.up();
+    };
+    check('P244: one step shows the weak point badge', await page.locator('.k-weak').count() === 1 && (await page.locator('.k-weak').textContent()).includes('IC research'));
+    check('P244: the plan card counts the ready draft', (await page.locator('.k-cell').first().textContent()).includes('1 draft'));
+    await click(page.locator('.k-draft summary'));
+    check('P244: the draft opens in place', await page.locator('.k-draft-text').isVisible() && (await page.locator('.k-draft-text').textContent()).includes('Could we use one project?'));
+    await click(page.locator('[data-copy-draft]'));
+    await page.waitForTimeout(150);
+    const copied = await page.evaluate(() => navigator.clipboard.readText()).catch(() => '');
+    check('P244: Copy puts the draft on the clipboard', copied.includes('Thank you.'), copied);
+    check('P244: no page errors', !errors.length, errors.join('; '));
+    await page.close();
+  }
+
   await browser.close();
   server.close();
   console.log(failures === 0 ? '\nALL FLOW CHECKS PASSED' : `\n${failures} FLOW CHECK(S) FAILED`);

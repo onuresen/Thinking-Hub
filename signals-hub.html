@@ -79,6 +79,12 @@
     .k-meta { font-size: 11.5px; color: var(--text3); }
     .k-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0 4px; }
     .k-bar .seg { margin-top: 0; }
+    .k-weak { display: inline-block; margin-top: 6px; font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--accent-dim); color: var(--text); border: 1px solid var(--accent-glow); }
+    .k-weak-dot { color: var(--accent); }
+    .k-draft { margin-top: 8px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); padding: 6px 10px; }
+    .k-draft summary { cursor: pointer; font-size: 12.5px; color: var(--accent); }
+    .k-draft-text { white-space: pre-wrap; font-size: 13px; color: var(--text); margin: 8px 0; line-height: 1.5; }
+    .k-draft .btn { margin-top: 4px; }
     .k-side { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
     .cal-note { margin: 4px 0 8px; }
     .cal { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; margin-top: 8px; }
@@ -1621,7 +1627,7 @@
       if (projects && Array.isArray(projects.plans)) {
         const names = {};
         (projects.profiles || []).forEach((p) => { if (p && p.id) names[p.id] = p.name || p.id; });
-        data.plans = clean({ plans: projects.plans, newIdeas: projects.newIdeas || [], names, readAt: new Date().toISOString() });
+        data.plans = clean({ plans: projects.plans, newIdeas: projects.newIdeas || [], bets: projects.bets || [], names, readAt: new Date().toISOString() });
       }
       if (radar && Array.isArray(radar.partners)) {
         data.radar = clean({ partners: radar.partners, communities: radar.communities || [], events: radar.events || [], people: radar.people || [], projectNames: radar.projectNames || {}, updated: radar.updated || '', readAt: new Date().toISOString() });
@@ -1695,6 +1701,22 @@
         due: /^\d{4}-\d{2}-\d{2}$/.test(st.by || '') ? st.by : '',
         source: { tool: 'signals-hub', key: stepTaskKey(owner, st), label: planName(plan) } }, () => { taskIndex = null; renderPlans(); return true; });
     }
+    // ── Work for an open bet, and drafts the morning run prepared (P244).
+    function weakBadge(item) {
+      const mark = item && item.weakPoint;
+      const bet = mark && (data.plans?.bets || []).find((b) => b.id === mark.bet);
+      if (!bet) return '';
+      return `<span class="k-weak" title="${esc(bet.label + ': ' + bet.weakPoint + '. ' + (mark.why || ''))}">Moves the ${esc(bet.label)} weak point</span>`;
+    }
+    const DRAFT_KIND = { agenda: 'Agenda', email: 'Email text', comparison: 'Comparison', checklist: 'Checklist', note: 'Note' };
+    function draftHtml(st) {
+      const d = st.prepared;
+      if (!d || !d.text) return '';
+      const links = (d.sources || []).filter((u) => /^https:\/\//.test(u)).map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(u.replace(/^https:\/\/(www\.)?/, '').slice(0, 48))}</a>`).join(' · ');
+      return `<details class="k-draft"><summary>Draft ready · ${esc(DRAFT_KIND[d.kind] || 'Draft')}: ${esc(d.title || '')}</summary>
+        <div class="k-draft-text">${esc(d.text)}</div>${links ? `<div class="k-meta">Sources: ${links}</div>` : ''}
+        <button type="button" class="btn btn-ghost btn-s" data-copy-draft>Copy</button></details>`;
+    }
     // ── A taken idea becomes an Incubating project (P243). Projects then owns it.
     const ideaKey = (x) => 'signals-idea:' + x.id;
     function ideaProject(x) {
@@ -1731,7 +1753,7 @@
       const help = (st.helpers || []).map((h) => `<span class="chip-p" title="${esc(h.why || '')}">${esc({ partner: 'Partner', community: 'Community', event: 'Event', person: 'Person' }[h.kind] || h.kind)} · ${esc(helperName(h))}</span>`).join('');
       return `<div class="k-step ${value === 'done' ? 'done' : ''}"><div><div class="k-title">${esc(st.title)}</div>
         ${st.why ? `<div class="k-why">${esc(st.why)}</div>` : ''}${st.note ? `<div class="k-why">${esc(st.note)}</div>` : ''}${st.by && value !== 'done' ? `<div class="k-meta">by ${esc(st.by)}</div>` : ''}${tasks}
-        ${help ? `<div class="k-help">${help}</div>` : ''}</div>
+        ${help ? `<div class="k-help">${help}</div>` : ''}${weakBadge(st)}${value !== 'done' ? draftHtml(st) : ''}</div>
         <div class="k-side">${ref ? HubTasks.link({ taskId: ref.id }, taskIndex) : `${selectHtml(STEP_ST, value, `data-step="${esc(key)}" data-orig="${esc(st.status)}"`, 'Status of ' + st.title)}${value !== 'done' ? `<button type="button" class="btn btn-ghost btn-s" data-step-task="${esc(key)}">Add as task</button>` : ''}`}</div></div>`;
     }
     function planName(p) { return p.label || (data.plans.names || {})[p.projectId] || p.projectId; }
@@ -1748,7 +1770,9 @@
       const cells = plans.map((p) => {
         const done = (p.steps || []).filter((st) => stepStatus(p.projectId, st) === 'done').length;
         const next = (p.steps || []).find((st) => ['doing', 'next', 'stuck'].includes(stepStatus(p.projectId, st)));
-        return `<button type="button" class="k-cell" data-jump="plan-${esc(p.projectId)}"><span class="mono">${esc(planName(p))}</span><b>${esc(next ? next.title : 'No open step')}</b><small>${done} of ${(p.steps || []).length} steps done</small></button>`;
+        const weak = (p.steps || []).some((st) => st.weakPoint && stepStatus(p.projectId, st) !== 'done');
+        const ready = (p.steps || []).filter((st) => st.prepared && stepStatus(p.projectId, st) !== 'done').length;
+        return `<button type="button" class="k-cell" data-jump="plan-${esc(p.projectId)}"><span class="mono">${esc(planName(p))}${weak ? ' · <span class="k-weak-dot" title="Has a step that moves a bet\'s weak point">●</span>' : ''}${ready ? ` · ${ready} draft${ready === 1 ? '' : 's'}` : ''}</span><b>${esc(next ? next.title : 'No open step')}</b><small>${done} of ${(p.steps || []).length} steps done</small></button>`;
       }).join('');
       const blocks = plans.map((p) => {
         const g = p.goal || { status: 'missing' };
@@ -1765,7 +1789,7 @@
         const make = project ? `<button type="button" class="btn btn-ghost btn-s" data-open-proj="${esc(project.id)}" title="Open in Projects">In Projects ↗</button>`
           : v === 'accepted' ? `<button type="button" class="btn btn-primary btn-s" data-make-proj="${esc(x.id)}">Make it a project</button>` : '';
         return `<div class="k-row"><div><span class="k-meta">${esc({ project: 'New project', goal: 'New goal', initiative: 'Initiative' }[x.kind] || x.kind || '')}</span><h3>${esc(x.title)}</h3><p>${esc(x.pitch || '')}</p>${x.why ? `<p class="k-why">${esc(x.why)}</p>` : ''}
-          ${x.hypothesis ? `<p><b>We think:</b> ${esc(x.hypothesis)}</p>` : ''}${x.goal ? `<p><b>Goal:</b> ${esc(x.goal)}</p>` : ''}${test ? `<p><b>First test:</b> ${esc(test.title)}</p>` : ''}${x.stopIf ? `<p><b>Stop if:</b> ${esc(x.stopIf)}</p>` : ''}</div>
+          ${weakBadge(x)}${x.hypothesis ? `<p><b>We think:</b> ${esc(x.hypothesis)}</p>` : ''}${x.goal ? `<p><b>Goal:</b> ${esc(x.goal)}</p>` : ''}${test ? `<p><b>First test:</b> ${esc(test.title)}</p>` : ''}${x.stopIf ? `<p><b>Stop if:</b> ${esc(x.stopIf)}</p>` : ''}</div>
           <div class="k-side">${selectHtml(IDEA_ST, v, `data-idea="${esc(x.id)}" data-orig="${esc(x.status)}"`, 'Choice for ' + x.title)}${make}</div></div>`;
       }).join('')}</section>` : '';
       view.innerHTML = `<div class="k-intro"><div class="mono">Projects · read ${esc(String(data.plans.readAt || '').slice(0, 10))}</div><h1>Goal → steps → who helps.</h1>
@@ -1775,6 +1799,10 @@
       view.querySelectorAll('[data-step]').forEach((el) => { el.onchange = () => { choose('steps', el.dataset.step, el.value, el.dataset.orig); renderPlans(); }; });
       view.querySelectorAll('[data-step-task]').forEach((b) => { b.onclick = () => { const [o, ...r] = b.dataset.stepTask.split('/'); addStepTask(o, r.join('/')); }; });
       view.querySelectorAll('[data-idea]').forEach((el) => { el.onchange = () => { choose('ideas', el.dataset.idea, el.value, el.dataset.orig); renderPlans(); }; });
+      view.querySelectorAll('[data-copy-draft]').forEach((b) => { b.onclick = async () => {
+        const text = b.closest('.k-draft').querySelector('.k-draft-text').textContent;
+        try { await navigator.clipboard.writeText(text); showToast('Draft copied.'); } catch { showToast('Could not copy. Select the text instead.', 'error'); }
+      }; });
       view.querySelectorAll('[data-make-proj]').forEach((b) => { b.onclick = () => makeIdeaProject(b.dataset.makeProj); });
       view.querySelectorAll('[data-open-proj]').forEach((b) => { b.onclick = () => HubLinks.navigateTo('project-hub', b.dataset.openProj); });
     }
@@ -1917,7 +1945,7 @@
         const meta = [radarKind === 'events' ? x.when : '', x.role && x.org ? `${x.role}, ${x.org}` : x.org || '', x.where || '', x.format || ''].filter(Boolean).map(esc).join(' · ');
         const projects = (x.projects || []).map((c) => `<span class="chip-p">${esc(names[c] || c)}</span>`).join('');
         const title = x.homepage && /^https:\/\//.test(x.homepage) ? `<a href="${esc(x.homepage)}" target="_blank" rel="noopener noreferrer">${esc(x.name)}</a>` : esc(x.name);
-        return `<div class="k-row"><div><span class="k-meta">${meta}</span><h3>${title}</h3>${x.why ? `<p>${esc(x.why)}</p>` : ''}${x.firstMove ? `<p><b>First move:</b> ${esc(x.firstMove)}</p>` : ''}${projects ? `<div class="k-help">${projects}</div>` : ''}</div>
+        return `<div class="k-row"><div><span class="k-meta">${meta}</span><h3>${title}</h3>${x.why ? `<p>${esc(x.why)}</p>` : ''}${x.firstMove ? `<p><b>First move:</b> ${esc(x.firstMove)}</p>` : ''}${weakBadge(x)}${projects ? `<div class="k-help">${projects}</div>` : ''}</div>
           <div class="k-side">${selectHtml(R_ST[radarKind], v, `data-radar="${esc(key)}" data-orig="${esc(x.status)}"`, 'Status of ' + x.name)}${radarKind === 'events' ? scheduleButton(x, links) : stakeholderButton(radarKind, x, stakeholders)}</div></div>`;
       }).join('');
       view.innerHTML = `<div class="k-intro"><div class="mono">Radar${data.radar.updated ? ' · updated ' + esc(data.radar.updated) : ''}</div><h1>Who to work with, learn with and meet.</h1>

@@ -4,6 +4,15 @@ All priorities, decisions and verification notes, newest at the top of the backl
 
 ## Latest
 
+### Priority 244 — Weak-point badges and ready drafts
+Signals → Projects shows **Moves the IC research weak point** on steps, ideas and radar items the morning run marks (`weakPoint: { bet, why }`, with the bet's label and weak point from `bets` in `projects.json`). A plan card shows a dot when it has such a step and counts its ready drafts. A step with a draft (`prepared: { kind, title, text, sources }`) shows **Draft ready**: it opens in place, with its sources and a **Copy** button. Drafts are written by the morning run, at most three a morning, under 2000 characters, with no contact details (checked).
+
+Key decisions
+- **Decision:** the draft opens in Signals, not as a file. **Why:** Onur reads Signals daily; a file in a repo is one step too far. **Confidence:** med
+- **Decision:** only a label and the weak point in a few words reach Thinking Hub. **Why:** bet and judge pages are private to the vault. **Confidence:** high
+
+Files: `signals-hub.html`, `sw.js`, `tests/flows.js`. Engine: personal-lab `signals_plans.py`, runbook steps 7d and 7e.
+
 ### Priority 243 — A taken idea becomes an Incubating project
 New ideas in Signals → Projects now show what we think (hypothesis), the first test (the idea's first step) and when to stop. Once an idea is taken, **Make it a project** creates a Thinking Hub project with status Incubating: the pitch, hypothesis, goal, stop condition and reason in its description, and the first test as its one task. The project carries `source: { tool: 'signals-hub', key: 'signals-idea:<id>' }`, and the idea then shows **In Projects ↗**. Taken ideas without a project stay visible until they get one. The morning run reads such projects from the backup and records the idea as taken with its `hubProjectId`.
 
